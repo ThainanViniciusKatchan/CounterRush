@@ -40,3 +40,10 @@ trigger: always_on
 - Após cada mudança altere a versão no Cargo.toml da raiz do projeto, a versão deve depender da mudança realizada, por exemplo, uma correção de bug é minor, implementação pequena patch e grande mudança ou lançamento major.
 
 - Nenhum mudança deve ser realizada sem que o plano seja aprovado!.
+
+## Padrões de Interface (UI / Slint)
+
+- Botões e mensagens de confirmação ou alerta devem utilizar **cores sólidas** (sem `border-width`/`border-color` e sem fundos com baixa opacidade como `*-soft` ou `rgba` translúcido).
+- Preservar sempre as cores já estabelecidas no tema (`CS2Theme`) e o padrão visual dos botões sólidos existentes (`ATIVAR TUDO`, `RESTAURAR PADRÃO`, `SALVAR BIND`, `Voltar`): fundo sólido com hover sólido (`animate background { duration: 100ms; }`), `border-radius` consistente (`radius-xs`/`radius-sm`), tipografia em destaque (`font-weight: 900`, `letter-spacing: 0.5px`) e alto contraste no texto/ícone.
+- Em banners de alerta/confirmação com cor sólida, usar tom sólido escuro da mesma cor do alerta (ex.: `#7f1d1d` para perigo/vermelho e `#92400e` para aviso/dourado) para manter 100% de opacidade e garantir contraste com os textos e botões internos.
+- Em itens de lista/dropdown com botões internos (ex.: botão de excluir), declarar o `TouchArea` da linha antes do `HorizontalLayout` dos controles internos para manter a prioridade de clique (Z-order) correta no Slint.

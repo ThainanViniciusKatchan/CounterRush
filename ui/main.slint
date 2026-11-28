@@ -2767,19 +2767,16 @@ export component MainWindow inherits Window {
                                     height: 22px;
                                     y: (parent.height - self.height) / 2;
                                     border-radius: CS2Theme.radius-xs;
-                                    border-width: 1px;
-                                    border-color: CS2Theme.status-danger;
-                                    background: cfg-opt-del-touch.has-hover ? CS2Theme.status-danger : CS2Theme.status-danger-soft;
+                                    background: cfg-opt-del-touch.has-hover ? CS2Theme.status-danger-hover : CS2Theme.status-danger;
                                     animate background { duration: 100ms; }
 
                                     Image {
                                         source: @image-url("assets/icons/trash.svg");
                                         width: 11px;
                                         height: 11px;
-                                        colorize: cfg-opt-del-touch.has-hover ? #ffffff : CS2Theme.status-danger-bright;
+                                        colorize: #ffffff;
                                         x: (parent.width - self.width) / 2;
                                         y: (parent.height - self.height) / 2;
-                                        animate colorize { duration: 100ms; }
                                     }
 
                                     cfg-opt-del-touch := TouchArea {
@@ -2847,9 +2844,15 @@ export component MainWindow inherits Window {
             height: delete-cfg-modal-content.preferred-height;
             background: CS2Theme.bg-card;
             border-radius: CS2Theme.radius-md;
-            border-width: 1px;
-            border-color: CS2Theme.status-danger;
             clip: true;
+
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: 4px;
+                background: CS2Theme.status-danger;
+            }
 
             delete-cfg-modal-content := VerticalLayout {
                 width: parent.width;
@@ -2886,8 +2889,7 @@ export component MainWindow inherits Window {
                         height: 24px;
                         border-radius: CS2Theme.radius-xs;
                         background: close-del-cfg-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
-                        border-width: 1px;
-                        border-color: close-del-cfg-touch.has-hover ? CS2Theme.border-hover : CS2Theme.border;
+                        animate background { duration: 100ms; }
 
                         Text {
                             text: "X";
@@ -2929,9 +2931,8 @@ export component MainWindow inherits Window {
                     Rectangle {
                         height: 34px;
                         background: cancel-del-cfg-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
-                        border-radius: CS2Theme.radius-sm;
-                        border-width: 1px;
-                        border-color: cancel-del-cfg-touch.has-hover ? CS2Theme.border-hover : CS2Theme.border;
+                        border-radius: CS2Theme.radius-xs;
+                        animate background { duration: 100ms; }
 
                         HorizontalLayout {
                             padding-left: 14px;
@@ -2939,9 +2940,9 @@ export component MainWindow inherits Window {
                             Text {
                                 text: @tr("CANCELAR");
                                 font-size: 11px;
-                                font-weight: 800;
+                                font-weight: 900;
                                 letter-spacing: 0.5px;
-                                color: cancel-del-cfg-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
+                                color: cancel-del-cfg-touch.has-hover ? #ffffff : CS2Theme.text-primary;
                                 vertical-alignment: center;
                             }
                         }
@@ -2959,9 +2960,7 @@ export component MainWindow inherits Window {
                     Rectangle {
                         height: 34px;
                         background: ok-del-cfg-touch.has-hover ? CS2Theme.status-danger-hover : CS2Theme.status-danger;
-                        border-radius: CS2Theme.radius-sm;
-                        border-width: 1px;
-                        border-color: #991b1b;
+                        border-radius: CS2Theme.radius-xs;
                         animate background { duration: 100ms; }
 
                         HorizontalLayout {

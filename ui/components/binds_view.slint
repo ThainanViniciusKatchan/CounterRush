@@ -492,11 +492,9 @@ export component BindsView inherits Rectangle {
                         Rectangle {
                             height: 26px;
                             border-radius: CS2Theme.radius-sm;
-                            border-width: 1px;
-                            border-color: CS2Theme.accent-t-gold;
                             background: BindsState.restore-defaults-panel-open
-                                ? (restore-defaults-toggle-touch.has-hover ? CS2Theme.accent-t-amber : CS2Theme.accent-t-gold)
-                                : (restore-defaults-toggle-touch.has-hover ? rgba(245, 158, 11, 0.28) : CS2Theme.accent-t-soft);
+                                ? (restore-defaults-toggle-touch.has-hover ? #92400e : #b45309)
+                                : (restore-defaults-toggle-touch.has-hover ? #b45309 : CS2Theme.accent-t-gold);
                             animate background { duration: 100ms; }
 
                             HorizontalLayout {
@@ -511,15 +509,16 @@ export component BindsView inherits Rectangle {
                                         source: @image-url("../assets/icons/refresh.svg");
                                         width: 12px;
                                         height: 12px;
-                                        colorize: BindsState.restore-defaults-panel-open ? #0b0f17 : CS2Theme.text-gold;
+                                        colorize: #ffffff;
                                     }
                                 }
 
                                 Text {
                                     text: @tr("Restaurar binds padrão");
                                     font-size: 10.5px;
-                                    font-weight: 800;
-                                    color: BindsState.restore-defaults-panel-open ? #0b0f17 : CS2Theme.text-gold;
+                                    font-weight: 900;
+                                    letter-spacing: 0.4px;
+                                    color: #ffffff;
                                     vertical-alignment: center;
                                 }
                             }
@@ -545,11 +544,9 @@ export component BindsView inherits Rectangle {
                         Rectangle {
                             height: 26px;
                             border-radius: CS2Theme.radius-sm;
-                            border-width: 1px;
-                            border-color: CS2Theme.status-danger;
                             background: BindsState.unbind-panel-open
-                                ? (unbind-toggle-touch.has-hover ? CS2Theme.status-danger-hover : CS2Theme.status-danger)
-                                : (unbind-toggle-touch.has-hover ? CS2Theme.status-danger-soft-hover : CS2Theme.status-danger-soft);
+                                ? (unbind-toggle-touch.has-hover ? #991b1b : #b91c1c)
+                                : (unbind-toggle-touch.has-hover ? CS2Theme.status-danger-hover : CS2Theme.status-danger);
                             animate background { duration: 100ms; }
 
                             HorizontalLayout {
@@ -564,15 +561,16 @@ export component BindsView inherits Rectangle {
                                         source: @image-url("../assets/icons/trash.svg");
                                         width: 12px;
                                         height: 12px;
-                                        colorize: BindsState.unbind-panel-open ? #ffffff : CS2Theme.status-danger-bright;
+                                        colorize: #ffffff;
                                     }
                                 }
 
                                 Text {
                                     text: @tr("Remover bind criada");
                                     font-size: 10.5px;
-                                    font-weight: 800;
-                                    color: BindsState.unbind-panel-open ? #ffffff : #fecaca;
+                                    font-weight: 900;
+                                    letter-spacing: 0.4px;
+                                    color: #ffffff;
                                     vertical-alignment: center;
                                 }
 
@@ -580,7 +578,7 @@ export component BindsView inherits Rectangle {
                                     height: 16px;
                                     y: (parent.height - self.height) / 2;
                                     border-radius: CS2Theme.radius-xs;
-                                    background: BindsState.unbind-panel-open ? rgba(0, 0, 0, 0.28) : rgba(239, 68, 68, 0.30);
+                                    background: BindsState.unbind-panel-open ? #7f1d1d : #991b1b;
 
                                     HorizontalLayout {
                                         padding-left: 5px;
@@ -1193,10 +1191,8 @@ export component BindsView inherits Rectangle {
 
                 // Painel inline destacado para remoção de bind (unbind)
                 if BindsState.unbind-panel-open : Rectangle {
-                    background: CS2Theme.status-danger-soft;
+                    background: #7f1d1d;
                     border-radius: CS2Theme.radius-sm;
-                    border-width: 1px;
-                    border-color: CS2Theme.status-danger;
                     clip: true;
 
                     Rectangle {
@@ -1229,7 +1225,7 @@ export component BindsView inherits Rectangle {
                                         width: 6px;
                                         height: 6px;
                                         border-radius: 3px;
-                                        background: CS2Theme.status-danger;
+                                        background: #fecaca;
                                     }
                                 }
 
@@ -1238,7 +1234,7 @@ export component BindsView inherits Rectangle {
                                     font-size: 11px;
                                     font-weight: 900;
                                     letter-spacing: 0.4px;
-                                    color: CS2Theme.status-danger-bright;
+                                    color: #fecaca;
                                     vertical-alignment: center;
                                 }
 
@@ -1247,8 +1243,6 @@ export component BindsView inherits Rectangle {
                                     y: (parent.height - self.height) / 2;
                                     border-radius: CS2Theme.radius-xs;
                                     background: CS2Theme.bg-main;
-                                    border-width: 1px;
-                                    border-color: rgba(239, 68, 68, 0.45);
 
                                     HorizontalLayout {
                                         padding-left: 7px;
@@ -1270,7 +1264,7 @@ export component BindsView inherits Rectangle {
                                     : @tr("Selecione o arquivo .cfg (1) e capture a tecla desejada (2) para remover a bind.");
                                 font-size: 10.5px;
                                 font-weight: 500;
-                                color: CS2Theme.text-primary;
+                                color: #ffffff;
                                 wrap: word-wrap;
                             }
                         }
@@ -1282,10 +1276,9 @@ export component BindsView inherits Rectangle {
                             Rectangle {
                                 height: 28px;
                                 y: (parent.height - self.height) / 2;
-                                background: unbind-cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-main;
+                                background: unbind-cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
                                 border-radius: CS2Theme.radius-xs;
-                                border-width: 1px;
-                                border-color: CS2Theme.border-hover;
+                                animate background { duration: 100ms; }
 
                                 HorizontalLayout {
                                     padding-left: 10px;
@@ -1293,8 +1286,9 @@ export component BindsView inherits Rectangle {
                                     Text {
                                         text: @tr("CANCELAR");
                                         font-size: 10px;
-                                        font-weight: 800;
-                                        color: CS2Theme.text-primary;
+                                        font-weight: 900;
+                                        letter-spacing: 0.5px;
+                                        color: #ffffff;
                                         vertical-alignment: center;
                                     }
                                 }
@@ -1335,6 +1329,7 @@ export component BindsView inherits Rectangle {
                                         text: @tr("REMOVER BIND");
                                         font-size: 10px;
                                         font-weight: 900;
+                                        letter-spacing: 0.5px;
                                         color: #ffffff;
                                         vertical-alignment: center;
                                     }
@@ -1355,10 +1350,8 @@ export component BindsView inherits Rectangle {
 
                 // Painel inline destacado para restauração de binds padrão do CS2
                 if BindsState.restore-defaults-panel-open : Rectangle {
-                    background: CS2Theme.accent-t-soft;
+                    background: #92400e;
                     border-radius: CS2Theme.radius-sm;
-                    border-width: 1px;
-                    border-color: CS2Theme.accent-t-gold;
                     clip: true;
 
                     Rectangle {
@@ -1391,7 +1384,7 @@ export component BindsView inherits Rectangle {
                                         width: 6px;
                                         height: 6px;
                                         border-radius: 3px;
-                                        background: CS2Theme.accent-t-gold;
+                                        background: #fde68a;
                                     }
                                 }
 
@@ -1400,7 +1393,7 @@ export component BindsView inherits Rectangle {
                                     font-size: 11px;
                                     font-weight: 900;
                                     letter-spacing: 0.4px;
-                                    color: CS2Theme.text-gold;
+                                    color: #fde68a;
                                     vertical-alignment: center;
                                 }
                             }
@@ -1411,7 +1404,7 @@ export component BindsView inherits Rectangle {
                                     : @tr("Selecione o arquivo .cfg (1) para restaurar suas binds ao padrão oficial do CS2.");
                                 font-size: 10.5px;
                                 font-weight: 500;
-                                color: CS2Theme.text-primary;
+                                color: #ffffff;
                                 wrap: word-wrap;
                             }
                         }
@@ -1423,10 +1416,9 @@ export component BindsView inherits Rectangle {
                             Rectangle {
                                 height: 28px;
                                 y: (parent.height - self.height) / 2;
-                                background: restore-cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-main;
+                                background: restore-cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
                                 border-radius: CS2Theme.radius-xs;
-                                border-width: 1px;
-                                border-color: CS2Theme.border-hover;
+                                animate background { duration: 100ms; }
 
                                 HorizontalLayout {
                                     padding-left: 10px;
@@ -1434,8 +1426,9 @@ export component BindsView inherits Rectangle {
                                     Text {
                                         text: @tr("CANCELAR");
                                         font-size: 10px;
-                                        font-weight: 800;
-                                        color: CS2Theme.text-primary;
+                                        font-weight: 900;
+                                        letter-spacing: 0.5px;
+                                        color: #ffffff;
                                         vertical-alignment: center;
                                     }
                                 }
@@ -1476,6 +1469,7 @@ export component BindsView inherits Rectangle {
                                         text: @tr("RESTAURAR PADRÃO");
                                         font-size: 10px;
                                         font-weight: 900;
+                                        letter-spacing: 0.5px;
                                         color: #ffffff;
                                         vertical-alignment: center;
                                     }
@@ -1496,10 +1490,8 @@ export component BindsView inherits Rectangle {
 
                 // Confirmação inline de exclusão de arquivo .cfg selecionado na lista
                 if BindsState.show-delete-cfg-prompt : Rectangle {
-                    background: CS2Theme.status-danger-soft;
+                    background: #7f1d1d;
                     border-radius: CS2Theme.radius-sm;
-                    border-width: 1px;
-                    border-color: CS2Theme.status-danger;
                     clip: true;
 
                     Rectangle {
@@ -1532,7 +1524,7 @@ export component BindsView inherits Rectangle {
                                         width: 6px;
                                         height: 6px;
                                         border-radius: 3px;
-                                        background: CS2Theme.status-danger;
+                                        background: #fecaca;
                                     }
                                 }
 
@@ -1541,7 +1533,7 @@ export component BindsView inherits Rectangle {
                                     font-size: 10.5px;
                                     font-weight: 900;
                                     letter-spacing: 0.5px;
-                                    color: CS2Theme.status-danger-bright;
+                                    color: #fecaca;
                                     vertical-alignment: center;
                                 }
                             }
@@ -1550,7 +1542,7 @@ export component BindsView inherits Rectangle {
                                 text: BindsState.delete-cfg-message;
                                 font-size: 11px;
                                 font-weight: 600;
-                                color: CS2Theme.text-primary;
+                                color: #ffffff;
                                 wrap: word-wrap;
                             }
                         }
@@ -1562,10 +1554,9 @@ export component BindsView inherits Rectangle {
                             Rectangle {
                                 height: 28px;
                                 y: (parent.height - self.height) / 2;
-                                background: delete-cfg-cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-main;
+                                background: delete-cfg-cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
                                 border-radius: CS2Theme.radius-xs;
-                                border-width: 1px;
-                                border-color: CS2Theme.border-hover;
+                                animate background { duration: 100ms; }
 
                                 HorizontalLayout {
                                     padding-left: 10px;
@@ -1573,8 +1564,9 @@ export component BindsView inherits Rectangle {
                                     Text {
                                         text: @tr("CANCELAR");
                                         font-size: 10px;
-                                        font-weight: 800;
-                                        color: CS2Theme.text-primary;
+                                        font-weight: 900;
+                                        letter-spacing: 0.5px;
+                                        color: #ffffff;
                                         vertical-alignment: center;
                                     }
                                 }
@@ -1616,6 +1608,7 @@ export component BindsView inherits Rectangle {
                                         text: @tr("EXCLUIR ARQUIVO");
                                         font-size: 10px;
                                         font-weight: 900;
+                                        letter-spacing: 0.5px;
                                         color: #ffffff;
                                         vertical-alignment: center;
                                     }
@@ -1635,10 +1628,8 @@ export component BindsView inherits Rectangle {
 
                 // Aviso inline quando o usuário tenta vincular tecla básica/essencial do CS2
                 if BindsState.show-essential-key-prompt : Rectangle {
-                    background: CS2Theme.status-danger-soft;
+                    background: #7f1d1d;
                     border-radius: CS2Theme.radius-sm;
-                    border-width: 1px;
-                    border-color: CS2Theme.status-danger;
                     clip: true;
 
                     Rectangle {
@@ -1671,7 +1662,7 @@ export component BindsView inherits Rectangle {
                                         width: 6px;
                                         height: 6px;
                                         border-radius: 3px;
-                                        background: CS2Theme.status-danger;
+                                        background: #fecaca;
                                     }
                                 }
 
@@ -1680,7 +1671,7 @@ export component BindsView inherits Rectangle {
                                     font-size: 10.5px;
                                     font-weight: 900;
                                     letter-spacing: 0.5px;
-                                    color: CS2Theme.status-danger-bright;
+                                    color: #fecaca;
                                     vertical-alignment: center;
                                 }
                             }
@@ -1689,7 +1680,7 @@ export component BindsView inherits Rectangle {
                                 text: BindsState.essential-key-message;
                                 font-size: 11px;
                                 font-weight: 600;
-                                color: CS2Theme.text-primary;
+                                color: #ffffff;
                                 wrap: word-wrap;
                             }
                         }
@@ -1701,10 +1692,9 @@ export component BindsView inherits Rectangle {
                             Rectangle {
                                 height: 28px;
                                 y: (parent.height - self.height) / 2;
-                                background: essential-cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-main;
+                                background: essential-cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
                                 border-radius: CS2Theme.radius-xs;
-                                border-width: 1px;
-                                border-color: CS2Theme.border-hover;
+                                animate background { duration: 100ms; }
 
                                 HorizontalLayout {
                                     padding-left: 10px;
@@ -1712,8 +1702,9 @@ export component BindsView inherits Rectangle {
                                     Text {
                                         text: @tr("CANCELAR");
                                         font-size: 10px;
-                                        font-weight: 800;
-                                        color: CS2Theme.text-primary;
+                                        font-weight: 900;
+                                        letter-spacing: 0.5px;
+                                        color: #ffffff;
                                         vertical-alignment: center;
                                     }
                                 }
@@ -1741,6 +1732,7 @@ export component BindsView inherits Rectangle {
                                         text: @tr("SALVAR MESMO ASSIM");
                                         font-size: 10px;
                                         font-weight: 900;
+                                        letter-spacing: 0.5px;
                                         color: #ffffff;
                                         vertical-alignment: center;
                                     }
@@ -1760,13 +1752,20 @@ export component BindsView inherits Rectangle {
 
                 // Confirmação inline quando a tecla já existe no arquivo selecionado (Substituir ou Somar)
                 if BindsState.show-conflict-prompt : Rectangle {
-                    background: CS2Theme.accent-t-soft;
+                    background: #92400e;
                     border-radius: CS2Theme.radius-sm;
-                    border-width: 1px;
-                    border-color: CS2Theme.accent-t-gold;
+                    clip: true;
+
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: 4px;
+                        height: parent.height;
+                        background: CS2Theme.accent-t-gold;
+                    }
 
                     HorizontalLayout {
-                        padding-left: 12px;
+                        padding-left: 14px;
                         padding-right: 12px;
                         padding-top: 8px;
                         padding-bottom: 8px;
@@ -1777,7 +1776,7 @@ export component BindsView inherits Rectangle {
                             text: BindsState.conflict-message;
                             font-size: 11px;
                             font-weight: 700;
-                            color: CS2Theme.text-primary;
+                            color: #ffffff;
                             wrap: word-wrap;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
@@ -1790,10 +1789,9 @@ export component BindsView inherits Rectangle {
                             Rectangle {
                                 height: 28px;
                                 y: (parent.height - self.height) / 2;
-                                background: conflict-cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-main;
+                                background: conflict-cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
                                 border-radius: CS2Theme.radius-xs;
-                                border-width: 1px;
-                                border-color: CS2Theme.border-hover;
+                                animate background { duration: 100ms; }
 
                                 HorizontalLayout {
                                     padding-left: 10px;
@@ -1801,8 +1799,9 @@ export component BindsView inherits Rectangle {
                                     Text {
                                         text: @tr("CANCELAR");
                                         font-size: 10px;
-                                        font-weight: 800;
-                                        color: CS2Theme.text-primary;
+                                        font-weight: 900;
+                                        letter-spacing: 0.5px;
+                                        color: #ffffff;
                                         vertical-alignment: center;
                                     }
                                 }
@@ -1830,6 +1829,7 @@ export component BindsView inherits Rectangle {
                                         text: @tr("SOMAR");
                                         font-size: 10px;
                                         font-weight: 900;
+                                        letter-spacing: 0.5px;
                                         color: #ffffff;
                                         vertical-alignment: center;
                                     }
@@ -1858,6 +1858,7 @@ export component BindsView inherits Rectangle {
                                         text: @tr("SUBSTITUIR");
                                         font-size: 10px;
                                         font-weight: 900;
+                                        letter-spacing: 0.5px;
                                         color: #ffffff;
                                         vertical-alignment: center;
                                     }
@@ -2816,19 +2817,16 @@ export component BindsView inherits Rectangle {
                                     height: 22px;
                                     y: (parent.height - self.height) / 2;
                                     border-radius: CS2Theme.radius-xs;
-                                    border-width: 1px;
-                                    border-color: CS2Theme.status-danger;
-                                    background: cfg-del-touch.has-hover ? CS2Theme.status-danger : CS2Theme.status-danger-soft;
+                                    background: cfg-del-touch.has-hover ? CS2Theme.status-danger-hover : CS2Theme.status-danger;
                                     animate background { duration: 100ms; }
 
                                     Image {
                                         source: @image-url("../assets/icons/trash.svg");
                                         width: 11px;
                                         height: 11px;
-                                        colorize: cfg-del-touch.has-hover ? #ffffff : CS2Theme.status-danger-bright;
+                                        colorize: #ffffff;
                                         x: (parent.width - self.width) / 2;
                                         y: (parent.height - self.height) / 2;
-                                        animate colorize { duration: 100ms; }
                                     }
 
                                     cfg-del-touch := TouchArea {

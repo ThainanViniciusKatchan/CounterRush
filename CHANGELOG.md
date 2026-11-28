@@ -1,8 +1,10 @@
-### ChangeLog 0.24.8
+### ChangeLog 0.24.9
 
 ##### Mudanças:
 
 - Agora ao apertar o botão de salvar bind, todas as binds selecionadas para aquela vinculação e a tecla selecioanda serão desselecionados para evitar vinculação acidental.
+
+- Removidas bordas e fundos com baixa opacidade dos novos botões e mensagens de confirmação/alerta, padronizando todos em cores sólidas no mesmo estilo visual dos demais botões.
 
 ##### Novo:
 
