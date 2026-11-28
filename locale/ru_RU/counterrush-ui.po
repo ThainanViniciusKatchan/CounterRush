@@ -965,3 +965,8 @@ msgstr "ДОБАВИТЬ"
 
 msgid "SUBSTITUIR"
 msgstr "ЗАМЕНИТЬ"
+msgid "EXCLUIR ARQUIVO .CFG"
+msgstr "УДАЛИТЬ ФАЙЛ .CFG"
+
+msgid "EXCLUIR ARQUIVO"
+msgstr "УДАЛИТЬ ФАЙЛ"

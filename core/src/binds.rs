@@ -1430,6 +1430,76 @@ pub fn reset_cs2_cfg_to_defaults_with_local_fallback(
     })
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CfgDeleteReport {
+    pub file_name: String,
+    pub removed_local: bool,
+    pub removed_cs2_global: bool,
+    pub removed_backup: bool,
+    pub cs2_delete_warning: Option<String>,
+}
+
+/// Exclui um arquivo `.cfg` do diretório local `config\cfg`, do diretório global do CS2 e de `bkp\`.
+pub fn delete_cs2_cfg_file_in_dirs(
+    dirs: &BindDirectories,
+    nome_config: &str,
+) -> Result<CfgDeleteReport, CoreError> {
+    let file_name = validate_cfg_file_name(nome_config)?;
+    let local_path = dirs.local_cfg_dir.join(&file_name);
+    let cs2_path = dirs.cs2_cfg_dir.join(&file_name);
+    let backup_path = dirs.backup_dir.join(&file_name);
+
+    if !local_path.is_file() && !cs2_path.is_file() {
+        return Err(CoreError::Io(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("Arquivo '{file_name}' não encontrado para exclusão."),
+        )));
+    }
+
+    let removed_local = if local_path.is_file() {
+        std::fs::remove_file(&local_path)?;
+        true
+    } else {
+        false
+    };
+
+    let removed_backup = if backup_path.is_file() {
+        std::fs::remove_file(&backup_path).is_ok()
+    } else {
+        false
+    };
+
+    let (removed_cs2_global, cs2_delete_warning) = if cs2_path == local_path {
+        (removed_local, None)
+    } else if cs2_path.is_file() {
+        match std::fs::remove_file(&cs2_path) {
+            Ok(()) => (true, None),
+            Err(err) if err.kind() == io::ErrorKind::PermissionDenied && removed_local => (
+                false,
+                Some(format!(
+                    "Excluído de config\\cfg (sem permissão para remover do diretório global do CS2: {err})"
+                )),
+            ),
+            Err(err) => return Err(CoreError::Io(err)),
+        }
+    } else {
+        (false, None)
+    };
+
+    Ok(CfgDeleteReport {
+        file_name,
+        removed_local,
+        removed_cs2_global,
+        removed_backup,
+        cs2_delete_warning,
+    })
+}
+
+/// Exclui um arquivo `.cfg` nos diretórios padrão (`config\cfg`, `bkp\` e diretório global do CS2).
+pub fn delete_cs2_cfg_file(nome_config: &str) -> Result<CfgDeleteReport, CoreError> {
+    delete_cs2_cfg_file_in_dirs(&BindDirectories::default(), nome_config)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2000,5 +2070,43 @@ mod tests {
         assert!(restored_local.contains("bind \"w\" \"+forward\""));
         assert!(!restored_local.contains("bind \"k\" \"noclip\""));
         assert!(!restored_local.contains("bind \"r\" \"slot8\""));
+    }
+
+    #[test]
+    fn test_delete_cs2_cfg_file_removes_local_cs2_and_backup() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let local_dir = temp.path().join("local_cfg");
+        let bkp_dir = local_dir.join("bkp");
+        let cs2_dir = temp.path().join("cs2_cfg");
+        std::fs::create_dir_all(&bkp_dir).unwrap();
+        std::fs::create_dir_all(&cs2_dir).unwrap();
+
+        std::fs::write(local_dir.join("alvo.cfg"), "bind \"v\" \"noclip\"\n").unwrap();
+        std::fs::write(cs2_dir.join("alvo.cfg"), "bind \"v\" \"noclip\"\n").unwrap();
+        std::fs::write(bkp_dir.join("alvo.cfg"), "bind \"v\" \"slot8\"\n").unwrap();
+
+        let dirs = BindDirectories::with_paths(&local_dir, &bkp_dir, &cs2_dir);
+        let report = delete_cs2_cfg_file_in_dirs(&dirs, "alvo").expect("exclusão deve suceder");
+
+        assert_eq!(report.file_name, "alvo.cfg");
+        assert!(report.removed_local);
+        assert!(report.removed_cs2_global);
+        assert!(report.removed_backup);
+        assert!(report.cs2_delete_warning.is_none());
+        assert!(!local_dir.join("alvo.cfg").exists());
+        assert!(!cs2_dir.join("alvo.cfg").exists());
+        assert!(!bkp_dir.join("alvo.cfg").exists());
+
+        let missing = delete_cs2_cfg_file_in_dirs(&dirs, "alvo.cfg");
+        assert!(matches!(
+            missing,
+            Err(CoreError::Io(ref err)) if err.kind() == io::ErrorKind::NotFound
+        ));
+
+        let invalid = delete_cs2_cfg_file_in_dirs(&dirs, "../evil.cfg");
+        assert!(matches!(
+            invalid,
+            Err(CoreError::Io(ref err)) if err.kind() == io::ErrorKind::InvalidInput
+        ));
     }
 }

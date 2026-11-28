@@ -965,3 +965,8 @@ msgstr "SOMAR"
 
 msgid "SUBSTITUIR"
 msgstr "SUBSTITUIR"
+msgid "EXCLUIR ARQUIVO .CFG"
+msgstr "EXCLUIR ARQUIVO .CFG"
+
+msgid "EXCLUIR ARQUIVO"
+msgstr "EXCLUIR ARQUIVO"

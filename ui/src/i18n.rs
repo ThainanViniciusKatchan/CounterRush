@@ -2011,6 +2011,94 @@ pub fn binds_restore_defaults_err(lang: UiLanguage, err: &dyn std::fmt::Display)
     }
 }
 
+pub fn binds_delete_cfg_confirm(lang: UiLanguage, file_name: &str) -> String {
+    match lang {
+        UiLanguage::EnUs => format!(
+            "Do you really want to delete '{file_name}'? It will be removed from the local folder and the CS2 directory."
+        ),
+        UiLanguage::RuRu => format!(
+            "Вы действительно хотите удалить файл '{file_name}'? Он будет удалён из локальной папки и каталога CS2."
+        ),
+        UiLanguage::PtBr => format!(
+            "Deseja realmente excluir o arquivo '{file_name}'? Ele será removido da pasta local e do diretório do CS2."
+        ),
+    }
+}
+
+pub fn binds_delete_cfg_status(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Confirm deleting the .cfg file or cancel to keep it.",
+        UiLanguage::RuRu => "Подтвердите удаление файла .cfg или отмените, чтобы сохранить его.",
+        UiLanguage::PtBr => "Confirme a exclusão do arquivo .cfg ou cancele para mantê-lo.",
+    }
+}
+
+pub fn binds_delete_cfg_cancelled(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => ".cfg file deletion cancelled.",
+        UiLanguage::RuRu => "Удаление файла .cfg отменено.",
+        UiLanguage::PtBr => "Exclusão de arquivo .cfg cancelada.",
+    }
+}
+
+fn translate_cs2_delete_warning(lang: UiLanguage, warn: &str) -> String {
+    if lang == UiLanguage::PtBr {
+        return warn.to_string();
+    }
+    const PREFIX: &str =
+        "Excluído de config\\cfg (sem permissão para remover do diretório global do CS2: ";
+    if let Some(rest) = warn.strip_prefix(PREFIX) {
+        let detail = rest.strip_suffix(')').unwrap_or(rest);
+        return match lang {
+            UiLanguage::EnUs => {
+                format!("Deleted from config\\cfg (no permission to remove from CS2 global folder: {detail})")
+            }
+            UiLanguage::RuRu => {
+                format!("Удалено из config\\cfg (нет прав для удаления из общей папки CS2: {detail})")
+            }
+            UiLanguage::PtBr => warn.to_string(),
+        };
+    }
+    warn.to_string()
+}
+
+pub fn binds_delete_cfg_done(
+    lang: UiLanguage,
+    file_name: &str,
+    cs2_warning: Option<&str>,
+) -> String {
+    match (lang, cs2_warning) {
+        (UiLanguage::EnUs, None) => {
+            format!("File '{file_name}' deleted successfully (local + CS2).")
+        }
+        (UiLanguage::EnUs, Some(warn)) => {
+            let w = translate_cs2_delete_warning(lang, warn);
+            format!("File '{file_name}' deleted. {w}")
+        }
+        (UiLanguage::RuRu, None) => {
+            format!("Файл '{file_name}' успешно удалён (локально + CS2).")
+        }
+        (UiLanguage::RuRu, Some(warn)) => {
+            let w = translate_cs2_delete_warning(lang, warn);
+            format!("Файл '{file_name}' удалён. {w}")
+        }
+        (UiLanguage::PtBr, None) => {
+            format!("Arquivo '{file_name}' excluído com sucesso (local + CS2).")
+        }
+        (UiLanguage::PtBr, Some(warn)) => {
+            format!("Arquivo '{file_name}' excluído. {warn}")
+        }
+    }
+}
+
+pub fn binds_delete_cfg_err(lang: UiLanguage, err: &dyn std::fmt::Display) -> String {
+    match lang {
+        UiLanguage::EnUs => format!("Error deleting .cfg file: {err}"),
+        UiLanguage::RuRu => format!("Ошибка удаления файла .cfg: {err}"),
+        UiLanguage::PtBr => format!("Erro ao excluir arquivo .cfg: {err}"),
+    }
+}
+
 pub fn content_view_mode_changed_status(lang: UiLanguage, is_grid: bool) -> &'static str {
     match (lang, is_grid) {
         (UiLanguage::EnUs, true) => "Default content view mode set to Grid.",

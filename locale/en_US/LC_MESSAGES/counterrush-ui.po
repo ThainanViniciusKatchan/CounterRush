@@ -965,3 +965,8 @@ msgstr "MERGE"
 
 msgid "SUBSTITUIR"
 msgstr "REPLACE"
+msgid "EXCLUIR ARQUIVO .CFG"
+msgstr "DELETE .CFG FILE"
+
+msgid "EXCLUIR ARQUIVO"
+msgstr "DELETE FILE"

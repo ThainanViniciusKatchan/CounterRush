@@ -3,10 +3,10 @@ use std::path::Path;
 use std::rc::Rc;
 
 use counterrush_core::{
-    cs2_bind_catalog, cs2_bind_categories, determine_bind_save_mode, find_default_cs2_bind,
-    find_essential_cs2_key, find_key_conflict_in_content, format_bind_commands, format_bind_line,
-    format_unbind_line, list_cfg_files_in_dir, merge_bind_commands,
-    normalize_captured_key_to_cs2, remove_cs2_bind_with_local_fallback,
+    cs2_bind_catalog, cs2_bind_categories, delete_cs2_cfg_file_in_dirs, determine_bind_save_mode,
+    find_default_cs2_bind, find_essential_cs2_key, find_key_conflict_in_content,
+    format_bind_commands, format_bind_line, format_unbind_line, list_cfg_files_in_dir,
+    merge_bind_commands, normalize_captured_key_to_cs2, remove_cs2_bind_with_local_fallback,
     reset_cs2_cfg_to_defaults_with_local_fallback, save_cs2_bind_with_local_fallback,
     validate_bind_key, validate_cfg_file_name, BindCommandEntry, BindDirectories, BindFlag,
     BindOperationOutcome,
@@ -116,6 +116,16 @@ impl BindsController {
             || current_msg == i18n::binds_conflict_status(UiLanguage::RuRu)
         {
             binds.set_status_message(i18n::binds_conflict_status(lang).into());
+        } else if current_msg == i18n::binds_delete_cfg_status(UiLanguage::PtBr)
+            || current_msg == i18n::binds_delete_cfg_status(UiLanguage::EnUs)
+            || current_msg == i18n::binds_delete_cfg_status(UiLanguage::RuRu)
+        {
+            binds.set_status_message(i18n::binds_delete_cfg_status(lang).into());
+        } else if current_msg == i18n::binds_delete_cfg_cancelled(UiLanguage::PtBr)
+            || current_msg == i18n::binds_delete_cfg_cancelled(UiLanguage::EnUs)
+            || current_msg == i18n::binds_delete_cfg_cancelled(UiLanguage::RuRu)
+        {
+            binds.set_status_message(i18n::binds_delete_cfg_cancelled(lang).into());
         } else {
             let bound_key = binds.get_bound_key().to_string();
             if let Some(essential) = find_essential_cs2_key(&bound_key) {
@@ -188,6 +198,13 @@ impl BindsController {
                         .into(),
                     );
                 }
+            }
+        }
+
+        if binds.get_show_delete_cfg_prompt() {
+            let target = binds.get_delete_cfg_target().to_string();
+            if !target.trim().is_empty() {
+                binds.set_delete_cfg_message(i18n::binds_delete_cfg_confirm(lang, &target).into());
             }
         }
     }
@@ -1052,6 +1069,90 @@ fn execute_restore_default_binds(
     }
 }
 
+fn matches_cfg_file_name(candidate: &str, target_file_name: &str) -> bool {
+    let trimmed = candidate.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    validate_cfg_file_name(trimmed)
+        .map(|normalized| normalized.eq_ignore_ascii_case(target_file_name))
+        .unwrap_or_else(|_| trimmed.eq_ignore_ascii_case(target_file_name))
+}
+
+fn execute_delete_cfg_file(
+    ui: &MainWindow,
+    state: &BindsViewState,
+    dirs: &BindDirectories,
+    target_file: &str,
+) {
+    let lang = state.lang;
+    let binds = ui.global::<BindsState>();
+
+    let target_name = match validate_cfg_file_name(target_file) {
+        Ok(name) => name,
+        Err(err) => {
+            binds.set_show_delete_cfg_prompt(false);
+            binds.set_delete_cfg_target("".into());
+            let msg = i18n::binds_delete_cfg_err(lang, &err);
+            binds.set_status_kind("error".into());
+            binds.set_status_message(msg.clone().into());
+            ui.set_status_message(msg.into());
+            return;
+        }
+    };
+
+    match delete_cs2_cfg_file_in_dirs(dirs, &target_name) {
+        Ok(report) => {
+            let refreshed = load_cfg_names_for_dir(&dirs.local_cfg_dir);
+            ui.set_available_cfg_files(ModelRc::new(VecModel::from(refreshed.clone())));
+            binds.set_existing_cfg_files(ModelRc::new(VecModel::from(refreshed)));
+
+            if matches_cfg_file_name(binds.get_selected_existing_file().as_str(), &report.file_name)
+            {
+                binds.set_selected_existing_file("".into());
+            }
+            if matches_cfg_file_name(binds.get_file_name_input().as_str(), &report.file_name) {
+                binds.set_file_name_input("".into());
+            }
+            if matches_cfg_file_name(ui.get_selected_preferred_cfg().as_str(), &report.file_name) {
+                ui.set_selected_preferred_cfg("".into());
+                ui.invoke_preferred_cfg_selected("".into());
+            }
+
+            binds.set_show_delete_cfg_prompt(false);
+            binds.set_delete_cfg_target("".into());
+            binds.set_show_conflict_prompt(false);
+            binds.set_show_essential_key_prompt(false);
+            binds.set_unbind_panel_open(false);
+            binds.set_restore_defaults_panel_open(false);
+            sync_binds_summary(&binds, &state.selected_flags, lang);
+            sync_unbind_preview(&binds, dirs, lang);
+            sync_restore_defaults_preview(&binds, lang);
+
+            let msg = i18n::binds_delete_cfg_done(
+                lang,
+                &report.file_name,
+                report.cs2_delete_warning.as_deref(),
+            );
+            binds.set_status_kind(if report.cs2_delete_warning.is_none() {
+                "success".into()
+            } else {
+                "warning".into()
+            });
+            binds.set_status_message(msg.clone().into());
+            ui.set_status_message(msg.into());
+        }
+        Err(err) => {
+            binds.set_show_delete_cfg_prompt(false);
+            binds.set_delete_cfg_target("".into());
+            let msg = i18n::binds_delete_cfg_err(lang, &err);
+            binds.set_status_kind("error".into());
+            binds.set_status_message(msg.clone().into());
+            ui.set_status_message(msg.into());
+        }
+    }
+}
+
 fn execute_remove_bind(ui: &MainWindow, state: &BindsViewState, dirs: &BindDirectories) {
     let lang = state.lang;
     let binds = ui.global::<BindsState>();
@@ -1478,6 +1579,51 @@ pub fn wire_binds_view(
             let lang = state_cancel_conflict.borrow().lang;
             binds.set_status_kind("info".into());
             binds.set_status_message(i18n::binds_overwrite_cancelled(lang).into());
+        }
+    });
+
+    let ui_weak = ui.as_weak();
+    let state_del_req = state.clone();
+    binds.on_delete_cfg_requested(move |cfg_name| {
+        if let Some(ui) = ui_weak.upgrade() {
+            let binds = ui.global::<BindsState>();
+            let lang = state_del_req.borrow().lang;
+            binds.set_show_conflict_prompt(false);
+            binds.set_show_essential_key_prompt(false);
+            binds.set_unbind_panel_open(false);
+            binds.set_restore_defaults_panel_open(false);
+            binds.set_delete_cfg_target(cfg_name.clone());
+            binds.set_delete_cfg_message(
+                i18n::binds_delete_cfg_confirm(lang, cfg_name.as_str()).into(),
+            );
+            binds.set_show_delete_cfg_prompt(true);
+            binds.set_status_kind("warning".into());
+            binds.set_status_message(i18n::binds_delete_cfg_status(lang).into());
+        }
+    });
+
+    let ui_weak = ui.as_weak();
+    let dirs_del_cfg = dirs_rc.clone();
+    let state_del_cfg = state.clone();
+    binds.on_confirm_delete_cfg(move || {
+        if let Some(ui) = ui_weak.upgrade() {
+            let target = ui.global::<BindsState>().get_delete_cfg_target().to_string();
+            execute_delete_cfg_file(&ui, &state_del_cfg.borrow(), &dirs_del_cfg.borrow(), &target);
+        }
+    });
+
+    let ui_weak = ui.as_weak();
+    let state_cancel_del = state.clone();
+    binds.on_cancel_delete_cfg(move || {
+        if let Some(ui) = ui_weak.upgrade() {
+            let binds = ui.global::<BindsState>();
+            let lang = state_cancel_del.borrow().lang;
+            binds.set_show_delete_cfg_prompt(false);
+            binds.set_delete_cfg_target("".into());
+            let msg = i18n::binds_delete_cfg_cancelled(lang);
+            binds.set_status_kind("info".into());
+            binds.set_status_message(msg.into());
+            ui.set_status_message(msg.into());
         }
     });
 
@@ -2193,5 +2339,84 @@ mod tests {
         assert!(!restored.to_ascii_lowercase().contains("unbindall"));
         assert!(restored.contains("bind \"r\" \"+reload\""));
         assert!(!restored.contains("bind \"k\" \"slot8\""));
+    }
+
+    #[test]
+    fn test_binds_view_delete_cfg_file_from_list_and_preferred_sync() {
+        let temp = tempfile::tempdir().expect("Falha ao criar tempdir");
+        let local_cfg = temp.path().join("local_cfg");
+        let bkp_cfg = local_cfg.join("bkp");
+        let cs2_cfg = temp.path().join("cs2_cfg");
+        std::fs::create_dir_all(&bkp_cfg).unwrap();
+        std::fs::create_dir_all(&cs2_cfg).unwrap();
+
+        std::fs::write(local_cfg.join("autoexec.cfg"), "bind \"v\" \"noclip\"\n").unwrap();
+        std::fs::write(cs2_cfg.join("autoexec.cfg"), "bind \"v\" \"noclip\"\n").unwrap();
+        std::fs::write(bkp_cfg.join("autoexec.cfg"), "bind \"v\" \"slot8\"\n").unwrap();
+        std::fs::write(local_cfg.join("treino.cfg"), "bind \"k\" \"bot_kick\"\n").unwrap();
+
+        let dirs = BindDirectories::with_paths(&local_cfg, &bkp_cfg, &cs2_cfg);
+        let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
+        let settings_path = temp.path().join("settings.json");
+
+        let preferred_updates = Rc::new(RefCell::new(Vec::<String>::new()));
+        let preferred_updates_cb = preferred_updates.clone();
+        ui.on_preferred_cfg_selected(move |cfg| {
+            preferred_updates_cb.borrow_mut().push(cfg.to_string());
+        });
+
+        let controller = wire_binds_view(&ui, dirs.clone(), settings_path, false);
+        refresh_existing_cfg_files(&ui, &dirs);
+        let binds = ui.global::<BindsState>();
+
+        binds.set_selected_existing_file("autoexec.cfg".into());
+        binds.set_file_name_input("autoexec.cfg".into());
+        binds.invoke_existing_file_selected("autoexec.cfg".into());
+        ui.set_selected_preferred_cfg("autoexec.cfg".into());
+
+        // 1. Solicitar exclusão abre confirmação, traduz ao mudar idioma e cancelar preserva arquivos
+        binds.invoke_delete_cfg_requested("autoexec.cfg".into());
+        assert!(binds.get_show_delete_cfg_prompt());
+        assert_eq!(binds.get_delete_cfg_target(), "autoexec.cfg");
+        assert!(binds.get_delete_cfg_message().contains("autoexec.cfg"));
+
+        assert!(slint::select_bundled_translation("en_US").is_ok());
+        controller.refresh_for_language(&ui, UiLanguage::EnUs);
+        assert!(binds.get_delete_cfg_message().contains("Do you really want to delete"));
+
+        assert!(slint::select_bundled_translation("ru_RU").is_ok());
+        controller.refresh_for_language(&ui, UiLanguage::RuRu);
+        assert!(binds.get_delete_cfg_message().contains("Вы действительно хотите удалить"));
+
+        assert!(slint::select_bundled_translation("pt_BR").is_ok());
+        controller.refresh_for_language(&ui, UiLanguage::PtBr);
+
+        binds.invoke_cancel_delete_cfg();
+        assert!(!binds.get_show_delete_cfg_prompt());
+        assert_eq!(binds.get_delete_cfg_target(), "");
+        assert!(local_cfg.join("autoexec.cfg").is_file());
+
+        // 2. Confirmar exclusão remove local, CS2 e backup, atualiza listas e limpa seleção/CFG preferida
+        binds.invoke_delete_cfg_requested("autoexec.cfg".into());
+        binds.set_show_delete_cfg_prompt(false);
+        binds.invoke_confirm_delete_cfg();
+
+        assert!(!binds.get_show_delete_cfg_prompt());
+        assert_eq!(binds.get_delete_cfg_target(), "");
+        assert!(!local_cfg.join("autoexec.cfg").exists());
+        assert!(!cs2_cfg.join("autoexec.cfg").exists());
+        assert!(!bkp_cfg.join("autoexec.cfg").exists());
+        assert!(local_cfg.join("treino.cfg").is_file());
+
+        assert_eq!(binds.get_selected_existing_file(), "");
+        assert_eq!(binds.get_file_name_input(), "");
+        assert_eq!(ui.get_selected_preferred_cfg(), "");
+        assert_eq!(preferred_updates.borrow().as_slice(), &[""]);
+
+        assert_eq!(binds.get_existing_cfg_files().row_count(), 1);
+        assert_eq!(binds.get_existing_cfg_files().row_data(0).unwrap(), "treino.cfg");
+        assert_eq!(ui.get_available_cfg_files().row_count(), 1);
+        assert_eq!(ui.get_available_cfg_files().row_data(0).unwrap(), "treino.cfg");
+        assert_eq!(binds.get_status_kind(), "success");
     }
 }
