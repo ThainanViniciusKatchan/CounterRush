@@ -3,11 +3,13 @@ use std::path::Path;
 use std::rc::Rc;
 
 use counterrush_core::{
-    cs2_bind_catalog, cs2_bind_categories, determine_bind_save_mode, find_key_conflict_in_content,
-    format_bind_commands, format_bind_line, format_unbind_line, list_cfg_files_in_dir,
+    cs2_bind_catalog, cs2_bind_categories, determine_bind_save_mode, find_default_cs2_bind,
+    find_essential_cs2_key, find_key_conflict_in_content, format_bind_commands, format_bind_line,
+    format_unbind_line, list_cfg_files_in_dir, merge_bind_commands,
     normalize_captured_key_to_cs2, remove_cs2_bind_with_local_fallback,
-    save_cs2_bind_with_local_fallback, validate_bind_key, BindCommandEntry, BindDirectories,
-    BindFlag, BindOperationOutcome,
+    reset_cs2_cfg_to_defaults_with_local_fallback, save_cs2_bind_with_local_fallback,
+    validate_bind_key, validate_cfg_file_name, BindCommandEntry, BindDirectories, BindFlag,
+    BindOperationOutcome,
 };
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -71,6 +73,7 @@ impl BindsController {
         binds.set_selector_dropdown_open(false);
         refresh_catalog_view(&binds, &self.state.borrow(), &self.rows_model);
         sync_unbind_preview(&binds, &self.dirs.borrow(), lang);
+        sync_restore_defaults_preview(&binds, lang);
 
         let current_msg = binds.get_status_message().to_string();
         if current_msg == i18n::binds_default_status(UiLanguage::PtBr)
@@ -98,6 +101,94 @@ impl BindsController {
             || current_msg == i18n::binds_overwrite_cancelled(UiLanguage::RuRu)
         {
             binds.set_status_message(i18n::binds_overwrite_cancelled(lang).into());
+        } else if current_msg == i18n::binds_essential_key_status(UiLanguage::PtBr)
+            || current_msg == i18n::binds_essential_key_status(UiLanguage::EnUs)
+            || current_msg == i18n::binds_essential_key_status(UiLanguage::RuRu)
+        {
+            binds.set_status_message(i18n::binds_essential_key_status(lang).into());
+        } else if current_msg == i18n::binds_essential_key_cancelled(UiLanguage::PtBr)
+            || current_msg == i18n::binds_essential_key_cancelled(UiLanguage::EnUs)
+            || current_msg == i18n::binds_essential_key_cancelled(UiLanguage::RuRu)
+        {
+            binds.set_status_message(i18n::binds_essential_key_cancelled(lang).into());
+        } else if current_msg == i18n::binds_conflict_status(UiLanguage::PtBr)
+            || current_msg == i18n::binds_conflict_status(UiLanguage::EnUs)
+            || current_msg == i18n::binds_conflict_status(UiLanguage::RuRu)
+        {
+            binds.set_status_message(i18n::binds_conflict_status(lang).into());
+        } else {
+            let bound_key = binds.get_bound_key().to_string();
+            if let Some(essential) = find_essential_cs2_key(&bound_key) {
+                if current_msg
+                    == i18n::binds_essential_key_captured_warning(
+                        UiLanguage::PtBr,
+                        essential.key,
+                        essential.default_command,
+                    )
+                    || current_msg
+                        == i18n::binds_essential_key_captured_warning(
+                            UiLanguage::EnUs,
+                            essential.key,
+                            essential.default_command,
+                        )
+                    || current_msg
+                        == i18n::binds_essential_key_captured_warning(
+                            UiLanguage::RuRu,
+                            essential.key,
+                            essential.default_command,
+                        )
+                {
+                    binds.set_status_message(
+                        i18n::binds_essential_key_captured_warning(
+                            lang,
+                            essential.key,
+                            essential.default_command,
+                        )
+                        .into(),
+                    );
+                }
+            }
+        }
+
+        if binds.get_show_essential_key_prompt() {
+            let bound_key = binds.get_bound_key().to_string();
+            if let Some(essential) = find_essential_cs2_key(&bound_key) {
+                binds.set_essential_key_message(
+                    i18n::binds_essential_key_prompt(
+                        lang,
+                        essential.key,
+                        essential.default_command,
+                    )
+                    .into(),
+                );
+            }
+        }
+
+        if binds.get_show_conflict_prompt() {
+            let file_input = binds.get_file_name_input().to_string();
+            let selected_existing = binds.get_selected_existing_file().to_string();
+            let bound_key = binds.get_bound_key().to_string();
+            let selected_cmds = collect_checked_commands(&self.state.borrow().selected_flags);
+            if let (Ok(clean_key), Ok((target_file, flag)), Ok(unified_cmd)) = (
+                validate_bind_key(&bound_key),
+                determine_bind_save_mode(&selected_existing, &file_input),
+                format_bind_commands(&selected_cmds),
+            ) {
+                if let Some(existing_cmd) =
+                    resolve_existing_bind_for_key(&self.dirs.borrow(), &target_file, flag, &clean_key)
+                {
+                    binds.set_conflict_message(
+                        i18n::binds_conflict_message(
+                            lang,
+                            &clean_key,
+                            &existing_cmd,
+                            &target_file,
+                            &unified_cmd,
+                        )
+                        .into(),
+                    );
+                }
+            }
         }
     }
 }
@@ -634,11 +725,72 @@ fn check_existing_key_conflict(
     None
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ConflictResolution {
+    Ask,
+    Replace,
+    Merge,
+}
+
+fn resolve_existing_bind_for_key(
+    dirs: &BindDirectories,
+    target_file_name: &str,
+    flag: BindFlag,
+    clean_key: &str,
+) -> Option<String> {
+    match flag {
+        BindFlag::Default => {
+            check_existing_key_conflict(dirs, target_file_name, clean_key).map(|(_, cmd)| cmd)
+        }
+        BindFlag::NewConfig => find_default_cs2_bind(clean_key).map(str::to_string),
+        BindFlag::Restore => None,
+    }
+}
+
+fn sync_restore_defaults_preview(binds: &BindsState<'_>, lang: UiLanguage) {
+    let file_input = binds.get_file_name_input().to_string();
+    let info = if file_input.trim().is_empty() {
+        i18n::binds_restore_defaults_hint_missing_file(lang).to_string()
+    } else if let Ok(target_file) = validate_cfg_file_name(&file_input) {
+        i18n::binds_restore_defaults_hint_ready(lang, &target_file)
+    } else {
+        i18n::binds_restore_defaults_hint_missing_file(lang).to_string()
+    };
+    binds.set_restore_defaults_info(info.into());
+}
+
+fn clear_selected_commands_state(
+    state: &mut BindsViewState,
+    rows_model: &VecModel<BindCatalogRow>,
+) {
+    state.selected_flags.fill(false);
+    for idx in 0..rows_model.row_count() {
+        if let Some(mut row) = rows_model.row_data(idx) {
+            let mut changed = false;
+            if row.checked {
+                row.checked = false;
+                changed = true;
+            }
+            for cell in [&mut row.cell_0, &mut row.cell_1, &mut row.cell_2, &mut row.cell_3] {
+                if cell.checked {
+                    cell.checked = false;
+                    changed = true;
+                }
+            }
+            if changed {
+                rows_model.set_row_data(idx, row);
+            }
+        }
+    }
+}
+
 fn execute_save_bind(
     ui: &MainWindow,
-    state: &BindsViewState,
+    state: &mut BindsViewState,
+    rows_model: &VecModel<BindCatalogRow>,
     dirs: &BindDirectories,
-    allow_conflict_overwrite: bool,
+    allow_essential_key_override: bool,
+    conflict_resolution: ConflictResolution,
 ) {
     let lang = state.lang;
     let binds = ui.global::<BindsState>();
@@ -686,15 +838,33 @@ fn execute_save_bind(
         }
     };
 
-    if flag == BindFlag::Default && !allow_conflict_overwrite {
-        if let Some((_, existing_cmd)) =
-            check_existing_key_conflict(dirs, &target_file_name, &clean_key)
-        {
+    if !allow_essential_key_override {
+        if let Some(essential) = find_essential_cs2_key(&clean_key) {
+            binds.set_show_conflict_prompt(false);
+            binds.set_unbind_panel_open(false);
+            binds.set_restore_defaults_panel_open(false);
+            binds.set_essential_key_message(
+                i18n::binds_essential_key_prompt(lang, essential.key, essential.default_command)
+                    .into(),
+            );
+            binds.set_show_essential_key_prompt(true);
+            binds.set_status_kind("warning".into());
+            binds.set_status_message(i18n::binds_essential_key_status(lang).into());
+            return;
+        }
+    }
+
+    let existing_cmd = resolve_existing_bind_for_key(dirs, &target_file_name, flag, &clean_key);
+    if conflict_resolution == ConflictResolution::Ask {
+        if let Some(ref existing) = existing_cmd {
+            binds.set_show_essential_key_prompt(false);
+            binds.set_unbind_panel_open(false);
+            binds.set_restore_defaults_panel_open(false);
             binds.set_conflict_message(
                 i18n::binds_conflict_message(
                     lang,
                     &clean_key,
-                    &existing_cmd,
+                    existing,
                     &target_file_name,
                     &unified_cmd,
                 )
@@ -707,13 +877,30 @@ fn execute_save_bind(
         }
     }
 
+    let (commands_to_save, did_merge) = if conflict_resolution == ConflictResolution::Merge {
+        if let Some(ref existing) = existing_cmd {
+            match merge_bind_commands(existing, &selected_cmds) {
+                Ok(merged) => (vec![merged], true),
+                Err(err) => {
+                    binds.set_status_kind("error".into());
+                    binds.set_status_message(i18n::binds_err_invalid_commands(lang, &err).into());
+                    return;
+                }
+            }
+        } else {
+            (selected_cmds, false)
+        }
+    } else {
+        (selected_cmds, false)
+    };
+
     match save_cs2_bind_with_local_fallback(
         dirs,
         &target_file_name,
         &clean_key,
-        &selected_cmds,
+        &commands_to_save,
         flag,
-        |_| Ok(allow_conflict_overwrite),
+        |_| Ok(conflict_resolution != ConflictResolution::Ask),
     ) {
         Ok(report) => {
             let refreshed = load_cfg_names_for_dir(&dirs.local_cfg_dir);
@@ -726,12 +913,26 @@ fn execute_save_bind(
                 _ => target_file_name.clone(),
             };
 
+            if matches!(
+                report.outcome,
+                BindOperationOutcome::Created { .. } | BindOperationOutcome::Updated { .. }
+            ) {
+                clear_selected_commands_state(state, rows_model);
+                binds.set_bound_key("".into());
+                binds.set_is_listening_key(false);
+                binds.set_tooltip_checked(false);
+                binds.set_category_tabs(ModelRc::new(VecModel::from(build_category_tabs(state))));
+            }
+
             binds.set_selected_existing_file(saved_file.clone().into());
             binds.set_file_name_input(saved_file.into());
             binds.set_show_conflict_prompt(false);
+            binds.set_show_essential_key_prompt(false);
             binds.set_unbind_panel_open(false);
+            binds.set_restore_defaults_panel_open(false);
             sync_binds_summary(&binds, &state.selected_flags, lang);
             sync_unbind_preview(&binds, dirs, lang);
+            sync_restore_defaults_preview(&binds, lang);
 
             let msg = match (&report.outcome, &report.cs2_sync_warning) {
                 (
@@ -751,7 +952,9 @@ fn execute_save_bind(
                     },
                     warn,
                 ) => {
-                    let verb = if flag == BindFlag::NewConfig {
+                    let verb = if did_merge {
+                        BindUpdateVerb::BindMerged
+                    } else if flag == BindFlag::NewConfig {
                         BindUpdateVerb::NewFileSaved
                     } else if *replaced_existing_key {
                         BindUpdateVerb::BindReplaced
@@ -778,6 +981,73 @@ fn execute_save_bind(
         Err(err) => {
             binds.set_status_kind("error".into());
             binds.set_status_message(i18n::binds_save_err(lang, &err).into());
+        }
+    }
+}
+
+fn execute_restore_default_binds(
+    ui: &MainWindow,
+    state: &BindsViewState,
+    dirs: &BindDirectories,
+) {
+    let lang = state.lang;
+    let binds = ui.global::<BindsState>();
+    let file_input = binds.get_file_name_input().to_string();
+
+    if file_input.trim().is_empty() {
+        binds.set_status_kind("warning".into());
+        binds.set_status_message(i18n::binds_err_missing_file(lang).into());
+        return;
+    }
+
+    let target_file_name = match validate_cfg_file_name(&file_input) {
+        Ok(name) => name,
+        Err(err) => {
+            binds.set_status_kind("error".into());
+            binds.set_status_message(i18n::binds_err_invalid_file(lang, &err).into());
+            return;
+        }
+    };
+
+    match reset_cs2_cfg_to_defaults_with_local_fallback(dirs, &target_file_name) {
+        Ok(report) => {
+            let refreshed = load_cfg_names_for_dir(&dirs.local_cfg_dir);
+            ui.set_available_cfg_files(ModelRc::new(VecModel::from(refreshed.clone())));
+            binds.set_existing_cfg_files(ModelRc::new(VecModel::from(refreshed)));
+
+            let saved_file = match &report.outcome {
+                BindOperationOutcome::Created { file_name, .. }
+                | BindOperationOutcome::Updated { file_name, .. } => file_name.clone(),
+                _ => target_file_name.clone(),
+            };
+
+            binds.set_selected_existing_file(saved_file.clone().into());
+            binds.set_file_name_input(saved_file.clone().into());
+            binds.set_show_conflict_prompt(false);
+            binds.set_show_essential_key_prompt(false);
+            binds.set_unbind_panel_open(false);
+            binds.set_restore_defaults_panel_open(false);
+            sync_binds_summary(&binds, &state.selected_flags, lang);
+            sync_unbind_preview(&binds, dirs, lang);
+            sync_restore_defaults_preview(&binds, lang);
+
+            binds.set_status_kind(if report.synced_to_cs2_global {
+                "success".into()
+            } else {
+                "warning".into()
+            });
+            binds.set_status_message(
+                i18n::binds_restore_defaults_done(
+                    lang,
+                    &saved_file,
+                    report.cs2_sync_warning.as_deref(),
+                )
+                .into(),
+            );
+        }
+        Err(err) => {
+            binds.set_status_kind("error".into());
+            binds.set_status_message(i18n::binds_restore_defaults_err(lang, &err).into());
         }
     }
 }
@@ -828,6 +1098,7 @@ fn execute_remove_bind(ui: &MainWindow, state: &BindsViewState, dirs: &BindDirec
             binds.set_selected_existing_file(saved_file.clone().into());
             binds.set_file_name_input(saved_file.into());
             binds.set_show_conflict_prompt(false);
+            binds.set_show_essential_key_prompt(false);
             binds.set_unbind_panel_open(false);
             sync_binds_summary(&binds, &state.selected_flags, lang);
             sync_unbind_preview(&binds, dirs, lang);
@@ -906,6 +1177,7 @@ pub fn wire_binds_view(
     binds.set_existing_cfg_files(ModelRc::new(VecModel::from(cfg_names)));
     refresh_catalog_view(&binds, &state.borrow(), &rows_model);
     sync_unbind_preview(&binds, &dirs_rc.borrow(), initial_lang);
+    sync_restore_defaults_preview(&binds, initial_lang);
 
     binds.on_resolve_cs2_key(|raw_text| {
         capture_key_from_slint_text(raw_text.as_str())
@@ -921,8 +1193,10 @@ pub fn wire_binds_view(
             let binds = ui.global::<BindsState>();
             let st = state_sel.borrow();
             binds.set_show_conflict_prompt(false);
+            binds.set_show_essential_key_prompt(false);
             sync_binds_summary(&binds, &st.selected_flags, st.lang);
             sync_unbind_preview(&binds, &dirs_sel.borrow(), st.lang);
+            sync_restore_defaults_preview(&binds, st.lang);
             binds.set_status_kind("info".into());
             if selected.trim().is_empty() {
                 binds.set_status_message(i18n::binds_selection_cleared(st.lang).into());
@@ -943,6 +1217,7 @@ pub fn wire_binds_view(
             let st = state_edit.borrow();
             sync_binds_summary(&binds, &st.selected_flags, st.lang);
             sync_unbind_preview(&binds, &dirs_edit.borrow(), st.lang);
+            sync_restore_defaults_preview(&binds, st.lang);
         }
     });
 
@@ -954,12 +1229,24 @@ pub fn wire_binds_view(
             let binds = ui.global::<BindsState>();
             let st = state_key.borrow();
             binds.set_show_conflict_prompt(false);
+            binds.set_show_essential_key_prompt(false);
             sync_binds_summary(&binds, &st.selected_flags, st.lang);
             sync_unbind_preview(&binds, &dirs_key.borrow(), st.lang);
-            binds.set_status_kind("info".into());
             if captured.trim().is_empty() {
+                binds.set_status_kind("info".into());
                 binds.set_status_message(i18n::binds_key_removed(st.lang).into());
+            } else if let Some(essential) = find_essential_cs2_key(captured.as_str()) {
+                binds.set_status_kind("warning".into());
+                binds.set_status_message(
+                    i18n::binds_essential_key_captured_warning(
+                        st.lang,
+                        essential.key,
+                        essential.default_command,
+                    )
+                    .into(),
+                );
             } else {
+                binds.set_status_kind("info".into());
                 binds.set_status_message(
                     i18n::binds_key_captured(st.lang, captured.as_str()).into(),
                 );
@@ -1048,29 +1335,12 @@ pub fn wire_binds_view(
     binds.on_clear_selected_commands(move || {
         {
             let mut st = state_clear.borrow_mut();
-            st.selected_flags.fill(false);
-        }
-        for idx in 0..model_for_clear.row_count() {
-            if let Some(mut row) = model_for_clear.row_data(idx) {
-                let mut changed = false;
-                if row.checked {
-                    row.checked = false;
-                    changed = true;
-                }
-                for cell in [&mut row.cell_0, &mut row.cell_1, &mut row.cell_2, &mut row.cell_3] {
-                    if cell.checked {
-                        cell.checked = false;
-                        changed = true;
-                    }
-                }
-                if changed {
-                    model_for_clear.set_row_data(idx, row);
-                }
-            }
+            clear_selected_commands_state(&mut st, &model_for_clear);
         }
         if let Some(ui) = ui_weak.upgrade() {
             let binds = ui.global::<BindsState>();
             let st = state_clear.borrow();
+            binds.set_tooltip_checked(false);
             binds.set_category_tabs(ModelRc::new(VecModel::from(build_category_tabs(&st))));
             sync_binds_summary(&binds, &st.selected_flags, st.lang);
             binds.set_status_kind("info".into());
@@ -1101,20 +1371,102 @@ pub fn wire_binds_view(
     });
 
     let ui_weak = ui.as_weak();
+    let state_restore_toggle = state.clone();
+    binds.on_restore_defaults_panel_toggled(move |open| {
+        if open {
+            if let Some(ui) = ui_weak.upgrade() {
+                let binds = ui.global::<BindsState>();
+                let lang = state_restore_toggle.borrow().lang;
+                sync_restore_defaults_preview(&binds, lang);
+            }
+        }
+    });
+
+    let ui_weak = ui.as_weak();
+    let dirs_restore = dirs_rc.clone();
+    let state_restore = state.clone();
+    binds.on_restore_defaults_clicked(move || {
+        if let Some(ui) = ui_weak.upgrade() {
+            execute_restore_default_binds(&ui, &state_restore.borrow(), &dirs_restore.borrow());
+        }
+    });
+
+    let ui_weak = ui.as_weak();
     let dirs_save = dirs_rc.clone();
     let state_save = state.clone();
+    let model_save = rows_model.clone();
     binds.on_save_bind_clicked(move || {
         if let Some(ui) = ui_weak.upgrade() {
-            execute_save_bind(&ui, &state_save.borrow(), &dirs_save.borrow(), false);
+            execute_save_bind(
+                &ui,
+                &mut state_save.borrow_mut(),
+                &model_save,
+                &dirs_save.borrow(),
+                false,
+                ConflictResolution::Ask,
+            );
+        }
+    });
+
+    let ui_weak = ui.as_weak();
+    let dirs_ess = dirs_rc.clone();
+    let state_ess = state.clone();
+    let model_ess = rows_model.clone();
+    binds.on_confirm_essential_key_override(move || {
+        if let Some(ui) = ui_weak.upgrade() {
+            execute_save_bind(
+                &ui,
+                &mut state_ess.borrow_mut(),
+                &model_ess,
+                &dirs_ess.borrow(),
+                true,
+                ConflictResolution::Ask,
+            );
+        }
+    });
+
+    let ui_weak = ui.as_weak();
+    let state_cancel_ess = state.clone();
+    binds.on_cancel_essential_key_override(move || {
+        if let Some(ui) = ui_weak.upgrade() {
+            let binds = ui.global::<BindsState>();
+            let lang = state_cancel_ess.borrow().lang;
+            binds.set_status_kind("info".into());
+            binds.set_status_message(i18n::binds_essential_key_cancelled(lang).into());
         }
     });
 
     let ui_weak = ui.as_weak();
     let dirs_confirm = dirs_rc.clone();
     let state_confirm = state.clone();
+    let model_confirm = rows_model.clone();
     binds.on_confirm_conflict_overwrite(move || {
         if let Some(ui) = ui_weak.upgrade() {
-            execute_save_bind(&ui, &state_confirm.borrow(), &dirs_confirm.borrow(), true);
+            execute_save_bind(
+                &ui,
+                &mut state_confirm.borrow_mut(),
+                &model_confirm,
+                &dirs_confirm.borrow(),
+                true,
+                ConflictResolution::Replace,
+            );
+        }
+    });
+
+    let ui_weak = ui.as_weak();
+    let dirs_merge = dirs_rc.clone();
+    let state_merge = state.clone();
+    let model_merge = rows_model.clone();
+    binds.on_confirm_conflict_merge(move || {
+        if let Some(ui) = ui_weak.upgrade() {
+            execute_save_bind(
+                &ui,
+                &mut state_merge.borrow_mut(),
+                &model_merge,
+                &dirs_merge.borrow(),
+                true,
+                ConflictResolution::Merge,
+            );
         }
     });
 
@@ -1339,13 +1691,24 @@ mod tests {
         );
 
         binds.invoke_save_bind_clicked();
-        assert_eq!(
-            std::fs::read_to_string(local_cfg.join("treino_smokes.cfg")).unwrap(),
-            "bind \"v\" \"noclip;sv_rethrow_last_grenade\"\n"
-        );
+        assert!(binds.get_show_conflict_prompt());
+        binds.set_show_conflict_prompt(false);
+        binds.invoke_confirm_conflict_overwrite();
+        let treino_created = std::fs::read_to_string(local_cfg.join("treino_smokes.cfg")).unwrap();
+        assert!(treino_created.contains("bind \"w\" \"+forward\""));
+        assert!(treino_created.contains("bind \"mouse1\" \"+attack\""));
+        assert!(treino_created.contains("bind \"v\" \"noclip;sv_rethrow_last_grenade\""));
+        assert!(!treino_created.contains("bind \"v\" \"+radialradio2\""));
 
-        // 6. Atualizar existente mantendo o nome
-        binds.invoke_clear_selected_commands();
+        // Salvar bind deve limpar automaticamente tecla e comandos selecionados
+        assert_eq!(binds.get_bound_key(), "");
+        assert_eq!(binds.get_selected_commands_count(), 0);
+        assert_eq!(binds.get_bind_preview_line(), "");
+        for i in 0..binds.get_category_tabs().row_count() {
+            assert_eq!(binds.get_category_tabs().row_data(i).unwrap().selected_count, 0);
+        }
+
+        // 6. Atualizar existente mantendo o nome (mwheeldown já existe nos comandos padrão criados)
         binds.set_selected_existing_file("treino_smokes.cfg".into());
         binds.set_file_name_input("treino_smokes.cfg".into());
         binds.invoke_existing_file_selected("treino_smokes.cfg".into());
@@ -1355,10 +1718,14 @@ mod tests {
         binds.invoke_key_captured("mwheeldown".into());
         binds.invoke_command_toggled(jump_idx, true);
         binds.invoke_save_bind_clicked();
+        assert!(binds.get_show_conflict_prompt());
+        binds.invoke_confirm_conflict_overwrite();
+        assert!(!binds.get_show_conflict_prompt());
 
         let treino_updated = std::fs::read_to_string(local_cfg.join("treino_smokes.cfg")).unwrap();
         assert!(treino_updated.contains("bind \"v\" \"noclip;sv_rethrow_last_grenade\""));
         assert!(treino_updated.contains("bind \"mwheeldown\" \"+jump\""));
+        assert!(!treino_updated.contains("bind \"mwheeldown\" \"invnext\""));
 
         // 7. Renomear arquivo selecionado cria NOVO arquivo preservando o original
         binds.invoke_clear_selected_commands();
@@ -1373,15 +1740,19 @@ mod tests {
         binds.invoke_key_captured("c".into());
         binds.invoke_command_toggled(smoke_idx, true);
         binds.invoke_save_bind_clicked();
+        assert!(binds.get_show_conflict_prompt());
+        binds.set_show_conflict_prompt(false);
+        binds.invoke_confirm_conflict_overwrite();
 
         assert_eq!(
             std::fs::read_to_string(local_cfg.join("autoexec.cfg")).unwrap(),
             original_autoexec
         );
-        assert_eq!(
-            std::fs::read_to_string(local_cfg.join("autoexec_smokes.cfg")).unwrap(),
-            "bind \"c\" \"slot8\"\n"
-        );
+        let autoexec_smokes =
+            std::fs::read_to_string(local_cfg.join("autoexec_smokes.cfg")).unwrap();
+        assert!(autoexec_smokes.contains("bind \"w\" \"+forward\""));
+        assert!(autoexec_smokes.contains("bind \"c\" \"slot8\""));
+        assert!(!autoexec_smokes.contains("bind \"c\" \"+radialradio\""));
 
         // 8. Detecção e confirmação de conflito
         binds.invoke_clear_selected_commands();
@@ -1601,10 +1972,10 @@ mod tests {
         binds.set_bound_key("v".into());
         binds.invoke_key_captured("v".into());
         binds.invoke_remove_bind_clicked();
-        assert_eq!(
-            std::fs::read_to_string(local_cfg.join("limpeza.cfg")).unwrap(),
-            "unbind \"v\"\n"
-        );
+        let limpeza_content = std::fs::read_to_string(local_cfg.join("limpeza.cfg")).unwrap();
+        assert!(limpeza_content.contains("bind \"w\" \"+forward\""));
+        assert!(limpeza_content.contains("unbind \"v\""));
+        assert!(!limpeza_content.contains("bind \"v\" \"+radialradio2\""));
 
         // 6. Re-vincular f4 em autoexec.cfg remove o unbind "f4" anterior
         let smoke_idx = find_catalog_command_index("slot8");
@@ -1619,5 +1990,208 @@ mod tests {
             std::fs::read_to_string(local_cfg.join("autoexec.cfg")).unwrap(),
             "bind \"v\" \"noclip\"\nbind \"f4\" \"slot8\"\n"
         );
+    }
+
+    #[test]
+    fn test_binds_view_essential_key_warning_and_post_save_reset() {
+        let temp = tempfile::tempdir().expect("Falha ao criar tempdir");
+        let local_cfg = temp.path().join("local_cfg");
+        let bkp_cfg = local_cfg.join("bkp");
+        let cs2_cfg = temp.path().join("cs2_cfg");
+        std::fs::create_dir_all(&local_cfg).unwrap();
+        std::fs::create_dir_all(&cs2_cfg).unwrap();
+
+        let dirs = BindDirectories::with_paths(&local_cfg, &bkp_cfg, &cs2_cfg);
+        let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
+        let settings_path = temp.path().join("settings.json");
+
+        let controller = wire_binds_view(&ui, dirs, settings_path, false);
+        let binds = ui.global::<BindsState>();
+
+        let noclip_idx = find_catalog_command_index("noclip");
+        let smoke_idx = find_catalog_command_index("slot8");
+
+        // 1. Capturar tecla essencial exibe aviso imediato
+        binds.set_file_name_input("teste_essencial".into());
+        binds.invoke_file_name_edited("teste_essencial".into());
+        binds.set_bound_key("w".into());
+        binds.invoke_key_captured("w".into());
+        assert_eq!(binds.get_status_kind(), "warning");
+        assert!(binds.get_status_message().contains("essencial para a jogabilidade"));
+
+        // 2. Tentar salvar em tecla essencial abre confirmação e preserva seleção até decidir
+        binds.invoke_category_tab_selected(1);
+        binds.invoke_command_toggled(noclip_idx, true);
+        binds.invoke_save_bind_clicked();
+        assert!(binds.get_show_essential_key_prompt());
+        assert!(binds.get_essential_key_message().contains("essencial para a jogabilidade"));
+        assert!(!local_cfg.join("teste_essencial.cfg").exists());
+        assert_eq!(binds.get_bound_key(), "w");
+        assert_eq!(binds.get_selected_commands_count(), 1);
+
+        // 3. Troca de idioma com aviso aberto atualiza mensagem
+        assert!(slint::select_bundled_translation("en_US").is_ok());
+        controller.refresh_for_language(&ui, UiLanguage::EnUs);
+        assert!(binds.get_essential_key_message().contains("essential for CS2 gameplay"));
+
+        assert!(slint::select_bundled_translation("ru_RU").is_ok());
+        controller.refresh_for_language(&ui, UiLanguage::RuRu);
+        assert!(binds.get_essential_key_message().contains("критически важна для геймплея CS2"));
+
+        assert!(slint::select_bundled_translation("pt_BR").is_ok());
+        controller.refresh_for_language(&ui, UiLanguage::PtBr);
+
+        // 4. Cancelar não grava arquivo
+        binds.set_show_essential_key_prompt(false);
+        binds.invoke_cancel_essential_key_override();
+        assert!(!local_cfg.join("teste_essencial.cfg").exists());
+        assert_eq!(binds.get_status_kind(), "info");
+
+        // 5. Confirmar cria novo arquivo com binds padrão + bind em "w" (passando pelo conflito com "+forward")
+        binds.invoke_save_bind_clicked();
+        assert!(binds.get_show_essential_key_prompt());
+        binds.set_show_essential_key_prompt(false);
+        binds.invoke_confirm_essential_key_override();
+        assert!(binds.get_show_conflict_prompt());
+        binds.set_show_conflict_prompt(false);
+        binds.invoke_confirm_conflict_overwrite();
+
+        let created_content = std::fs::read_to_string(local_cfg.join("teste_essencial.cfg")).unwrap();
+        assert!(created_content.contains("bind \"mouse1\" \"+attack\""));
+        assert!(created_content.contains("bind \"w\" \"noclip\""));
+        assert!(!created_content.contains("bind \"w\" \"+forward\""));
+        assert_eq!(binds.get_bound_key(), "");
+        assert_eq!(binds.get_selected_commands_count(), 0);
+        assert_eq!(binds.get_bind_preview_line(), "");
+
+        // 6. Atualizar o mesmo arquivo em tecla essencial que já tem conflito (ex: "r")
+        binds.set_bound_key("r".into());
+        binds.invoke_key_captured("r".into());
+        binds.invoke_command_toggled(smoke_idx, true);
+        binds.invoke_save_bind_clicked();
+        assert!(binds.get_show_essential_key_prompt());
+
+        binds.set_show_essential_key_prompt(false);
+        binds.invoke_confirm_essential_key_override();
+        assert!(!binds.get_show_essential_key_prompt());
+        assert!(binds.get_show_conflict_prompt());
+
+        binds.set_show_conflict_prompt(false);
+        binds.invoke_confirm_conflict_overwrite();
+        assert!(!binds.get_show_essential_key_prompt());
+        assert!(!binds.get_show_conflict_prompt());
+
+        let updated_content = std::fs::read_to_string(local_cfg.join("teste_essencial.cfg")).unwrap();
+        assert!(updated_content.contains("bind \"r\" \"slot8\""));
+        assert!(!updated_content.contains("bind \"r\" \"+reload\""));
+        assert_eq!(binds.get_bound_key(), "");
+        assert_eq!(binds.get_selected_commands_count(), 0);
+    }
+
+    #[test]
+    fn test_binds_view_conflict_merge_and_restore_defaults() {
+        let temp = tempfile::tempdir().expect("Falha ao criar tempdir");
+        let local_cfg = temp.path().join("local_cfg");
+        let bkp_cfg = local_cfg.join("bkp");
+        let cs2_cfg = temp.path().join("cs2_cfg");
+        std::fs::create_dir_all(&local_cfg).unwrap();
+        std::fs::create_dir_all(&cs2_cfg).unwrap();
+
+        let dirs = BindDirectories::with_paths(&local_cfg, &bkp_cfg, &cs2_cfg);
+        let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
+        let settings_path = temp.path().join("settings.json");
+
+        let controller = wire_binds_view(&ui, dirs, settings_path, false);
+        let binds = ui.global::<BindsState>();
+
+        let hud_color_idx = find_catalog_command_index("incrementvar cl_hud_color 0 11 1");
+        let noclip_idx = find_catalog_command_index("noclip");
+        let bot_kick_idx = find_catalog_command_index("bot_kick");
+        let smoke_idx = find_catalog_command_index("slot8");
+
+        // 1. Criar novo .cfg somando comando à bind padrão da tecla "r" (+reload)
+        binds.set_file_name_input("minhas_binds".into());
+        binds.invoke_file_name_edited("minhas_binds".into());
+        binds.set_bound_key("r".into());
+        binds.invoke_key_captured("r".into());
+        binds.invoke_command_toggled(hud_color_idx, true);
+        binds.invoke_save_bind_clicked();
+
+        assert!(binds.get_show_essential_key_prompt());
+        binds.set_show_essential_key_prompt(false);
+        binds.invoke_confirm_essential_key_override();
+        assert!(binds.get_show_conflict_prompt());
+        assert!(binds.get_conflict_message().contains("+reload"));
+
+        binds.set_show_conflict_prompt(false);
+        binds.invoke_confirm_conflict_merge();
+
+        let created = std::fs::read_to_string(local_cfg.join("minhas_binds.cfg")).unwrap();
+        assert!(created.contains("bind \"r\" \"+reload;incrementvar cl_hud_color 0 11 1\""));
+        assert!(!created.contains("bind \"r\" \"+reload\"\n"));
+        assert!(created.contains("bind \"w\" \"+forward\""));
+        assert_eq!(binds.get_bound_key(), "");
+        assert_eq!(binds.get_selected_commands_count(), 0);
+
+        // 2. Criar bind customizada em tecla livre "k" e depois SOMAR outro comando
+        binds.set_bound_key("k".into());
+        binds.invoke_key_captured("k".into());
+        binds.invoke_command_toggled(noclip_idx, true);
+        binds.invoke_save_bind_clicked();
+        assert!(!binds.get_show_conflict_prompt());
+
+        binds.set_bound_key("k".into());
+        binds.invoke_key_captured("k".into());
+        binds.invoke_command_toggled(bot_kick_idx, true);
+        binds.invoke_save_bind_clicked();
+        assert!(binds.get_show_conflict_prompt());
+        binds.set_show_conflict_prompt(false);
+        binds.invoke_confirm_conflict_merge();
+
+        let after_merge = std::fs::read_to_string(local_cfg.join("minhas_binds.cfg")).unwrap();
+        assert!(after_merge.contains("bind \"k\" \"noclip;bot_kick\""));
+
+        // 3. Conflito na mesma tecla "k" escolhendo SUBSTITUIR
+        binds.set_bound_key("k".into());
+        binds.invoke_key_captured("k".into());
+        binds.invoke_command_toggled(smoke_idx, true);
+        binds.invoke_save_bind_clicked();
+        assert!(binds.get_show_conflict_prompt());
+        binds.set_show_conflict_prompt(false);
+        binds.invoke_confirm_conflict_overwrite();
+
+        let after_replace = std::fs::read_to_string(local_cfg.join("minhas_binds.cfg")).unwrap();
+        assert!(after_replace.contains("bind \"k\" \"slot8\""));
+        assert!(!after_replace.contains("bind \"k\" \"noclip;bot_kick\""));
+
+        // 4. Restaurar binds padrão no arquivo selecionado (com backup e i18n)
+        binds.set_restore_defaults_panel_open(true);
+        binds.invoke_restore_defaults_panel_toggled(true);
+        assert!(binds.get_restore_defaults_info().contains("minhas_binds.cfg"));
+
+        assert!(slint::select_bundled_translation("en_US").is_ok());
+        controller.refresh_for_language(&ui, UiLanguage::EnUs);
+        assert!(binds.get_restore_defaults_info().contains("official CS2 defaults"));
+
+        assert!(slint::select_bundled_translation("ru_RU").is_ok());
+        controller.refresh_for_language(&ui, UiLanguage::RuRu);
+        assert!(binds.get_restore_defaults_info().contains("стандартными настройками CS2"));
+
+        assert!(slint::select_bundled_translation("pt_BR").is_ok());
+        controller.refresh_for_language(&ui, UiLanguage::PtBr);
+
+        binds.invoke_restore_defaults_clicked();
+        assert!(!binds.get_restore_defaults_panel_open());
+        assert_eq!(binds.get_status_kind(), "success");
+        assert_eq!(
+            std::fs::read_to_string(bkp_cfg.join("minhas_binds.cfg")).unwrap(),
+            after_replace
+        );
+
+        let restored = std::fs::read_to_string(local_cfg.join("minhas_binds.cfg")).unwrap();
+        assert!(restored.contains("binddefaults"));
+        assert!(!restored.to_ascii_lowercase().contains("unbindall"));
+        assert!(restored.contains("bind \"r\" \"+reload\""));
+        assert!(!restored.contains("bind \"k\" \"slot8\""));
     }
 }

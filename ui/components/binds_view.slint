@@ -63,9 +63,13 @@ export global BindsState {
     in-out property <string> status-kind: "info";
     in-out property <bool> show-conflict-prompt: false;
     in-out property <string> conflict-message: "";
+    in-out property <bool> show-essential-key-prompt: false;
+    in-out property <string> essential-key-message: "";
     in-out property <bool> unbind-panel-open: false;
     in-out property <string> unbind-preview-line: "";
     in-out property <string> unbind-existing-info: "";
+    in-out property <bool> restore-defaults-panel-open: false;
+    in-out property <string> restore-defaults-info: "";
 
     // Estado do popup flutuante de descrição da grade
     in-out property <bool> tooltip-visible: false;
@@ -110,10 +114,15 @@ export global BindsState {
     callback command-toggled(int, bool);
     callback clear-selected-commands();
     callback save-bind-clicked();
+    callback confirm-essential-key-override();
+    callback cancel-essential-key-override();
     callback confirm-conflict-overwrite();
+    callback confirm-conflict-merge();
     callback cancel-conflict-overwrite();
     callback unbind-panel-toggled(bool);
     callback remove-bind-clicked();
+    callback restore-defaults-panel-toggled(bool);
+    callback restore-defaults-clicked();
 }
 
 component BindGridSwitchSlot inherits Rectangle {
@@ -172,6 +181,8 @@ export component BindsView inherits Rectangle {
     public function activate-key-listener() {
         BindsState.selector-dropdown-open = false;
         BindsState.show-conflict-prompt = false;
+        BindsState.show-essential-key-prompt = false;
+        BindsState.restore-defaults-panel-open = false;
         root.hide-grid-tooltip();
         BindsState.is-listening-key = true;
         key-listener-scope.focus();
@@ -425,6 +436,7 @@ export component BindsView inherits Rectangle {
                                 clicked => {
                                     BindsState.is-listening-key = false;
                                     BindsState.selector-dropdown-open = false;
+                                    BindsState.restore-defaults-panel-open = false;
                                     root.hide-grid-tooltip();
                                     root.back-clicked();
                                 }
@@ -464,73 +476,131 @@ export component BindsView inherits Rectangle {
                         }
                     }
 
-                    // Botão tático destacado para separação do comando unbind
-                    Rectangle {
-                        height: 26px;
-                        border-radius: CS2Theme.radius-sm;
-                        border-width: 1px;
-                        border-color: CS2Theme.status-danger;
-                        background: BindsState.unbind-panel-open
-                            ? (unbind-toggle-touch.has-hover ? CS2Theme.status-danger-hover : CS2Theme.status-danger)
-                            : (unbind-toggle-touch.has-hover ? CS2Theme.status-danger-soft-hover : CS2Theme.status-danger-soft);
-                        animate background { duration: 100ms; }
+                    // Ações táticas do cabeçalho: Restaurar binds padrão + Remover bind criada
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: end;
 
-                        HorizontalLayout {
-                            padding-left: 9px;
-                            padding-right: 7px;
-                            spacing: 6px;
-                            alignment: center;
+                        Rectangle {
+                            height: 26px;
+                            border-radius: CS2Theme.radius-sm;
+                            border-width: 1px;
+                            border-color: CS2Theme.accent-t-gold;
+                            background: BindsState.restore-defaults-panel-open
+                                ? (restore-defaults-toggle-touch.has-hover ? CS2Theme.accent-t-amber : CS2Theme.accent-t-gold)
+                                : (restore-defaults-toggle-touch.has-hover ? rgba(245, 158, 11, 0.28) : CS2Theme.accent-t-soft);
+                            animate background { duration: 100ms; }
 
-                            VerticalLayout {
+                            HorizontalLayout {
+                                padding-left: 9px;
+                                padding-right: 9px;
+                                spacing: 6px;
                                 alignment: center;
-                                Image {
-                                    source: @image-url("../assets/icons/trash.svg");
-                                    width: 12px;
-                                    height: 12px;
-                                    colorize: BindsState.unbind-panel-open ? #ffffff : CS2Theme.status-danger-bright;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    Image {
+                                        source: @image-url("../assets/icons/refresh.svg");
+                                        width: 12px;
+                                        height: 12px;
+                                        colorize: BindsState.restore-defaults-panel-open ? #0b0f17 : CS2Theme.text-gold;
+                                    }
+                                }
+
+                                Text {
+                                    text: @tr("Restaurar binds padrão");
+                                    font-size: 10.5px;
+                                    font-weight: 800;
+                                    color: BindsState.restore-defaults-panel-open ? #0b0f17 : CS2Theme.text-gold;
+                                    vertical-alignment: center;
                                 }
                             }
 
-                            Text {
-                                text: @tr("Remover bind criada");
-                                font-size: 10.5px;
-                                font-weight: 800;
-                                color: BindsState.unbind-panel-open ? #ffffff : #fecaca;
-                                vertical-alignment: center;
-                            }
-
-                            Rectangle {
-                                height: 16px;
-                                y: (parent.height - self.height) / 2;
-                                border-radius: CS2Theme.radius-xs;
-                                background: BindsState.unbind-panel-open ? rgba(0, 0, 0, 0.28) : rgba(239, 68, 68, 0.30);
-
-                                HorizontalLayout {
-                                    padding-left: 5px;
-                                    padding-right: 5px;
-                                    Text {
-                                        text: "unbind";
-                                        font-size: 8.5px;
-                                        font-weight: 900;
-                                        color: #ffffff;
-                                        vertical-alignment: center;
-                                    }
+                            restore-defaults-toggle-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    BindsState.is-listening-key = false;
+                                    BindsState.selector-dropdown-open = false;
+                                    BindsState.show-conflict-prompt = false;
+                                    BindsState.show-essential-key-prompt = false;
+                                    BindsState.unbind-panel-open = false;
+                                    root.hide-grid-tooltip();
+                                    BindsState.restore-defaults-panel-open = !BindsState.restore-defaults-panel-open;
+                                    BindsState.restore-defaults-panel-toggled(BindsState.restore-defaults-panel-open);
                                 }
                             }
                         }
 
-                        unbind-toggle-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                BindsState.is-listening-key = false;
-                                BindsState.selector-dropdown-open = false;
-                                BindsState.show-conflict-prompt = false;
-                                root.hide-grid-tooltip();
-                                BindsState.unbind-panel-open = !BindsState.unbind-panel-open;
-                                if BindsState.unbind-panel-open && !BindsState.backend-connected {
-                                    root.sync-local-unbind-preview();
+                        // Botão tático destacado para separação do comando unbind
+                        Rectangle {
+                            height: 26px;
+                            border-radius: CS2Theme.radius-sm;
+                            border-width: 1px;
+                            border-color: CS2Theme.status-danger;
+                            background: BindsState.unbind-panel-open
+                                ? (unbind-toggle-touch.has-hover ? CS2Theme.status-danger-hover : CS2Theme.status-danger)
+                                : (unbind-toggle-touch.has-hover ? CS2Theme.status-danger-soft-hover : CS2Theme.status-danger-soft);
+                            animate background { duration: 100ms; }
+
+                            HorizontalLayout {
+                                padding-left: 9px;
+                                padding-right: 7px;
+                                spacing: 6px;
+                                alignment: center;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    Image {
+                                        source: @image-url("../assets/icons/trash.svg");
+                                        width: 12px;
+                                        height: 12px;
+                                        colorize: BindsState.unbind-panel-open ? #ffffff : CS2Theme.status-danger-bright;
+                                    }
                                 }
-                                BindsState.unbind-panel-toggled(BindsState.unbind-panel-open);
+
+                                Text {
+                                    text: @tr("Remover bind criada");
+                                    font-size: 10.5px;
+                                    font-weight: 800;
+                                    color: BindsState.unbind-panel-open ? #ffffff : #fecaca;
+                                    vertical-alignment: center;
+                                }
+
+                                Rectangle {
+                                    height: 16px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: CS2Theme.radius-xs;
+                                    background: BindsState.unbind-panel-open ? rgba(0, 0, 0, 0.28) : rgba(239, 68, 68, 0.30);
+
+                                    HorizontalLayout {
+                                        padding-left: 5px;
+                                        padding-right: 5px;
+                                        Text {
+                                            text: "unbind";
+                                            font-size: 8.5px;
+                                            font-weight: 900;
+                                            color: #ffffff;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+
+                            unbind-toggle-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    BindsState.is-listening-key = false;
+                                    BindsState.selector-dropdown-open = false;
+                                    BindsState.show-conflict-prompt = false;
+                                    BindsState.show-essential-key-prompt = false;
+                                    BindsState.restore-defaults-panel-open = false;
+                                    root.hide-grid-tooltip();
+                                    BindsState.unbind-panel-open = !BindsState.unbind-panel-open;
+                                    if BindsState.unbind-panel-open && !BindsState.backend-connected {
+                                        root.sync-local-unbind-preview();
+                                    }
+                                    BindsState.unbind-panel-toggled(BindsState.unbind-panel-open);
+                                }
                             }
                         }
                     }
@@ -632,6 +702,7 @@ export component BindsView inherits Rectangle {
                                         BindsState.is-listening-key = false;
                                         BindsState.selector-dropdown-open = false;
                                         BindsState.show-conflict-prompt = false;
+                                        BindsState.show-essential-key-prompt = false;
                                         root.hide-grid-tooltip();
                                         root.sync-local-save-mode();
                                         BindsState.file-name-edited(val);
@@ -664,6 +735,7 @@ export component BindsView inherits Rectangle {
                                             BindsState.is-listening-key = false;
                                             BindsState.selector-dropdown-open = false;
                                             BindsState.show-conflict-prompt = false;
+                                            BindsState.show-essential-key-prompt = false;
                                             root.hide-grid-tooltip();
                                             BindsState.file-name-input = "";
                                             BindsState.selected-existing-file = "";
@@ -914,6 +986,8 @@ export component BindsView inherits Rectangle {
                                         mouse-cursor: pointer;
                                         clicked => {
                                             BindsState.bound-key = "";
+                                            BindsState.show-conflict-prompt = false;
+                                            BindsState.show-essential-key-prompt = false;
                                             if !BindsState.backend-connected {
                                                 root.sync-local-unbind-preview();
                                             }
@@ -988,6 +1062,7 @@ export component BindsView inherits Rectangle {
                                     BindsState.selector-dropdown-open = false;
                                     BindsState.is-listening-key = false;
                                     BindsState.unbind-panel-open = false;
+                                    BindsState.restore-defaults-panel-open = false;
                                     BindsState.save-bind-clicked();
                                 }
                             }
@@ -1262,7 +1337,273 @@ export component BindsView inherits Rectangle {
                     }
                 }
 
-                // Confirmação inline quando a tecla já existe no arquivo selecionado
+                // Painel inline destacado para restauração de binds padrão do CS2
+                if BindsState.restore-defaults-panel-open : Rectangle {
+                    background: CS2Theme.accent-t-soft;
+                    border-radius: CS2Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: CS2Theme.accent-t-gold;
+                    clip: true;
+
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: 4px;
+                        height: parent.height;
+                        background: CS2Theme.accent-t-gold;
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 12px;
+                        padding-top: 8px;
+                        padding-bottom: 8px;
+                        spacing: 12px;
+                        alignment: space-between;
+
+                        VerticalLayout {
+                            spacing: 3px;
+                            horizontal-stretch: 1;
+
+                            HorizontalLayout {
+                                spacing: 7px;
+                                alignment: start;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 6px;
+                                        height: 6px;
+                                        border-radius: 3px;
+                                        background: CS2Theme.accent-t-gold;
+                                    }
+                                }
+
+                                Text {
+                                    text: @tr("Restaurar binds padrão");
+                                    font-size: 11px;
+                                    font-weight: 900;
+                                    letter-spacing: 0.4px;
+                                    color: CS2Theme.text-gold;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            Text {
+                                text: BindsState.restore-defaults-info != ""
+                                    ? BindsState.restore-defaults-info
+                                    : @tr("Selecione o arquivo .cfg (1) para restaurar suas binds ao padrão oficial do CS2.");
+                                font-size: 10.5px;
+                                font-weight: 500;
+                                color: CS2Theme.text-primary;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: center;
+
+                            Rectangle {
+                                height: 28px;
+                                y: (parent.height - self.height) / 2;
+                                background: restore-cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-main;
+                                border-radius: CS2Theme.radius-xs;
+                                border-width: 1px;
+                                border-color: CS2Theme.border-hover;
+
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    Text {
+                                        text: @tr("CANCELAR");
+                                        font-size: 10px;
+                                        font-weight: 800;
+                                        color: CS2Theme.text-primary;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                restore-cancel-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        BindsState.restore-defaults-panel-open = false;
+                                        BindsState.restore-defaults-panel-toggled(false);
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                height: 28px;
+                                y: (parent.height - self.height) / 2;
+                                background: restore-confirm-touch.has-hover ? CS2Theme.accent-orange-bright : CS2Theme.accent-orange;
+                                border-radius: CS2Theme.radius-xs;
+                                animate background { duration: 100ms; }
+
+                                HorizontalLayout {
+                                    padding-left: 11px;
+                                    padding-right: 12px;
+                                    spacing: 6px;
+                                    alignment: center;
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Image {
+                                            source: @image-url("../assets/icons/refresh.svg");
+                                            width: 12px;
+                                            height: 12px;
+                                            colorize: #ffffff;
+                                        }
+                                    }
+
+                                    Text {
+                                        text: @tr("RESTAURAR PADRÃO");
+                                        font-size: 10px;
+                                        font-weight: 900;
+                                        color: #ffffff;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                restore-confirm-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        BindsState.selector-dropdown-open = false;
+                                        BindsState.is-listening-key = false;
+                                        BindsState.restore-defaults-clicked();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Aviso inline quando o usuário tenta vincular tecla básica/essencial do CS2
+                if BindsState.show-essential-key-prompt : Rectangle {
+                    background: CS2Theme.status-danger-soft;
+                    border-radius: CS2Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: CS2Theme.status-danger;
+                    clip: true;
+
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: 4px;
+                        height: parent.height;
+                        background: CS2Theme.status-danger;
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 12px;
+                        padding-top: 8px;
+                        padding-bottom: 8px;
+                        spacing: 12px;
+                        alignment: space-between;
+
+                        VerticalLayout {
+                            spacing: 3px;
+                            horizontal-stretch: 1;
+
+                            HorizontalLayout {
+                                spacing: 7px;
+                                alignment: start;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 6px;
+                                        height: 6px;
+                                        border-radius: 3px;
+                                        background: CS2Theme.status-danger;
+                                    }
+                                }
+
+                                Text {
+                                    text: @tr("TECLA ESSENCIAL DE JOGABILIDADE");
+                                    font-size: 10.5px;
+                                    font-weight: 900;
+                                    letter-spacing: 0.5px;
+                                    color: CS2Theme.status-danger-bright;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            Text {
+                                text: BindsState.essential-key-message;
+                                font-size: 11px;
+                                font-weight: 600;
+                                color: CS2Theme.text-primary;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: center;
+
+                            Rectangle {
+                                height: 28px;
+                                y: (parent.height - self.height) / 2;
+                                background: essential-cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-main;
+                                border-radius: CS2Theme.radius-xs;
+                                border-width: 1px;
+                                border-color: CS2Theme.border-hover;
+
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    Text {
+                                        text: @tr("CANCELAR");
+                                        font-size: 10px;
+                                        font-weight: 800;
+                                        color: CS2Theme.text-primary;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                essential-cancel-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        BindsState.show-essential-key-prompt = false;
+                                        BindsState.cancel-essential-key-override();
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                height: 28px;
+                                y: (parent.height - self.height) / 2;
+                                background: essential-ok-touch.has-hover ? CS2Theme.accent-orange-bright : CS2Theme.accent-orange;
+                                border-radius: CS2Theme.radius-xs;
+                                animate background { duration: 100ms; }
+
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 12px;
+                                    Text {
+                                        text: @tr("SALVAR MESMO ASSIM");
+                                        font-size: 10px;
+                                        font-weight: 900;
+                                        color: #ffffff;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                essential-ok-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        BindsState.show-essential-key-prompt = false;
+                                        BindsState.confirm-essential-key-override();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Confirmação inline quando a tecla já existe no arquivo selecionado (Substituir ou Somar)
                 if BindsState.show-conflict-prompt : Rectangle {
                     background: CS2Theme.accent-t-soft;
                     border-radius: CS2Theme.radius-sm;
@@ -1289,9 +1630,11 @@ export component BindsView inherits Rectangle {
 
                         HorizontalLayout {
                             spacing: 8px;
+                            alignment: center;
 
                             Rectangle {
                                 height: 28px;
+                                y: (parent.height - self.height) / 2;
                                 background: conflict-cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-main;
                                 border-radius: CS2Theme.radius-xs;
                                 border-width: 1px;
@@ -1320,14 +1663,44 @@ export component BindsView inherits Rectangle {
 
                             Rectangle {
                                 height: 28px;
-                                background: conflict-ok-touch.has-hover ? CS2Theme.accent-orange-bright : CS2Theme.accent-orange;
+                                y: (parent.height - self.height) / 2;
+                                background: conflict-merge-touch.has-hover ? #0284c7 : CS2Theme.accent-ct-blue;
                                 border-radius: CS2Theme.radius-xs;
+                                animate background { duration: 100ms; }
 
                                 HorizontalLayout {
                                     padding-left: 12px;
                                     padding-right: 12px;
                                     Text {
-                                        text: @tr("SUBSTITUIR TECLA");
+                                        text: @tr("SOMAR");
+                                        font-size: 10px;
+                                        font-weight: 900;
+                                        color: #ffffff;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                conflict-merge-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        BindsState.show-conflict-prompt = false;
+                                        BindsState.confirm-conflict-merge();
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                height: 28px;
+                                y: (parent.height - self.height) / 2;
+                                background: conflict-ok-touch.has-hover ? CS2Theme.accent-orange-bright : CS2Theme.accent-orange;
+                                border-radius: CS2Theme.radius-xs;
+                                animate background { duration: 100ms; }
+
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 12px;
+                                    Text {
+                                        text: @tr("SUBSTITUIR");
                                         font-size: 10px;
                                         font-weight: 900;
                                         color: #ffffff;
@@ -2268,6 +2641,7 @@ export component BindsView inherits Rectangle {
                                 BindsState.file-name-input = cfg-name;
                                 BindsState.selector-dropdown-open = false;
                                 BindsState.show-conflict-prompt = false;
+                                BindsState.show-essential-key-prompt = false;
                                 root.sync-local-save-mode();
                                 BindsState.existing-file-selected(cfg-name);
                             }

@@ -952,3 +952,16 @@ msgstr "REMOVE BIND"
 
 msgid "Selecione o arquivo .cfg (1) e capture a tecla desejada (2) para remover a bind."
 msgstr "Select the .cfg file (1) and capture the desired key (2) to remove the bind."
+msgid "TECLA ESSENCIAL DE JOGABILIDADE"
+msgstr "ESSENTIAL GAMEPLAY KEY"
+
+msgid "SALVAR MESMO ASSIM"
+msgstr "SAVE ANYWAY"
+msgid "Restaurar binds padrão"
+msgstr "Restore default binds"
+
+msgid "SOMAR"
+msgstr "MERGE"
+
+msgid "SUBSTITUIR"
+msgstr "REPLACE"

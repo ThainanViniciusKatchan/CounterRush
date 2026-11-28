@@ -30,16 +30,19 @@ pub use bind_catalog::{
 };
 pub mod binds;
 pub use binds::{
-    determine_bind_save_mode, extract_exec_cfg_from_launch_args, find_key_conflict_in_content,
-    format_bind_commands, format_bind_line, format_unbind_line, list_cfg_files,
-    list_cfg_files_in_dir, manage_cs2_bind, manage_cs2_bind_from_args,
-    manage_cs2_bind_from_args_with_dirs, manage_cs2_bind_with_dirs, parse_bind_line,
-    parse_unbind_line, prompt_user_bind_conflict, read_binds_from_cfg_file,
-    remove_cs2_bind_with_dirs, remove_cs2_bind_with_local_fallback, resolve_cfg_backup_dir,
-    resolve_cs2_cfg_dir, resolve_local_cfg_dir, restore_cs2_cfg_backup,
-    restore_cs2_cfg_backup_in_dirs, save_cs2_bind_with_local_fallback,
-    set_exec_cfg_in_launch_args, validate_bind_key, validate_cfg_file_name, BindConflict,
-    BindDirectories, BindFlag, BindOperationOutcome, GuiBindSaveReport, DEFAULT_CS2_CFG_DIR,
+    default_cs2_cfg_content, default_cs2_restore_cfg_content, determine_bind_save_mode,
+    extract_exec_cfg_from_launch_args, find_default_cs2_bind, find_essential_cs2_key,
+    find_key_conflict_in_content, format_bind_commands, format_bind_line, format_unbind_line,
+    is_essential_cs2_key, list_cfg_files, list_cfg_files_in_dir, manage_cs2_bind,
+    manage_cs2_bind_from_args, manage_cs2_bind_from_args_with_dirs, manage_cs2_bind_with_dirs,
+    merge_bind_commands, parse_bind_line, parse_unbind_line, prompt_user_bind_conflict,
+    read_binds_from_cfg_file, remove_cs2_bind_with_dirs, remove_cs2_bind_with_local_fallback,
+    reset_cs2_cfg_to_defaults_with_dirs, reset_cs2_cfg_to_defaults_with_local_fallback,
+    resolve_cfg_backup_dir, resolve_cs2_cfg_dir, resolve_local_cfg_dir, restore_cs2_cfg_backup,
+    restore_cs2_cfg_backup_in_dirs, save_cs2_bind_with_local_fallback, set_exec_cfg_in_launch_args,
+    validate_bind_key, validate_cfg_file_name, BindConflict, BindDirectories, BindFlag,
+    BindOperationOutcome, EssentialKeyInfo, GuiBindSaveReport, DEFAULT_CS2_BINDS,
+    DEFAULT_CS2_CFG_DIR, ESSENTIAL_CS2_KEYS,
 };
 pub mod startup;
 pub use startup::{

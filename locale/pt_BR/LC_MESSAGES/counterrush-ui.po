@@ -952,3 +952,16 @@ msgstr "REMOVER BIND"
 
 msgid "Selecione o arquivo .cfg (1) e capture a tecla desejada (2) para remover a bind."
 msgstr "Selecione o arquivo .cfg (1) e capture a tecla desejada (2) para remover a bind."
+msgid "TECLA ESSENCIAL DE JOGABILIDADE"
+msgstr "TECLA ESSENCIAL DE JOGABILIDADE"
+
+msgid "SALVAR MESMO ASSIM"
+msgstr "SALVAR MESMO ASSIM"
+msgid "Restaurar binds padrão"
+msgstr "Restaurar binds padrão"
+
+msgid "SOMAR"
+msgstr "SOMAR"
+
+msgid "SUBSTITUIR"
+msgstr "SUBSTITUIR"

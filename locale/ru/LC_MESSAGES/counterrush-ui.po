@@ -952,3 +952,16 @@ msgstr "УДАЛИТЬ БИНД"
 
 msgid "Selecione o arquivo .cfg (1) e capture a tecla desejada (2) para remover a bind."
 msgstr "Выберите файл .cfg (1) и задайте нужную клавишу (2), чтобы удалить бинд."
+msgid "TECLA ESSENCIAL DE JOGABILIDADE"
+msgstr "ВАЖНАЯ КЛАВИША ГЕЙМПЛЕЯ"
+
+msgid "SALVAR MESMO ASSIM"
+msgstr "СОХРАНИТЬ ВСЁ РАВНО"
+msgid "Restaurar binds padrão"
+msgstr "Сбросить бинды"
+
+msgid "SOMAR"
+msgstr "ДОБАВИТЬ"
+
+msgid "SUBSTITUIR"
+msgstr "ЗАМЕНИТЬ"
