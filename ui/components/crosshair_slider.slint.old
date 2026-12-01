@@ -1,0 +1,241 @@
+import { CS2Theme } from "../theme.slint";
+
+export component CrosshairSlider inherits Rectangle {
+    in property <string> label;
+    in property <string> cvar-hint: "";
+    in property <float> value: 0.0;
+    in property <float> min-value: 0.0;
+    in property <float> max-value: 100.0;
+    in property <float> step: 0.5;
+    in property <string> formatted-value: "";
+    in property <color> accent-color: CS2Theme.accent-ct-blue;
+    in property <bool> enabled: true;
+    in property <length> slider-width: 0px;
+
+    callback changed-value(float);
+    callback drag-started();
+    callback drag-ended();
+
+    property <float> span: max(0.0001, root.max-value - root.min-value);
+    property <float> ratio: clamp((root.value - root.min-value) / root.span, 0.0, 1.0);
+    property <bool> is-active: track-touch.pressed || track-touch.has-hover;
+    property <bool> can-dec: root.enabled && root.value > root.min-value + 0.0005;
+    property <bool> can-inc: root.enabled && root.value < root.max-value - 0.0005;
+
+    function quantize(raw: float) -> float {
+        let clamped = clamp(raw, root.min-value, root.max-value);
+        if root.step <= 0.0 {
+            return clamped;
+        }
+        let steps = round((clamped - root.min-value) / root.step);
+        let snapped = round((root.min-value + steps * root.step) * 1000.0) / 1000.0;
+        return clamp(snapped, root.min-value, root.max-value);
+    }
+
+    function apply-from-x(mx: length, track-w: length) {
+        let safe-w = max(1px, track-w);
+        let r = clamp(mx / safe-w, 0.0, 1.0);
+        let next = root.quantize(root.min-value + r * root.span);
+        if abs(next - root.value) > 0.0005 {
+            root.changed-value(next);
+        }
+    }
+
+    function nudge(delta: float) {
+        let next = root.quantize(root.value + delta);
+        if abs(next - root.value) > 0.0005 {
+            root.changed-value(next);
+        }
+    }
+
+    height: 48px;
+    min-width: root.slider-width > 0px ? root.slider-width : 0px;
+    max-width: root.slider-width > 0px ? root.slider-width : 10000px;
+    preferred-width: root.slider-width > 0px ? root.slider-width : 0px;
+    horizontal-stretch: root.slider-width > 0px ? 0 : 1;
+    background: root.is-active ? CS2Theme.bg-card-hover : CS2Theme.bg-card;
+    border-radius: CS2Theme.radius-sm;
+    border-width: 1px;
+    border-color: root.is-active ? CS2Theme.border-hover : CS2Theme.border;
+    opacity: root.enabled ? 1.0 : 0.55;
+    animate background { duration: 100ms; }
+    animate border-color { duration: 100ms; }
+
+    VerticalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 5px;
+        alignment: center;
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            HorizontalLayout {
+                spacing: 6px;
+                min-width: 0px;
+                preferred-width: 0px;
+                horizontal-stretch: 1;
+
+                Text {
+                    text: root.label;
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: CS2Theme.text-primary;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+
+                if root.cvar-hint != "" : Text {
+                    text: root.cvar-hint;
+                    font-size: 9px;
+                    font-weight: 600;
+                    color: CS2Theme.text-dim;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+            }
+
+            Text {
+                width: 56px;
+                horizontal-stretch: 0;
+                horizontal-alignment: right;
+                text: root.formatted-value != "" ? root.formatted-value : round(root.value * 100.0) / 100.0;
+                font-size: 11px;
+                font-weight: 800;
+                color: root.is-active ? root.accent-color : CS2Theme.text-primary;
+                vertical-alignment: center;
+                animate color { duration: 100ms; }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            Rectangle {
+                width: 22px;
+                height: 22px;
+                horizontal-stretch: 0;
+                border-radius: CS2Theme.radius-xs;
+                background: root.can-dec && minus-touch.has-hover ? CS2Theme.bg-card-selected : CS2Theme.bg-surface;
+                border-width: 1px;
+                border-color: root.can-dec && minus-touch.has-hover ? root.accent-color : CS2Theme.border;
+                opacity: root.can-dec ? 1.0 : 0.45;
+                animate background { duration: 100ms; }
+
+                Text {
+                    text: "-";
+                    font-size: 12px;
+                    font-weight: 900;
+                    color: root.can-dec && minus-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                minus-touch := TouchArea {
+                    enabled: root.can-dec;
+                    mouse-cursor: root.can-dec ? pointer : default;
+                    clicked => {
+                        root.nudge(-root.step);
+                    }
+                }
+            }
+
+            track-box := Rectangle {
+                horizontal-stretch: 1;
+                min-width: 80px;
+                preferred-width: 0px;
+                height: 22px;
+                background: transparent;
+
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width;
+                    height: 6px;
+                    border-radius: CS2Theme.radius-xs;
+                    background: CS2Theme.bg-main;
+                    border-width: 1px;
+                    border-color: root.is-active ? CS2Theme.border-hover : CS2Theme.border;
+                    clip: true;
+                    animate border-color { duration: 100ms; }
+
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: max(0px, parent.width * root.ratio);
+                        height: parent.height;
+                        border-radius: CS2Theme.radius-xs;
+                        background: root.accent-color;
+                    }
+                }
+
+                Rectangle {
+                    width: 12px;
+                    height: 16px;
+                    x: clamp((parent.width - self.width) * root.ratio, 0px, max(0px, parent.width - self.width));
+                    y: (parent.height - self.height) / 2;
+                    border-radius: CS2Theme.radius-xs;
+                    background: track-touch.pressed ? root.accent-color : CS2Theme.text-primary;
+                    border-width: 1.5px;
+                    border-color: track-touch.pressed ? #ffffff : root.accent-color;
+                    animate background { duration: 80ms; }
+                }
+
+                track-touch := TouchArea {
+                    property <bool> dragging: false;
+
+                    enabled: root.enabled;
+                    mouse-cursor: root.enabled ? pointer : default;
+                    pointer-event(event) => {
+                        if root.enabled && event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                            self.dragging = true;
+                            root.drag-started();
+                            root.apply-from-x(self.mouse-x, track-box.width);
+                        } else if event.button == PointerEventButton.left
+                            && (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                            if self.dragging {
+                                self.dragging = false;
+                                root.drag-ended();
+                            }
+                        }
+                    }
+                    moved => {
+                        if root.enabled && self.pressed && self.dragging {
+                            root.apply-from-x(self.mouse-x, track-box.width);
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                width: 22px;
+                height: 22px;
+                horizontal-stretch: 0;
+                border-radius: CS2Theme.radius-xs;
+                background: root.can-inc && plus-touch.has-hover ? CS2Theme.bg-card-selected : CS2Theme.bg-surface;
+                border-width: 1px;
+                border-color: root.can-inc && plus-touch.has-hover ? root.accent-color : CS2Theme.border;
+                opacity: root.can-inc ? 1.0 : 0.45;
+                animate background { duration: 100ms; }
+
+                Text {
+                    text: "+";
+                    font-size: 12px;
+                    font-weight: 900;
+                    color: root.can-inc && plus-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                plus-touch := TouchArea {
+                    enabled: root.can-inc;
+                    mouse-cursor: root.can-inc ? pointer : default;
+                    clicked => {
+                        root.nudge(root.step);
+                    }
+                }
+            }
+        }
+    }
+}
