@@ -1,5 +1,6 @@
 [package]
 name = "counterrush-ui"
+default-run = "counterrush-ui"
 version.workspace      = true
 edition.workspace      = true
 rust-version.workspace = true
@@ -11,6 +12,14 @@ repository  = "https://github.com/ThainanViniciusKatchan/CounterRush"
 [dependencies]
 slint = { version = "1.8", features = ["gettext"] }
 counterrush_core = { package = "core", path = "../core" }
+
+[[bin]]
+name = "counterrush-ui"
+path = "src/main.rs"
+
+[[bin]]
+name = "crosshair_creator"
+path = "src/bin/crosshair_creator/main.rs"
 
 [dev-dependencies]
 tempfile.workspace = true

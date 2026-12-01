@@ -7,6 +7,22 @@ fn main() {
         .with_default_translation_context(slint_build::DefaultTranslationContext::None);
     slint_build::compile_with_config("main.slint", config).expect("Falha ao compilar arquivos Slint");
 
+    let out_dir = std::path::PathBuf::from(
+        std::env::var_os("OUT_DIR").expect("OUT_DIR não definido"),
+    );
+    let crosshair_config = slint_build::CompilerConfiguration::new()
+        .with_bundled_translations("../locale")
+        .with_default_translation_context(slint_build::DefaultTranslationContext::None);
+    let crosshair_deps = slint_build::compile_with_output_path(
+        "crosshair_window.slint",
+        out_dir.join("crosshair_window.rs"),
+        crosshair_config,
+    )
+    .expect("Falha ao compilar crosshair_window.slint");
+    for dep in crosshair_deps {
+        println!("cargo:rerun-if-changed={}", dep.display());
+    }
+
     #[cfg(windows)]
     {
         let mut res = winres::WindowsResource::new();

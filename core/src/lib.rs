@@ -29,6 +29,13 @@ pub use bind_catalog::{
     BindCategoryInfo, BindCommandEntry,
 };
 pub mod binds;
+pub mod crosshair;
+pub use crosshair::{
+    format_crosshair_cfg, format_crosshair_console_oneline, parse_crosshair_from_cfg,
+    render_crosshair_preview, save_crosshair_to_cfg_with_local_fallback,
+    upsert_crosshair_in_cfg_content, Crosshair, CrosshairCfgSaveReport, CrosshairStyle,
+    OutlineMode, PreviewBackground, PreviewMode, PreviewOptions, RenderedCrosshair,
+};
 pub use binds::{
     determine_bind_save_mode, extract_exec_cfg_from_launch_args, find_key_conflict_in_content,
     format_bind_commands, format_bind_line, format_unbind_line, list_cfg_files,

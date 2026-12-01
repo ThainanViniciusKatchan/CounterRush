@@ -418,7 +418,7 @@ fn upsert_unbind_in_content(content: &str, tecla: &str, unbind_line: &str) -> (S
     (out, removed_existing_bind)
 }
 
-fn write_bytes_atomically(path: &Path, data: &[u8]) -> Result<(), CoreError> {
+pub(crate) fn write_bytes_atomically(path: &Path, data: &[u8]) -> Result<(), CoreError> {
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() && !parent.exists() {
             std::fs::create_dir_all(parent)?;
@@ -458,7 +458,7 @@ fn write_bytes_atomically(path: &Path, data: &[u8]) -> Result<(), CoreError> {
     Ok(())
 }
 
-fn save_latest_backup(
+pub(crate) fn save_latest_backup(
     source_path: &Path,
     backup_dir: &Path,
     file_name: &str,
@@ -516,7 +516,7 @@ where
     Ok((false, None))
 }
 
-fn write_cfg_to_targets(local_path: &Path, cs2_path: &Path, data: &[u8]) -> Result<(), CoreError> {
+pub(crate) fn write_cfg_to_targets(local_path: &Path, cs2_path: &Path, data: &[u8]) -> Result<(), CoreError> {
     write_bytes_atomically(local_path, data)?;
     if cs2_path != local_path {
         write_bytes_atomically(cs2_path, data)?;
@@ -944,7 +944,7 @@ pub fn determine_bind_save_mode(
     }
 }
 
-fn restore_snapshot(path: &Path, prev_bytes: Option<Vec<u8>>) {
+pub(crate) fn restore_snapshot(path: &Path, prev_bytes: Option<Vec<u8>>) {
     match prev_bytes {
         Some(bytes) => {
             let _ = write_bytes_atomically(path, &bytes);
