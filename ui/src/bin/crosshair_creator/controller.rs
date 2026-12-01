@@ -19,6 +19,8 @@ struct ControllerState {
     undo_stack: Vec<Crosshair>,
     dirs: BindDirectories,
     is_syncing: bool,
+    is_dragging_slider: bool,
+    drag_undo_recorded: bool,
 }
 
 impl ControllerState {
@@ -28,6 +30,8 @@ impl ControllerState {
             undo_stack: Vec::new(),
             dirs: BindDirectories::default(),
             is_syncing: false,
+            is_dragging_slider: false,
+            drag_undo_recorded: false,
         }
     }
 
@@ -215,6 +219,24 @@ pub fn attach(ui: &CrosshairWindow) {
 
     {
         let ctrl = ctrl.clone();
+        st.on_slider_drag_started(move || {
+            let mut guard = ctrl.borrow_mut();
+            guard.is_dragging_slider = true;
+            guard.drag_undo_recorded = false;
+        });
+    }
+
+    {
+        let ctrl = ctrl.clone();
+        st.on_slider_drag_ended(move || {
+            let mut guard = ctrl.borrow_mut();
+            guard.is_dragging_slider = false;
+            guard.drag_undo_recorded = false;
+        });
+    }
+
+    {
+        let ctrl = ctrl.clone();
         let weak = weak.clone();
         st.on_param_changed(move || {
             let Some(ui) = weak.upgrade() else { return };
@@ -226,7 +248,12 @@ pub fn attach(ui: &CrosshairWindow) {
             let next = read_model_from_ui(&st);
             if next != guard.current {
                 let prev = guard.current.clone();
-                guard.push_undo(prev);
+                if !guard.is_dragging_slider || !guard.drag_undo_recorded {
+                    guard.push_undo(prev);
+                    if guard.is_dragging_slider {
+                        guard.drag_undo_recorded = true;
+                    }
+                }
                 guard.current = next;
                 push_model_to_ui(&mut guard, &ui);
             }
