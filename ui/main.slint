@@ -13,6 +13,7 @@ import { InDevelopmentDialog } from "components/in_development_dialog.slint";
 import { AutoOptimizeDialog } from "components/auto_optimize_dialog.slint";
 import { AppTray } from "components/tray.slint";
 import { BindsView, BindsState, BindCatalogRow, BindCategoryTab, BindGridCell } from "components/binds_view.slint";
+import { CrosshairView, CrosshairState } from "components/crosshair_view.slint";
 import { UpdateActionButton } from "components/update_action_button.slint";
 
 export struct PresetModel {
@@ -25,7 +26,7 @@ export struct LanguageItem {
     display_name: string,
 }
 
-export { NewProfileData, AppTray, BindsState, BindCatalogRow, BindCategoryTab, BindGridCell }
+export { NewProfileData, AppTray, BindsState, BindCatalogRow, BindCategoryTab, BindGridCell, CrosshairState }
 
 export component MainWindow inherits Window {
     title: @tr("CounterRush - CS2 Performance");
@@ -42,6 +43,7 @@ export component MainWindow inherits Window {
     in-out property <string> app-version: "0.20.0";
     in-out property <int> active-tab: 0;
     in-out property <bool> show-binds-view: false;
+    in-out property <bool> show-crosshair-view: false;
     in-out property <string> status-message: @tr("Nenhum perfil de otimização ativo. Crie ou detecte um perfil para começar.");
     in-out property <bool> is-launching: false;
     in-out property <bool> cpu-tweak-active: false;
@@ -200,6 +202,11 @@ export component MainWindow inherits Window {
         BindsState.tooltip-visible = false;
     }
 
+    function close-crosshair-view() {
+        root.show-crosshair-view = false;
+        CrosshairState.cfg-dropdown-open = false;
+    }
+
     function hide-opt-tooltip() {
         root.opt-tooltip-visible = false;
     }
@@ -239,6 +246,7 @@ export component MainWindow inherits Window {
             app-version: root.app-version;
             tab-selected(idx) => {
                 root.close-binds-view();
+                root.close-crosshair-view();
                 root.hide-opt-tooltip();
                 root.cfg-dropdown-open = false;
                 if idx == 0 {
@@ -254,7 +262,7 @@ export component MainWindow inherits Window {
         }
 
         // 2. Área Central com Distribuição Limpa e Sem Fundos Pesados
-        if root.active-tab == 0 && !root.show-binds-view : VerticalLayout {
+        if root.active-tab == 0 && !root.show-binds-view && !root.show-crosshair-view : VerticalLayout {
             padding-left: 24px;
             padding-right: 24px;
             padding-top: 18px;
@@ -538,6 +546,7 @@ export component MainWindow inherits Window {
                         touch2 := TouchArea {
                             mouse-cursor: pointer;
                             clicked => {
+                                root.show-crosshair-view = false;
                                 root.show-binds-view = true;
                                 root.status-message = @tr("Abrindo gerador de atalhos e binds táticas...");
                                 root.card-action-clicked("binds");
@@ -552,7 +561,7 @@ export component MainWindow inherits Window {
                     background: rgba(36, 51, 74, 0.4);
                 }
 
-                // Módulo 3: Treino & Oficina (Laranja CS2)
+                // Módulo 3: Criador de Mira (Laranja CS2)
                 VerticalLayout {
                     horizontal-stretch: 1;
                     spacing: 8px;
@@ -561,7 +570,7 @@ export component MainWindow inherits Window {
                     VerticalLayout {
                         spacing: 4px;
                         Text {
-                            text: @tr("TREINO & MAPAS");
+                            text: @tr("CRIADOR DE MIRA");
                             font-size: 13px;
                             font-weight: 900;
                             color: CS2Theme.accent-orange-bright;
@@ -569,15 +578,8 @@ export component MainWindow inherits Window {
                         }
 
                         Text {
-                            text: @tr("Mapas essenciais da Oficina Steam para treino de mira e teste de frametime.");
+                            text: @tr("Crie e personalize sua mira do CS2 com prévia ao vivo e salve direto no .cfg.");
                             font-size: 10px;
-                            color: CS2Theme.text-muted;
-                            wrap: word-wrap;
-                        }
-                        Text {
-                            text: @tr("EM BREVE");
-                            font-size: 20px;
-                            font-weight: 900;
                             color: CS2Theme.text-muted;
                             wrap: word-wrap;
                         }
@@ -594,7 +596,7 @@ export component MainWindow inherits Window {
                             alignment: center;
                             spacing: 6px;
                             Text {
-                                text: @tr("ACESSAR TREINO");
+                                text: @tr("CRIAR MIRA");
                                 font-size: 10px;
                                 font-weight: 900;
                                 letter-spacing: 0.5px;
@@ -604,9 +606,12 @@ export component MainWindow inherits Window {
                         }
 
                         touch3 := TouchArea {
+                            mouse-cursor: pointer;
                             clicked => {
-                                root.status-message = @tr("Abrindo oficina de mapas e teste de desempenho...");
-                                root.card-action-clicked("workshop_maps");
+                                root.show-binds-view = false;
+                                root.show-crosshair-view = true;
+                                root.status-message = @tr("Abrindo criador de mira CS2...");
+                                root.card-action-clicked("crosshair_creator");
                             }
                         }
                     }
@@ -680,6 +685,16 @@ export component MainWindow inherits Window {
             }
             view-mode-changed(grid-mode) => {
                 root.content-is-grid-view = grid-mode;
+            }
+        }
+
+        // 2.2 View Interna: Criador de Mira CS2 (renderizada dentro da janela principal)
+        if root.active-tab == 0 && root.show-crosshair-view : CrosshairView {
+            horizontal-stretch: 1;
+            show-back-button: true;
+            back-clicked => {
+                root.close-crosshair-view();
+                root.status-message = @tr("Visualizando Painel Geral");
             }
         }
 
@@ -2554,7 +2569,7 @@ export component MainWindow inherits Window {
     }
 
     // Popup flutuante sólido e adaptativo para descrições da aba Otimizações
-    if root.opt-tooltip-visible && !root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal : Rectangle {
+    if root.opt-tooltip-visible && !root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal : Rectangle {
         property <length> content-left-x: 160px;
         property <length> content-right-x: max(content-left-x, root.width - self.width - 12px);
         property <length> local-anchor-x: root.opt-tooltip-anchor-x - root.absolute-position.x;
@@ -2602,13 +2617,13 @@ export component MainWindow inherits Window {
     }
 
     // Overlay do Dropdown de seleção da CFG preferida na aba Otimizações
-    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal : TouchArea {
+    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal : TouchArea {
         clicked => {
             root.cfg-dropdown-open = false;
         }
     }
 
-    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal : Rectangle {
+    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal : Rectangle {
         x: clamp(root.cfg-dropdown-anchor-x - root.absolute-position.x, 160px, root.width - self.width - 12px);
         y: root.cfg-dropdown-anchor-y - root.absolute-position.y + root.cfg-dropdown-anchor-h + 6px;
         width: root.cfg-dropdown-anchor-w;
@@ -2798,6 +2813,7 @@ export component MainWindow inherits Window {
         create-profile => {
             root.show-no-profile-modal = false;
             root.close-binds-view();
+            root.close-crosshair-view();
             root.active-tab = 1;
             root.status-message = @tr("Ajustes Avançados de Hardware");
         }
@@ -2830,6 +2846,7 @@ export component MainWindow inherits Window {
             root.show-auto-optimize-modal = false;
             root.auto-optimize-is-restore = false;
             root.close-binds-view();
+            root.close-crosshair-view();
             root.active-tab = 0;
             root.status-message = @tr("Iniciando Counter-Strike 2 pela Steam com perfil otimizado...");
             root.is-launching = true;

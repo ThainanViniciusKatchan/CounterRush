@@ -952,3 +952,14 @@ msgstr "REMOVE BIND"
 
 msgid "Selecione o arquivo .cfg (1) e capture a tecla desejada (2) para remover a bind."
 msgstr "Select the .cfg file (1) and capture the desired key (2) to remove the bind."
+msgid "CRIADOR DE MIRA"
+msgstr "CROSSHAIR CREATOR"
+
+msgid "Crie e personalize sua mira do CS2 com prévia ao vivo e salve direto no .cfg."
+msgstr "Create and customize your CS2 crosshair with live preview and save directly to .cfg."
+
+msgid "CRIAR MIRA"
+msgstr "CREATE CROSSHAIR"
+
+msgid "Abrindo criador de mira CS2..."
+msgstr "Opening CS2 crosshair creator..."

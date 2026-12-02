@@ -952,3 +952,14 @@ msgstr "УДАЛИТЬ БИНД"
 
 msgid "Selecione o arquivo .cfg (1) e capture a tecla desejada (2) para remover a bind."
 msgstr "Выберите файл .cfg (1) и задайте нужную клавишу (2), чтобы удалить бинд."
+msgid "CRIADOR DE MIRA"
+msgstr "СОЗДАТЕЛЬ ПРИЦЕЛА"
+
+msgid "Crie e personalize sua mira do CS2 com prévia ao vivo e salve direto no .cfg."
+msgstr "Создайте и настройте прицел для CS2 с предпросмотром и сохранением в .cfg."
+
+msgid "CRIAR MIRA"
+msgstr "СОЗДАТЬ ПРИЦЕЛ"
+
+msgid "Abrindo criador de mira CS2..."
+msgstr "Открытие создателя прицела CS2..."

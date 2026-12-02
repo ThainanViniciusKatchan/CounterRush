@@ -4,6 +4,7 @@ slint::include_modules!();
 
 mod binds;
 mod binds_i18n;
+mod crosshair;
 mod i18n;
 mod tray;
 mod updater;
@@ -2322,6 +2323,7 @@ fn main() -> Result<(), slint::PlatformError> {
         settings_path.clone(),
         initial_is_grid_view,
     );
+    crosshair::wire_crosshair_view(&main_window, binds_dirs.clone());
 
     let window_handle = main_window.as_weak();
     let settings_path_for_view = settings_path.clone();
@@ -2342,8 +2344,13 @@ fn main() -> Result<(), slint::PlatformError> {
     main_window.on_card_action_clicked(move |module_id| {
         if let Some(ui) = window_handle.upgrade() {
             if module_id.as_str() == "binds" {
+                ui.set_show_crosshair_view(false);
                 binds::refresh_existing_cfg_files(&ui, &binds_dirs_for_card);
                 ui.set_show_binds_view(true);
+            } else if module_id.as_str() == "crosshair_creator" {
+                ui.set_show_binds_view(false);
+                crosshair::refresh_existing_cfg_files(&ui, &binds_dirs_for_card);
+                ui.set_show_crosshair_view(true);
             }
             let lang = i18n::UiLanguage::from_code(ui.get_active_language().as_str());
             ui.set_status_message(i18n::card_action_status(lang, module_id.as_str()).into());

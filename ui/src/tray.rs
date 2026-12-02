@@ -153,6 +153,8 @@ pub fn setup_tray(
             binds_state.set_is_listening_key(false);
             binds_state.set_selector_dropdown_open(false);
             binds_state.set_tooltip_visible(false);
+            ui.set_show_crosshair_view(false);
+            ui.global::<crate::CrosshairState>().set_cfg_dropdown_open(false);
             ui.set_active_tab(tab_idx);
             let lang = ui.get_active_language();
             let localized_msg = match (tab_idx, lang.as_str()) {

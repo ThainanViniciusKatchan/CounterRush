@@ -466,6 +466,9 @@ component ChannelSliderControl inherits CrosshairSlider {
 }
 
 export component CrosshairView inherits Rectangle {
+    in property <bool> show-back-button: false;
+    callback back-clicked();
+
     background: CS2Theme.bg-main;
     clip: true;
 
@@ -505,6 +508,8 @@ export component CrosshairView inherits Rectangle {
     }
 
     VerticalLayout {
+        width: parent.width;
+        height: parent.height;
         spacing: 0px;
 
         // 1. Cabeçalho Limpo
@@ -520,6 +525,58 @@ export component CrosshairView inherits Rectangle {
 
                 HorizontalLayout {
                     spacing: 10px;
+
+                    if root.show-back-button : Rectangle {
+                        height: 26px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: CS2Theme.radius-sm;
+                        background: back-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card;
+                        animate background { duration: 100ms; }
+
+                        HorizontalLayout {
+                            padding-left: 9px;
+                            padding-right: 10px;
+                            spacing: 6px;
+
+                            VerticalLayout {
+                                alignment: center;
+                                Path {
+                                    width: 10px;
+                                    height: 10px;
+                                    viewbox-width: 12;
+                                    viewbox-height: 12;
+                                    stroke: back-touch.has-hover ? CS2Theme.accent-ct-cyan : CS2Theme.text-primary;
+                                    stroke-width: 1.9px;
+                                    commands: "M 7.5 1.5 L 3 6 L 7.5 10.5 M 3.5 6 L 11 6";
+                                }
+                            }
+
+                            Text {
+                                text: @tr("Voltar");
+                                font-size: 11px;
+                                font-weight: 700;
+                                color: back-touch.has-hover ? #ffffff : CS2Theme.text-primary;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        back-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                CrosshairState.cfg-dropdown-open = false;
+                                root.back-clicked();
+                            }
+                        }
+                    }
+
+                    if root.show-back-button : VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 1px;
+                            height: 16px;
+                            background: CS2Theme.border;
+                        }
+                    }
 
                     Image {
                         source: @image-url("../assets/icons/crosshair.svg");
