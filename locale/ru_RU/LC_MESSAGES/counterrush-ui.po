@@ -963,3 +963,22 @@ msgstr "СОЗДАТЬ ПРИЦЕЛ"
 
 msgid "Abrindo criador de mira CS2..."
 msgstr "Открытие создателя прицела CS2..."
+
+msgid "TECLA ESSENCIAL DE JOGABILIDADE"
+msgstr "ВАЖНАЯ КЛАВИША ГЕЙМПЛЕЯ"
+
+msgid "SALVAR MESMO ASSIM"
+msgstr "СОХРАНИТЬ ВСЁ РАВНО"
+msgid "Restaurar binds padrão"
+msgstr "Сбросить бинды"
+
+msgid "SOMAR"
+msgstr "ДОБАВИТЬ"
+
+msgid "SUBSTITUIR"
+msgstr "ЗАМЕНИТЬ"
+msgid "EXCLUIR ARQUIVO .CFG"
+msgstr "УДАЛИТЬ ФАЙЛ .CFG"
+
+msgid "EXCLUIR ARQUIVO"
+msgstr "УДАЛИТЬ ФАЙЛ"

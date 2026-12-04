@@ -963,3 +963,22 @@ msgstr "CRIAR MIRA"
 
 msgid "Abrindo criador de mira CS2..."
 msgstr "Abrindo criador de mira CS2..."
+
+msgid "TECLA ESSENCIAL DE JOGABILIDADE"
+msgstr "TECLA ESSENCIAL DE JOGABILIDADE"
+
+msgid "SALVAR MESMO ASSIM"
+msgstr "SALVAR MESMO ASSIM"
+msgid "Restaurar binds padrão"
+msgstr "Restaurar binds padrão"
+
+msgid "SOMAR"
+msgstr "SOMAR"
+
+msgid "SUBSTITUIR"
+msgstr "SUBSTITUIR"
+msgid "EXCLUIR ARQUIVO .CFG"
+msgstr "EXCLUIR ARQUIVO .CFG"
+
+msgid "EXCLUIR ARQUIVO"
+msgstr "EXCLUIR ARQUIVO"

@@ -143,6 +143,8 @@ export component MainWindow inherits Window {
     changed active-tab => {
         root.hide-opt-tooltip();
         root.cfg-dropdown-open = false;
+        BindsState.show-delete-cfg-prompt = false;
+        BindsState.delete-cfg-target = "";
         if root.active-tab == 1 {
             root.refresh-cfg-files-requested();
         }
@@ -200,6 +202,8 @@ export component MainWindow inherits Window {
         BindsState.is-listening-key = false;
         BindsState.selector-dropdown-open = false;
         BindsState.tooltip-visible = false;
+        BindsState.show-delete-cfg-prompt = false;
+        BindsState.delete-cfg-target = "";
     }
 
     function close-crosshair-view() {
@@ -2569,7 +2573,7 @@ export component MainWindow inherits Window {
     }
 
     // Popup flutuante sólido e adaptativo para descrições da aba Otimizações
-    if root.opt-tooltip-visible && !root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal : Rectangle {
+    if root.opt-tooltip-visible && !root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
         property <length> content-left-x: 160px;
         property <length> content-right-x: max(content-left-x, root.width - self.width - 12px);
         property <length> local-anchor-x: root.opt-tooltip-anchor-x - root.absolute-position.x;
@@ -2617,13 +2621,13 @@ export component MainWindow inherits Window {
     }
 
     // Overlay do Dropdown de seleção da CFG preferida na aba Otimizações
-    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal : TouchArea {
+    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : TouchArea {
         clicked => {
             root.cfg-dropdown-open = false;
         }
     }
 
-    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal : Rectangle {
+    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
         x: clamp(root.cfg-dropdown-anchor-x - root.absolute-position.x, 160px, root.width - self.width - 12px);
         y: root.cfg-dropdown-anchor-y - root.absolute-position.y + root.cfg-dropdown-anchor-h + 6px;
         width: root.cfg-dropdown-anchor-w;
@@ -2718,9 +2722,19 @@ export component MainWindow inherits Window {
                             ? CS2Theme.accent-ct-soft
                             : (cfg-opt-touch.has-hover ? CS2Theme.bg-card-hover : transparent);
 
+                        cfg-opt-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.selected-preferred-cfg = cfg-name;
+                                root.cfg-dropdown-open = false;
+                                root.is-editing-launch-args = false;
+                                root.preferred-cfg-selected(cfg-name);
+                            }
+                        }
+
                         HorizontalLayout {
                             padding-left: 10px;
-                            padding-right: 10px;
+                            padding-right: 6px;
                             spacing: 8px;
                             alignment: space-between;
 
@@ -2750,22 +2764,45 @@ export component MainWindow inherits Window {
                                 }
                             }
 
-                            if is-current : Text {
-                                text: @tr("ATIVO");
-                                font-size: 8px;
-                                font-weight: 900;
-                                color: CS2Theme.text-cyan;
-                                vertical-alignment: center;
-                            }
-                        }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: end;
+                                horizontal-stretch: 0;
 
-                        cfg-opt-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                root.selected-preferred-cfg = cfg-name;
-                                root.cfg-dropdown-open = false;
-                                root.is-editing-launch-args = false;
-                                root.preferred-cfg-selected(cfg-name);
+                                if is-current : Text {
+                                    text: @tr("ATIVO");
+                                    font-size: 8px;
+                                    font-weight: 900;
+                                    color: CS2Theme.text-cyan;
+                                    vertical-alignment: center;
+                                }
+
+                                Rectangle {
+                                    width: 22px;
+                                    height: 22px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: CS2Theme.radius-xs;
+                                    background: cfg-opt-del-touch.has-hover ? CS2Theme.status-danger-hover : CS2Theme.status-danger;
+                                    animate background { duration: 100ms; }
+
+                                    Image {
+                                        source: @image-url("assets/icons/trash.svg");
+                                        width: 11px;
+                                        height: 11px;
+                                        colorize: #ffffff;
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                    }
+
+                                    cfg-opt-del-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.cfg-dropdown-open = false;
+                                            root.hide-opt-tooltip();
+                                            BindsState.delete-cfg-requested(cfg-name);
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -2802,6 +2839,181 @@ export component MainWindow inherits Window {
             root.show-delete-modal = false;
             root.delete-profile-confirmed(root.target-delete-profile);
             root.target-delete-profile = "";
+        }
+    }
+
+    // Modal Overlay de Confirmação de Exclusão de Arquivo .cfg (aba Otimizações)
+    if BindsState.show-delete-cfg-prompt && !root.show-binds-view : Rectangle {
+        width: 980px;
+        height: 620px;
+        background: rgba(11, 15, 23, 0.88);
+
+        TouchArea {
+            mouse-cursor: default;
+        }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 460px;
+            height: delete-cfg-modal-content.preferred-height;
+            background: CS2Theme.bg-card;
+            border-radius: CS2Theme.radius-md;
+            clip: true;
+
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: 4px;
+                background: CS2Theme.status-danger;
+            }
+
+            delete-cfg-modal-content := VerticalLayout {
+                width: parent.width;
+                padding: 20px;
+                spacing: 14px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: CS2Theme.status-danger;
+                            y: (parent.height - self.height) / 2;
+                        }
+
+                        Text {
+                            text: @tr("EXCLUIR ARQUIVO .CFG");
+                            font-size: 13px;
+                            font-weight: 900;
+                            letter-spacing: 0.8px;
+                            color: CS2Theme.status-danger;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Rectangle {
+                        width: 24px;
+                        height: 24px;
+                        border-radius: CS2Theme.radius-xs;
+                        background: close-del-cfg-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
+                        animate background { duration: 100ms; }
+
+                        Text {
+                            text: "X";
+                            font-size: 11px;
+                            font-weight: 800;
+                            color: close-del-cfg-touch.has-hover ? #ffffff : CS2Theme.text-dim;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        close-del-cfg-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                BindsState.show-delete-cfg-prompt = false;
+                                BindsState.delete-cfg-target = "";
+                                BindsState.cancel-delete-cfg();
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 1px;
+                    background: CS2Theme.border;
+                }
+
+                Text {
+                    text: BindsState.delete-cfg-message;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: CS2Theme.text-primary;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 10px;
+
+                    Rectangle {
+                        height: 34px;
+                        background: cancel-del-cfg-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
+                        border-radius: CS2Theme.radius-xs;
+                        animate background { duration: 100ms; }
+
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            Text {
+                                text: @tr("CANCELAR");
+                                font-size: 11px;
+                                font-weight: 900;
+                                letter-spacing: 0.5px;
+                                color: cancel-del-cfg-touch.has-hover ? #ffffff : CS2Theme.text-primary;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        cancel-del-cfg-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                BindsState.show-delete-cfg-prompt = false;
+                                BindsState.delete-cfg-target = "";
+                                BindsState.cancel-delete-cfg();
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 34px;
+                        background: ok-del-cfg-touch.has-hover ? CS2Theme.status-danger-hover : CS2Theme.status-danger;
+                        border-radius: CS2Theme.radius-xs;
+                        animate background { duration: 100ms; }
+
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            spacing: 6px;
+                            alignment: center;
+
+                            VerticalLayout {
+                                alignment: center;
+                                Image {
+                                    source: @image-url("assets/icons/trash.svg");
+                                    width: 12px;
+                                    height: 12px;
+                                    colorize: #ffffff;
+                                }
+                            }
+
+                            Text {
+                                text: @tr("EXCLUIR ARQUIVO");
+                                font-size: 11px;
+                                font-weight: 900;
+                                letter-spacing: 0.5px;
+                                color: #ffffff;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        ok-del-cfg-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                BindsState.show-delete-cfg-prompt = false;
+                                BindsState.confirm-delete-cfg();
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

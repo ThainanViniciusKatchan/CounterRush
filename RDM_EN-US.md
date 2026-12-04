@@ -36,10 +36,9 @@
 - [x] Modern graphical interface (Slint) with modular switches and controls.
 - [x] Initialize the optimizer alongside the system
 - [x] Create a background system that optimizes the game as soon as it is launched via Steam, ensuring it is optimized for play on servers such as GC and Faceit.
+- [x] System for creating binds directly in autoexec.cfg
 
 ### What is currently in progress:
-
-- [ ] System for creating binds directly in autoexec.cfg
 
 - [ ] System for downloading pro players' settings.
 

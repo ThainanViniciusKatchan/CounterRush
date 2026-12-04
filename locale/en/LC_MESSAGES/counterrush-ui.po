@@ -963,3 +963,22 @@ msgstr "CREATE CROSSHAIR"
 
 msgid "Abrindo criador de mira CS2..."
 msgstr "Opening CS2 crosshair creator..."
+
+msgid "TECLA ESSENCIAL DE JOGABILIDADE"
+msgstr "ESSENTIAL GAMEPLAY KEY"
+
+msgid "SALVAR MESMO ASSIM"
+msgstr "SAVE ANYWAY"
+msgid "Restaurar binds padrão"
+msgstr "Restore default binds"
+
+msgid "SOMAR"
+msgstr "MERGE"
+
+msgid "SUBSTITUIR"
+msgstr "REPLACE"
+msgid "EXCLUIR ARQUIVO .CFG"
+msgstr "DELETE .CFG FILE"
+
+msgid "EXCLUIR ARQUIVO"
+msgstr "DELETE FILE"

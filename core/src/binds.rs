@@ -7,6 +7,131 @@ use crate::{current_exe_dir, is_workspace_cwd, join_dir, CoreError};
 pub const DEFAULT_CS2_CFG_DIR: &str =
     r"C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive\game\csgo\cfg";
 
+pub const DEFAULT_CS2_BINDS: &[(&str, &str)] = &[
+    ("escape", "cancelselect"),
+    ("`", "toggleconsole"),
+    ("tab", "+showscores"),
+    ("w", "+forward"),
+    ("s", "+back"),
+    ("a", "+left"),
+    ("d", "+right"),
+    ("space", "+jump"),
+    ("ctrl", "+duck"),
+    ("shift", "+sprint"),
+    ("mouse1", "+attack"),
+    ("mouse2", "+attack2"),
+    ("mouse3", "player_ping"),
+    ("mouse4", "+voicerecord"),
+    ("mwheelup", "invprev"),
+    ("mwheeldown", "invnext"),
+    ("1", "slot1"),
+    ("2", "slot2"),
+    ("3", "slot3"),
+    ("4", "slot4"),
+    ("5", "slot5"),
+    ("6", "slot6"),
+    ("7", "slot7"),
+    ("8", "slot8"),
+    ("9", "slot9"),
+    ("0", "slot10"),
+    ("x", "slot12"),
+    ("e", "+use"),
+    ("r", "+reload"),
+    ("f", "+lookatweapon"),
+    ("g", "drop"),
+    ("h", "switchhands"),
+    ("q", "lastinv"),
+    ("t", "+spray_menu"),
+    ("b", "buymenu"),
+    (",", "buyammo1"),
+    (".", "buyammo2"),
+    ("f3", "autobuy"),
+    ("f4", "rebuy"),
+    ("del", "sellbackall"),
+    ("i", "show_loadout_toggle"),
+    ("m", "teammenu"),
+    ("y", "messagemode"),
+    ("u", "messagemode2"),
+    ("c", "+radialradio"),
+    ("v", "+radialradio2"),
+    ("z", "radio"),
+    ("f5", "jpeg"),
+    ("f6", "save quick"),
+    ("f7", "load quick"),
+    ("f10", "cs_quit_prompt"),
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EssentialKeyInfo {
+    pub key: &'static str,
+    pub default_command: &'static str,
+}
+
+pub const ESSENTIAL_CS2_KEYS: &[EssentialKeyInfo] = &[
+    EssentialKeyInfo { key: "w", default_command: "+forward" },
+    EssentialKeyInfo { key: "a", default_command: "+left" },
+    EssentialKeyInfo { key: "s", default_command: "+back" },
+    EssentialKeyInfo { key: "d", default_command: "+right" },
+    EssentialKeyInfo { key: "space", default_command: "+jump" },
+    EssentialKeyInfo { key: "ctrl", default_command: "+duck" },
+    EssentialKeyInfo { key: "shift", default_command: "+sprint" },
+    EssentialKeyInfo { key: "mouse1", default_command: "+attack" },
+    EssentialKeyInfo { key: "mouse2", default_command: "+attack2" },
+    EssentialKeyInfo { key: "e", default_command: "+use" },
+    EssentialKeyInfo { key: "r", default_command: "+reload" },
+    EssentialKeyInfo { key: "g", default_command: "drop" },
+    EssentialKeyInfo { key: "q", default_command: "lastinv" },
+    EssentialKeyInfo { key: "b", default_command: "buymenu" },
+    EssentialKeyInfo { key: "f", default_command: "+lookatweapon" },
+    EssentialKeyInfo { key: "tab", default_command: "+showscores" },
+    EssentialKeyInfo { key: "escape", default_command: "cancelselect" },
+    EssentialKeyInfo { key: "1", default_command: "slot1" },
+    EssentialKeyInfo { key: "2", default_command: "slot2" },
+    EssentialKeyInfo { key: "3", default_command: "slot3" },
+    EssentialKeyInfo { key: "4", default_command: "slot4" },
+    EssentialKeyInfo { key: "5", default_command: "slot5" },
+    EssentialKeyInfo { key: "m", default_command: "teammenu" },
+    EssentialKeyInfo { key: "y", default_command: "messagemode" },
+    EssentialKeyInfo { key: "u", default_command: "messagemode2" },
+    EssentialKeyInfo { key: "`", default_command: "toggleconsole" },
+];
+
+pub fn find_essential_cs2_key(key: &str) -> Option<EssentialKeyInfo> {
+    let trimmed = key.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let normalized = if trimmed.eq_ignore_ascii_case("esc") {
+        "escape"
+    } else {
+        trimmed
+    };
+    ESSENTIAL_CS2_KEYS
+        .iter()
+        .copied()
+        .find(|info| info.key.eq_ignore_ascii_case(normalized))
+}
+
+pub fn is_essential_cs2_key(key: &str) -> bool {
+    find_essential_cs2_key(key).is_some()
+}
+
+pub fn find_default_cs2_bind(key: &str) -> Option<&'static str> {
+    let trimmed = key.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let normalized = if trimmed.eq_ignore_ascii_case("esc") {
+        "escape"
+    } else {
+        trimmed
+    };
+    DEFAULT_CS2_BINDS
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(normalized))
+        .map(|(_, cmd)| *cmd)
+}
+
 const RESERVED_WINDOWS_NAMES: [&str; 22] = [
     "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
     "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
@@ -246,6 +371,76 @@ pub fn format_bind_line(tecla: &str, comando_unificado: &str) -> String {
 /// Formata uma linha de remoção de bind na sintaxe oficial do CS2 (`unbind "<tecla>"`).
 pub fn format_unbind_line(tecla: &str) -> String {
     format!("unbind \"{tecla}\"")
+}
+
+/// Gera o conteúdo `.cfg` inicial com os comandos padrão oficiais do CS2.
+pub fn default_cs2_cfg_content() -> String {
+    let mut lines = Vec::with_capacity(DEFAULT_CS2_BINDS.len() + 3);
+    lines.push("// Configuracoes padrao do CS2 (CounterRush)".to_string());
+    for &(key, cmd) in DEFAULT_CS2_BINDS {
+        lines.push(format_bind_line(key, cmd));
+    }
+    lines.push(String::new());
+    lines.push("// Binds personalizadas".to_string());
+    let mut out = lines.join("\n");
+    out.push('\n');
+    out
+}
+
+/// Gera o conteúdo `.cfg` de restauração completa com `binddefaults` e todos os comandos padrão do CS2.
+pub fn default_cs2_restore_cfg_content() -> String {
+    let mut lines = Vec::with_capacity(DEFAULT_CS2_BINDS.len() + 4);
+    lines.push("// Configuracoes padrao do CS2 (CounterRush)".to_string());
+    lines.push("binddefaults".to_string());
+    for &(key, cmd) in DEFAULT_CS2_BINDS {
+        lines.push(format_bind_line(key, cmd));
+    }
+    lines.push(String::new());
+    lines.push("// Binds personalizadas".to_string());
+    let mut out = lines.join("\n");
+    out.push('\n');
+    out
+}
+
+/// Une comandos já existentes em uma tecla aos novos comandos informados, evitando duplicatas.
+pub fn merge_bind_commands<S: AsRef<str>>(
+    existing_command: &str,
+    new_commands: &[S],
+) -> Result<String, CoreError> {
+    let mut merged: Vec<String> = Vec::new();
+    if !existing_command.trim().is_empty() {
+        let formatted_existing = format_bind_commands(&[existing_command])?;
+        for seg in formatted_existing.split(';') {
+            if !merged.iter().any(|item| item.eq_ignore_ascii_case(seg)) {
+                merged.push(seg.to_string());
+            }
+        }
+    }
+
+    let formatted_new = format_bind_commands(new_commands)?;
+    for seg in formatted_new.split(';') {
+        if !merged.iter().any(|item| item.eq_ignore_ascii_case(seg)) {
+            merged.push(seg.to_string());
+        }
+    }
+
+    Ok(merged.join(";"))
+}
+
+fn build_new_cfg_with_action(tecla: &str, action_line: &str) -> String {
+    let mut lines = Vec::with_capacity(DEFAULT_CS2_BINDS.len() + 4);
+    lines.push("// Configuracoes padrao do CS2 (CounterRush)".to_string());
+    for &(key, cmd) in DEFAULT_CS2_BINDS {
+        if !key.eq_ignore_ascii_case(tecla) {
+            lines.push(format_bind_line(key, cmd));
+        }
+    }
+    lines.push(String::new());
+    lines.push("// Binds personalizadas".to_string());
+    lines.push(action_line.to_string());
+    let mut out = lines.join("\n");
+    out.push('\n');
+    out
 }
 
 fn tokenize_cfg_line(line: &str) -> Vec<String> {
@@ -634,7 +829,7 @@ where
             })
         }
         (BindFlag::NewConfig, Some(_)) => {
-            let new_content = format!("{bind_line}\n");
+            let new_content = build_new_cfg_with_action(&clean_key, &bind_line);
             write_cfg_to_targets(&local_path, &cs2_path, new_content.as_bytes())?;
 
             Ok(BindOperationOutcome::Updated {
@@ -647,7 +842,7 @@ where
             })
         }
         (_, None) => {
-            let new_content = format!("{bind_line}\n");
+            let new_content = build_new_cfg_with_action(&clean_key, &bind_line);
             write_cfg_to_targets(&local_path, &cs2_path, new_content.as_bytes())?;
 
             Ok(BindOperationOutcome::Created {
@@ -1090,7 +1285,7 @@ pub fn remove_cs2_bind_with_dirs(
         (BindFlag::NewConfig, Some(src)) => {
             let current_content = std::fs::read_to_string(src)?;
             let had_bind = find_key_conflict_in_content(&current_content, &clean_key).is_some();
-            let new_content = format!("{unbind_line}\n");
+            let new_content = build_new_cfg_with_action(&clean_key, &unbind_line);
             write_cfg_to_targets(&local_path, &cs2_path, new_content.as_bytes())?;
 
             Ok(BindOperationOutcome::Updated {
@@ -1103,7 +1298,7 @@ pub fn remove_cs2_bind_with_dirs(
             })
         }
         (_, None) => {
-            let new_content = format!("{unbind_line}\n");
+            let new_content = build_new_cfg_with_action(&clean_key, &unbind_line);
             write_cfg_to_targets(&local_path, &cs2_path, new_content.as_bytes())?;
 
             Ok(BindOperationOutcome::Created {
@@ -1126,6 +1321,19 @@ pub fn remove_cs2_bind_with_local_fallback(
     tecla: &str,
     flag: BindFlag,
 ) -> Result<GuiBindSaveReport, CoreError> {
+    execute_local_fallback_operation(dirs, nome_config, |target_dirs| {
+        remove_cs2_bind_with_dirs(target_dirs, nome_config, tecla, Some(flag))
+    })
+}
+
+fn execute_local_fallback_operation<F>(
+    dirs: &BindDirectories,
+    nome_config: &str,
+    mut op: F,
+) -> Result<GuiBindSaveReport, CoreError>
+where
+    F: FnMut(&BindDirectories) -> Result<BindOperationOutcome, CoreError>,
+{
     let file_name = validate_cfg_file_name(nome_config)?;
     let local_path = dirs.local_cfg_dir.join(&file_name);
     let backup_path = dirs.backup_dir.join(&file_name);
@@ -1133,9 +1341,7 @@ pub fn remove_cs2_bind_with_local_fallback(
     let prev_local_bytes = std::fs::read(&local_path).ok();
     let prev_backup_bytes = std::fs::read(&backup_path).ok();
 
-    let first_attempt = remove_cs2_bind_with_dirs(dirs, nome_config, tecla, Some(flag));
-
-    match first_attempt {
+    match op(dirs) {
         Ok(outcome) => Ok(GuiBindSaveReport {
             outcome,
             synced_to_cs2_global: true,
@@ -1158,12 +1364,7 @@ pub fn remove_cs2_bind_with_local_fallback(
                 &dirs.backup_dir,
                 &dirs.local_cfg_dir,
             );
-            let outcome = remove_cs2_bind_with_dirs(
-                &local_only_dirs,
-                nome_config,
-                tecla,
-                Some(flag),
-            )?;
+            let outcome = op(&local_only_dirs)?;
             Ok(GuiBindSaveReport {
                 outcome,
                 synced_to_cs2_global: false,
@@ -1172,6 +1373,131 @@ pub fn remove_cs2_bind_with_local_fallback(
         }
         Err(err) => Err(err),
     }
+}
+
+/// Restaura um arquivo `.cfg` para todas as binds padrão oficiais do CS2 (salvando backup prévio).
+pub fn reset_cs2_cfg_to_defaults_with_dirs(
+    dirs: &BindDirectories,
+    nome_config: &str,
+) -> Result<BindOperationOutcome, CoreError> {
+    let file_name = validate_cfg_file_name(nome_config)?;
+    let local_path = dirs.local_cfg_dir.join(&file_name);
+    let cs2_path = dirs.cs2_cfg_dir.join(&file_name);
+
+    let existing_source = if local_path.is_file() {
+        Some(local_path.as_path())
+    } else if cs2_path.is_file() {
+        Some(cs2_path.as_path())
+    } else {
+        None
+    };
+
+    let backup_path = match existing_source {
+        Some(src) => Some(save_latest_backup(src, &dirs.backup_dir, &file_name)?),
+        None => None,
+    };
+
+    let content = default_cs2_restore_cfg_content();
+    write_cfg_to_targets(&local_path, &cs2_path, content.as_bytes())?;
+
+    if existing_source.is_some() {
+        Ok(BindOperationOutcome::Updated {
+            file_name,
+            bind_line: "binddefaults".to_string(),
+            replaced_existing_key: true,
+            local_path,
+            cs2_path,
+            backup_path,
+        })
+    } else {
+        Ok(BindOperationOutcome::Created {
+            file_name,
+            bind_line: "binddefaults".to_string(),
+            local_path,
+            cs2_path,
+            backup_path: None,
+        })
+    }
+}
+
+/// Restaura um arquivo `.cfg` para as binds padrão oficiais do CS2 com backup e fallback local.
+pub fn reset_cs2_cfg_to_defaults_with_local_fallback(
+    dirs: &BindDirectories,
+    nome_config: &str,
+) -> Result<GuiBindSaveReport, CoreError> {
+    execute_local_fallback_operation(dirs, nome_config, |target_dirs| {
+        reset_cs2_cfg_to_defaults_with_dirs(target_dirs, nome_config)
+    })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CfgDeleteReport {
+    pub file_name: String,
+    pub removed_local: bool,
+    pub removed_cs2_global: bool,
+    pub removed_backup: bool,
+    pub cs2_delete_warning: Option<String>,
+}
+
+/// Exclui um arquivo `.cfg` do diretório local `config\cfg`, do diretório global do CS2 e de `bkp\`.
+pub fn delete_cs2_cfg_file_in_dirs(
+    dirs: &BindDirectories,
+    nome_config: &str,
+) -> Result<CfgDeleteReport, CoreError> {
+    let file_name = validate_cfg_file_name(nome_config)?;
+    let local_path = dirs.local_cfg_dir.join(&file_name);
+    let cs2_path = dirs.cs2_cfg_dir.join(&file_name);
+    let backup_path = dirs.backup_dir.join(&file_name);
+
+    if !local_path.is_file() && !cs2_path.is_file() {
+        return Err(CoreError::Io(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("Arquivo '{file_name}' não encontrado para exclusão."),
+        )));
+    }
+
+    let removed_local = if local_path.is_file() {
+        std::fs::remove_file(&local_path)?;
+        true
+    } else {
+        false
+    };
+
+    let removed_backup = if backup_path.is_file() {
+        std::fs::remove_file(&backup_path).is_ok()
+    } else {
+        false
+    };
+
+    let (removed_cs2_global, cs2_delete_warning) = if cs2_path == local_path {
+        (removed_local, None)
+    } else if cs2_path.is_file() {
+        match std::fs::remove_file(&cs2_path) {
+            Ok(()) => (true, None),
+            Err(err) if err.kind() == io::ErrorKind::PermissionDenied && removed_local => (
+                false,
+                Some(format!(
+                    "Excluído de config\\cfg (sem permissão para remover do diretório global do CS2: {err})"
+                )),
+            ),
+            Err(err) => return Err(CoreError::Io(err)),
+        }
+    } else {
+        (false, None)
+    };
+
+    Ok(CfgDeleteReport {
+        file_name,
+        removed_local,
+        removed_cs2_global,
+        removed_backup,
+        cs2_delete_warning,
+    })
+}
+
+/// Exclui um arquivo `.cfg` nos diretórios padrão (`config\cfg`, `bkp\` e diretório global do CS2).
+pub fn delete_cs2_cfg_file(nome_config: &str) -> Result<CfgDeleteReport, CoreError> {
+    delete_cs2_cfg_file_in_dirs(&BindDirectories::default(), nome_config)
 }
 
 #[cfg(test)]
@@ -1238,14 +1564,15 @@ mod tests {
 
         assert!(report.synced_to_cs2_global);
         assert!(report.cs2_sync_warning.is_none());
-        assert_eq!(
-            std::fs::read_to_string(local_dir.join("teste.cfg")).unwrap(),
-            "bind \"mwheeldown\" \"+jump\"\n"
-        );
-        assert_eq!(
-            std::fs::read_to_string(cs2_dir.join("teste.cfg")).unwrap(),
-            "bind \"mwheeldown\" \"+jump\"\n"
-        );
+        let local_content = std::fs::read_to_string(local_dir.join("teste.cfg")).unwrap();
+        let cs2_content = std::fs::read_to_string(cs2_dir.join("teste.cfg")).unwrap();
+        assert_eq!(local_content, cs2_content);
+        assert!(local_content.contains("bind \"w\" \"+forward\""));
+        assert!(local_content.contains("bind \"mouse1\" \"+attack\""));
+        assert!(local_content.contains("bind \"e\" \"+use\""));
+        assert!(local_content.contains("bind \"space\" \"+jump\""));
+        assert!(local_content.contains("bind \"mwheeldown\" \"+jump\""));
+        assert!(!local_content.contains("bind \"mwheeldown\" \"invnext\""));
     }
 
     #[test]
@@ -1272,10 +1599,11 @@ mod tests {
         .expect("gravação de novo arquivo deve funcionar");
 
         assert!(matches!(report.outcome, BindOperationOutcome::Created { .. }));
-        assert_eq!(
-            std::fs::read_to_string(local_dir.join("novo_treino.cfg")).unwrap(),
-            "bind \"v\" \"noclip;sv_rethrow_last_grenade\"\n"
-        );
+        let created_content = std::fs::read_to_string(local_dir.join("novo_treino.cfg")).unwrap();
+        assert!(created_content.contains("bind \"w\" \"+forward\""));
+        assert!(created_content.contains("bind \"mouse1\" \"+attack\""));
+        assert!(created_content.contains("bind \"v\" \"noclip;sv_rethrow_last_grenade\""));
+        assert!(!created_content.contains("bind \"v\" \"+radialradio2\""));
     }
 
     #[test]
@@ -1355,10 +1683,11 @@ mod tests {
             original_bytes,
             "O arquivo original deve permanecer 100% intacto byte a byte"
         );
-        assert_eq!(
-            std::fs::read_to_string(local_dir.join("autoexec_custom.cfg")).unwrap(),
-            "bind \"c\" \"slot8\"\n"
-        );
+        let custom_content =
+            std::fs::read_to_string(local_dir.join("autoexec_custom.cfg")).unwrap();
+        assert!(custom_content.contains("bind \"w\" \"+forward\""));
+        assert!(custom_content.contains("bind \"c\" \"slot8\""));
+        assert!(!custom_content.contains("bind \"c\" \"+radialradio\""));
     }
 
     #[test]
@@ -1597,13 +1926,187 @@ mod tests {
         .expect("criação de novo cfg com unbind deve suceder");
 
         assert!(matches!(created.outcome, BindOperationOutcome::Created { .. }));
+        let local_unbind = std::fs::read_to_string(local_dir.join("limpar_binds.cfg")).unwrap();
+        let cs2_unbind = std::fs::read_to_string(cs2_dir.join("limpar_binds.cfg")).unwrap();
+        assert_eq!(local_unbind, cs2_unbind);
+        assert!(local_unbind.contains("bind \"w\" \"+forward\""));
+        assert!(local_unbind.contains("unbind \"k\""));
+    }
+
+    #[test]
+    fn test_default_cs2_cfg_content_contains_all_valid_standard_binds() {
+        let content = default_cs2_cfg_content();
+        assert!(!content.to_ascii_lowercase().contains("unbindall"));
+
+        let mut parsed_count = 0usize;
+        for line in content.lines() {
+            if let Some((key, _cmd)) = parse_bind_line(line) {
+                assert!(validate_bind_key(&key).is_ok());
+                parsed_count += 1;
+            }
+        }
+        assert_eq!(parsed_count, DEFAULT_CS2_BINDS.len());
+    }
+
+    #[test]
+    fn test_find_essential_cs2_key_matches_core_gameplay_keys() {
         assert_eq!(
-            std::fs::read_to_string(local_dir.join("limpar_binds.cfg")).unwrap(),
-            "unbind \"k\"\n"
+            find_essential_cs2_key("W"),
+            Some(EssentialKeyInfo {
+                key: "w",
+                default_command: "+forward"
+            })
         );
         assert_eq!(
-            std::fs::read_to_string(cs2_dir.join("limpar_binds.cfg")).unwrap(),
-            "unbind \"k\"\n"
+            find_essential_cs2_key("space"),
+            Some(EssentialKeyInfo {
+                key: "space",
+                default_command: "+jump"
+            })
         );
+        assert_eq!(
+            find_essential_cs2_key("ESCAPE"),
+            Some(EssentialKeyInfo {
+                key: "escape",
+                default_command: "cancelselect"
+            })
+        );
+        assert_eq!(
+            find_essential_cs2_key("esc"),
+            Some(EssentialKeyInfo {
+                key: "escape",
+                default_command: "cancelselect"
+            })
+        );
+        assert_eq!(
+            find_essential_cs2_key("mouse1"),
+            Some(EssentialKeyInfo {
+                key: "mouse1",
+                default_command: "+attack"
+            })
+        );
+        assert_eq!(
+            find_essential_cs2_key("1"),
+            Some(EssentialKeyInfo {
+                key: "1",
+                default_command: "slot1"
+            })
+        );
+        assert_eq!(
+            find_essential_cs2_key("`"),
+            Some(EssentialKeyInfo {
+                key: "`",
+                default_command: "toggleconsole"
+            })
+        );
+        assert!(is_essential_cs2_key("r"));
+
+        for non_essential in ["v", "c", "f4", "mwheeldown", "k", "mouse4", ""] {
+            assert_eq!(find_essential_cs2_key(non_essential), None);
+        }
+    }
+
+    #[test]
+    fn test_merge_bind_commands_appends_and_deduplicates() {
+        assert_eq!(
+            merge_bind_commands("+reload", &["incrementvar cl_hud_color 0 11 1"]).unwrap(),
+            "+reload;incrementvar cl_hud_color 0 11 1"
+        );
+        assert_eq!(
+            merge_bind_commands("+reload;slot3", &["+RELOAD", "slot8;drop"]).unwrap(),
+            "+reload;slot3;slot8;drop"
+        );
+        assert_eq!(
+            merge_bind_commands("", &["noclip"]).unwrap(),
+            "noclip"
+        );
+        assert!(merge_bind_commands("+reload", &["say \"bad\""]).is_err());
+    }
+
+    #[test]
+    fn test_find_default_cs2_bind_matches_official_keys() {
+        assert_eq!(find_default_cs2_bind("R"), Some("+reload"));
+        assert_eq!(find_default_cs2_bind("esc"), Some("cancelselect"));
+        assert_eq!(find_default_cs2_bind("v"), Some("+radialradio2"));
+        assert_eq!(find_default_cs2_bind("k"), None);
+        assert_eq!(find_default_cs2_bind(""), None);
+    }
+
+    #[test]
+    fn test_reset_cs2_cfg_to_defaults_backs_up_and_restores_all_defaults() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let local_dir = temp.path().join("local_cfg");
+        let bkp_dir = local_dir.join("bkp");
+        let cs2_dir = temp.path().join("cs2_cfg");
+        std::fs::create_dir_all(&local_dir).unwrap();
+        std::fs::create_dir_all(&cs2_dir).unwrap();
+
+        let original = "bind \"k\" \"noclip\"\nbind \"r\" \"slot8\"\n";
+        std::fs::write(local_dir.join("autoexec.cfg"), original).unwrap();
+        let dirs = BindDirectories::with_paths(&local_dir, &bkp_dir, &cs2_dir);
+
+        let report = reset_cs2_cfg_to_defaults_with_local_fallback(&dirs, "autoexec.cfg")
+            .expect("restauração padrão deve ter sucesso");
+
+        assert!(report.synced_to_cs2_global);
+        assert!(matches!(
+            report.outcome,
+            BindOperationOutcome::Updated {
+                replaced_existing_key: true,
+                ..
+            }
+        ));
+        assert_eq!(
+            std::fs::read_to_string(bkp_dir.join("autoexec.cfg")).unwrap(),
+            original
+        );
+
+        let restored_local = std::fs::read_to_string(local_dir.join("autoexec.cfg")).unwrap();
+        let restored_cs2 = std::fs::read_to_string(cs2_dir.join("autoexec.cfg")).unwrap();
+        assert_eq!(restored_local, restored_cs2);
+        assert!(restored_local.contains("binddefaults"));
+        assert!(!restored_local.to_ascii_lowercase().contains("unbindall"));
+        assert!(restored_local.contains("bind \"r\" \"+reload\""));
+        assert!(restored_local.contains("bind \"w\" \"+forward\""));
+        assert!(!restored_local.contains("bind \"k\" \"noclip\""));
+        assert!(!restored_local.contains("bind \"r\" \"slot8\""));
+    }
+
+    #[test]
+    fn test_delete_cs2_cfg_file_removes_local_cs2_and_backup() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let local_dir = temp.path().join("local_cfg");
+        let bkp_dir = local_dir.join("bkp");
+        let cs2_dir = temp.path().join("cs2_cfg");
+        std::fs::create_dir_all(&bkp_dir).unwrap();
+        std::fs::create_dir_all(&cs2_dir).unwrap();
+
+        std::fs::write(local_dir.join("alvo.cfg"), "bind \"v\" \"noclip\"\n").unwrap();
+        std::fs::write(cs2_dir.join("alvo.cfg"), "bind \"v\" \"noclip\"\n").unwrap();
+        std::fs::write(bkp_dir.join("alvo.cfg"), "bind \"v\" \"slot8\"\n").unwrap();
+
+        let dirs = BindDirectories::with_paths(&local_dir, &bkp_dir, &cs2_dir);
+        let report = delete_cs2_cfg_file_in_dirs(&dirs, "alvo").expect("exclusão deve suceder");
+
+        assert_eq!(report.file_name, "alvo.cfg");
+        assert!(report.removed_local);
+        assert!(report.removed_cs2_global);
+        assert!(report.removed_backup);
+        assert!(report.cs2_delete_warning.is_none());
+        assert!(!local_dir.join("alvo.cfg").exists());
+        assert!(!cs2_dir.join("alvo.cfg").exists());
+        assert!(!bkp_dir.join("alvo.cfg").exists());
+
+        let missing = delete_cs2_cfg_file_in_dirs(&dirs, "alvo.cfg");
+        assert!(matches!(
+            missing,
+            Err(CoreError::Io(ref err)) if err.kind() == io::ErrorKind::NotFound
+        ));
+
+        let invalid = delete_cs2_cfg_file_in_dirs(&dirs, "../evil.cfg");
+        assert!(matches!(
+            invalid,
+            Err(CoreError::Io(ref err)) if err.kind() == io::ErrorKind::InvalidInput
+        ));
     }
 }

@@ -36,10 +36,9 @@
 - [x] Interface gráfica moderna (Slint) com switches e controles modulares.
 - [x] Inicialização do otimizador junto ao sistema
 - [x] Criar sistema para que rode em segundo plano para otimizar o game assim que ele for aberto diretamente pela steam, dessa forma ele será otimizado para jogar em servidores como GC e Faceit.
+- [x] Sistema para criar binds diretamente no autoexec.cfg
 
 ### O que está sendo feito:
-
-- [ ] Sistema para criar binds diretamente no autoexec.cfg
 
 - [ ] Sistema para baixar configurações dos pros.
 
