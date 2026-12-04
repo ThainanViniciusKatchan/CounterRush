@@ -68,6 +68,7 @@ export global CrosshairState {
     callback slider-drag-ended();
     callback undo-clicked();
     callback reset-clicked();
+    callback randomize-clicked();
     callback copy-cfg-clicked();
     callback save-cfg-clicked();
     callback existing-cfg-selected(string);
@@ -620,6 +621,21 @@ export component CrosshairView inherits Rectangle {
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: end;
+
+                    VerticalLayout {
+                        alignment: center;
+                        ActionButton {
+                            label: "Aleatória";
+                            base-bg: CS2Theme.accent-ct-soft;
+                            hover-bg: CS2Theme.bg-card-selected;
+                            text-color: CS2Theme.text-cyan;
+                            border-col: CS2Theme.accent-ct-blue;
+                            clicked => {
+                                CrosshairState.cfg-dropdown-open = false;
+                                CrosshairState.randomize-clicked();
+                            }
+                        }
+                    }
 
                     VerticalLayout {
                         alignment: center;

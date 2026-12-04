@@ -347,6 +347,30 @@ pub fn wire_crosshair_view(ui: &MainWindow, dirs: BindDirectories) {
     {
         let ctrl = ctrl.clone();
         let weak = weak.clone();
+        st.on_randomize_clicked(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut guard = ctrl.borrow_mut();
+            let prev = guard.current.clone();
+            let screen_height = prev.screen_height;
+            let mut randomized = Crosshair::random(screen_height);
+            if randomized == prev {
+                randomized = Crosshair::random(screen_height);
+            }
+            guard.push_undo(prev);
+            guard.current = randomized;
+            push_model_to_ui(&mut guard, &ui);
+            let st = ui.global::<CrosshairState>();
+            set_status(
+                &st,
+                "success",
+                "Mira aleatória gerada! Use Desfazer para voltar à anterior.",
+            );
+        });
+    }
+
+    {
+        let ctrl = ctrl.clone();
+        let weak = weak.clone();
         st.on_copy_cfg_clicked(move || {
             let Some(ui) = weak.upgrade() else { return };
             let guard = ctrl.borrow();
@@ -542,5 +566,32 @@ mod tests {
             (0..st.get_existing_cfg_files().row_count())
                 .any(|i| st.get_existing_cfg_files().row_data(i).unwrap() == "custom_mira.cfg")
         );
+    }
+
+    #[test]
+    fn test_crosshair_randomize_and_undo() {
+        let temp = tempfile::tempdir().expect("Falha ao criar tempdir");
+        let local_cfg = temp.path().join("local_cfg");
+        let bkp_cfg = local_cfg.join("bkp");
+        let cs2_cfg = temp.path().join("cs2_cfg");
+        std::fs::create_dir_all(&local_cfg).unwrap();
+        std::fs::create_dir_all(&cs2_cfg).unwrap();
+
+        let dirs = BindDirectories::with_paths(&local_cfg, &bkp_cfg, &cs2_cfg);
+        let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
+        wire_crosshair_view(&ui, dirs);
+
+        let st = ui.global::<CrosshairState>();
+        st.invoke_apply_screen_height(1440.0);
+        let before_cfg = st.get_generated_cfg_text();
+
+        st.invoke_randomize_clicked();
+        assert!(st.get_can_undo());
+        assert_eq!(st.get_status_kind(), "success");
+        assert_eq!(st.get_screen_height(), 1440.0);
+        assert_ne!(st.get_generated_cfg_text(), before_cfg);
+
+        st.invoke_undo_clicked();
+        assert_eq!(st.get_generated_cfg_text(), before_cfg);
     }
 }

@@ -340,6 +340,30 @@ pub fn attach(ui: &CrosshairWindow) {
     {
         let ctrl = ctrl.clone();
         let weak = weak.clone();
+        st.on_randomize_clicked(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let mut guard = ctrl.borrow_mut();
+            let prev = guard.current.clone();
+            let screen_height = prev.screen_height;
+            let mut randomized = Crosshair::random(screen_height);
+            if randomized == prev {
+                randomized = Crosshair::random(screen_height);
+            }
+            guard.push_undo(prev);
+            guard.current = randomized;
+            push_model_to_ui(&mut guard, &ui);
+            let st = ui.global::<CrosshairState>();
+            set_status(
+                &st,
+                "success",
+                "Mira aleatória gerada! Use Desfazer para voltar à anterior.",
+            );
+        });
+    }
+
+    {
+        let ctrl = ctrl.clone();
+        let weak = weak.clone();
         st.on_copy_cfg_clicked(move || {
             let Some(ui) = weak.upgrade() else { return };
             let guard = ctrl.borrow();
