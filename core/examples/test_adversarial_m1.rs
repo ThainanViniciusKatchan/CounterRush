@@ -132,6 +132,7 @@ fn main() {
     check!("enable_msi == false", !disabled.enable_msi, "Desativado");
     check!("disable_power_saving == false", !disabled.disable_power_saving, "Desativado");
     check!("apply_render_queue == false", !disabled.apply_render_queue, "Desativado");
+    check!("optimize_cpu_power == false", !disabled.optimize_cpu_power, "Desativado");
 
     let def = CustomOptimizationConfig::default();
     check!("all_disabled() != default()", disabled != def, "Garantida distinção do padrão ativo");

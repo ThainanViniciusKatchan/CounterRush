@@ -30,6 +30,7 @@
 - [x] Enable MSI Mode (Message Signaled-Based Interrupts) with High Priority for GPU, Network Adapters, and USB Host Controllers.
 - [x] Disable PCIe (Link State Power Management) and USB Power Saving (Selective Suspend and Hubs).
 - [x] Render Queue / Flip Queue Configuration for AMD and NVIDIA GPUs.
+- [x] Windows CPU Power Optimization (EPP = 0% and deep sleep / C-States disabled on AC power only, preserving battery and light sleep, via native Win32 PowrProf with safe rollback).
 - [x] Launch the game with custom optimizations read from a JSON configuration.
 - [x] System to identify what is enabled and disabled on the user's computer.
 - [x] Control active optimizations JSON file directly through the interface.

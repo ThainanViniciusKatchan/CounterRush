@@ -30,6 +30,7 @@
 - [x] Ativar o Modo MSI (Message Signaled-Based Interrupts) com Prioridade Alta na GPU, Placa de Rede e Controladoras USB.
 - [x] Desativar Economia de Energia PCIe (Link State Power Management) e USB (Suspensão Seletiva e Hubs).
 - [x] Otimização da Fila de Quadros Renderizados (Render Queue / Flip Queue) para placas AMD e NVIDIA.
+- [x] Otimização de Energia da CPU no Windows (EPP = 0% e desativação do sono profundo / C-States apenas na tomada AC, preservando bateria e sono leve, via Win32 PowrProf com rollback seguro).
 - [x] Função para lançamento do CS com otimizações personalizadas salvas em arquivo JSON.
 - [x] Sistema para idêntificar o que está ativado e desativado no computador do usuário.
 - [x] Controle do arquivo .json de otmizações ativas diretamente pela interface.

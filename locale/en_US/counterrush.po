@@ -294,8 +294,8 @@ msgstr "Render Queue: AMD FlipQueue set to 1 / NVIDIA PM active."
 msgid "Render Queue restaurada ao padrão de fábrica."
 msgstr "Render Queue restored to factory default."
 
-msgid "Todos os 13 módulos de otimização ativados."
-msgstr "All 13 optimization modules enabled."
+msgid "Todos os 14 módulos de otimização ativados."
+msgstr "All 14 optimization modules enabled."
 
 msgid "Todos os módulos desativados (Modo Padrão Windows)."
 msgstr "All modules disabled (Windows Default Mode)."
@@ -372,8 +372,8 @@ msgstr "Ex: competitive_ultra"
 msgid "ARGUMENTOS STEAM (LAUNCH ARGS)"
 msgstr "STEAM ARGUMENTS (LAUNCH ARGS)"
 
-msgid "SELEÇÃO DOS 13 MÓDULOS DE OTIMIZAÇÃO"
-msgstr "SELECT 13 OPTIMIZATION MODULES"
+msgid "SELEÇÃO DOS 14 MÓDULOS DE OTIMIZAÇÃO"
+msgstr "SELECT 14 OPTIMIZATION MODULES"
 
 msgid "MARCAR TODOS"
 msgstr "CHECK ALL"
@@ -504,8 +504,8 @@ msgstr "Disable All"
 msgid "Ativar Tudo"
 msgstr "Enable All"
 
-msgid "13 Módulos On"
-msgstr "13 Modules On"
+msgid "14 Módulos On"
+msgstr "14 Modules On"
 
 msgid "Padrão Windows"
 msgstr "Windows Default"
@@ -519,11 +519,11 @@ msgstr "Disable All Optimizations"
 msgid "Ativar Todas as Otimizações"
 msgstr "Enable All Optimizations"
 
-msgid "Clique para desativar todas as 13 otimizações e restaurar o padrão de fábrica do Windows."
-msgstr "Click to disable all 13 optimizations and restore Windows factory default."
+msgid "Clique para desativar todas as 14 otimizações e restaurar o padrão de fábrica do Windows."
+msgstr "Click to disable all 14 optimizations and restore Windows factory default."
 
-msgid "Clique para ativar simultaneamente todos os 13 ajustes de alta performance e baixa latência."
-msgstr "Click to simultaneously enable all 13 high performance and low latency tweaks."
+msgid "Clique para ativar simultaneamente todos os 14 ajustes de alta performance e baixa latência."
+msgstr "Click to simultaneously enable all 14 high performance and low latency tweaks."
 
 msgid "PERFIL DO USUÁRIO"
 msgstr "USER PROFILE"
@@ -804,8 +804,8 @@ msgstr "Applied"
 msgid "Desativado"
 msgstr "Disabled"
 
-msgid "{} de 13 aplicadas"
-msgstr "{} of 13 applied"
+msgid "{} de 14 aplicadas"
+msgstr "{} of 14 applied"
 
 msgid "Restaurando..."
 msgstr "Restoring..."
@@ -982,3 +982,48 @@ msgstr "DELETE .CFG FILE"
 
 msgid "EXCLUIR ARQUIVO"
 msgstr "DELETE FILE"
+
+msgid "Energia CPU"
+msgstr "CPU Power"
+
+msgid "EPP 0% & C-States"
+msgstr "EPP 0% & C-States"
+
+msgid "Energia da CPU (EPP 0% & C-States)"
+msgstr "CPU Power (EPP 0% & C-States)"
+
+msgid "Energia da CPU: Define EPP em 0% e desativa sono profundo (C-States) apenas na tomada (AC), preservando a bateria."
+msgstr "CPU Power: Sets EPP to 0% and disables deep sleep (C-States) on AC power only, preserving battery."
+
+msgid "Energia da CPU: EPP = 0% e sono profundo desativado (AC)."
+msgstr "CPU Power: EPP = 0% and deep sleep disabled (AC)."
+
+msgid "Energia da CPU restaurada ao padrão anterior."
+msgstr "CPU Power restored to previous default."
+
+msgid "NOVA OTIMIZAÇÃO DISPONÍVEL"
+msgstr "NEW OPTIMIZATION AVAILABLE"
+
+msgid "Uma nova otimização foi adicionada nesta versão do CounterRush."
+msgstr "A new optimization has been added in this version of CounterRush."
+
+msgid "Atualize as otimizações do seu computador para aplicar automaticamente os novos ajustes compatíveis com o seu hardware."
+msgstr "Update your computer's optimizations to automatically apply the new tweaks compatible with your hardware."
+
+msgid "NOVIDADE DESTA VERSÃO"
+msgstr "NEW IN THIS VERSION"
+
+msgid "MAIS TARDE"
+msgstr "LATER"
+
+msgid "ATUALIZAR OTIMIZAÇÕES"
+msgstr "UPDATE OPTIMIZATIONS"
+
+msgid "Nova otimização disponível"
+msgstr "New optimization available"
+
+msgid "Nova otimização disponível:"
+msgstr "New optimization available:"
+
+msgid "Atualiza automaticamente as otimizações do computador para incluir as novidades desta versão."
+msgstr "Automatically updates your computer's optimizations to include what's new in this version."

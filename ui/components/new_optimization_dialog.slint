@@ -1,0 +1,223 @@
+import { CS2Theme } from "../theme.slint";
+
+export component NewOptimizationDialog inherits Rectangle {
+    in property <string> optimization-summary: "";
+    callback update-optimizations();
+    callback dismiss();
+
+    width: 980px;
+    height: 620px;
+    background: rgba(11, 15, 23, 0.88);
+
+    // Bloqueador de cliques de fundo para não vazar eventos à janela principal
+    TouchArea {
+        mouse-cursor: default;
+    }
+
+    // Card Centralizado Sólido (sem bordas no container/botões/alertas conforme tema)
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 500px;
+        height: modal-content.preferred-height;
+        background: CS2Theme.bg-card;
+        border-radius: CS2Theme.radius-md;
+        clip: true;
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: 4px;
+            background: CS2Theme.accent-orange;
+        }
+
+        modal-content := VerticalLayout {
+            width: parent.width;
+            padding: 20px;
+            spacing: 14px;
+
+            // Cabeçalho com Título Tático e Botão Fechar 'X'
+            HorizontalLayout {
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: CS2Theme.accent-orange;
+                        y: (parent.height - self.height) / 2;
+                    }
+
+                    Text {
+                        text: @tr("NOVA OTIMIZAÇÃO DISPONÍVEL");
+                        font-size: 13px;
+                        font-weight: 900;
+                        letter-spacing: 0.8px;
+                        color: CS2Theme.accent-orange;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: CS2Theme.radius-xs;
+                    background: close-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
+                    animate background { duration: 100ms; }
+
+                    Text {
+                        text: "X";
+                        font-size: 11px;
+                        font-weight: 800;
+                        color: close-touch.has-hover ? #ffffff : CS2Theme.text-dim;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    close-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.dismiss();
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 1px;
+                background: CS2Theme.border;
+            }
+
+            // Mensagem principal explicativa
+            VerticalLayout {
+                spacing: 6px;
+
+                Text {
+                    text: @tr("Uma nova otimização foi adicionada nesta versão do CounterRush.");
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: CS2Theme.text-primary;
+                    wrap: word-wrap;
+                }
+
+                Text {
+                    text: @tr("Atualize as otimizações do seu computador para aplicar automaticamente os novos ajustes compatíveis com o seu hardware.");
+                    font-size: 10.5px;
+                    color: CS2Theme.text-muted;
+                    wrap: word-wrap;
+                }
+            }
+
+            // Caixa sólida de destaque listando a novidade (100% opaca)
+            if root.optimization-summary != "" : Rectangle {
+                height: summary-box.preferred-height;
+                background: #92400e;
+                border-radius: CS2Theme.radius-sm;
+
+                summary-box := VerticalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    padding-top: 10px;
+                    padding-bottom: 10px;
+                    spacing: 4px;
+
+                    Text {
+                        text: @tr("NOVIDADE DESTA VERSÃO");
+                        font-size: 9px;
+                        font-weight: 900;
+                        letter-spacing: 0.6px;
+                        color: #fde68a;
+                    }
+
+                    Text {
+                        text: root.optimization-summary;
+                        font-size: 11px;
+                        font-weight: 700;
+                        color: #ffffff;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // Rodapé com botões sólidos
+            HorizontalLayout {
+                alignment: end;
+                spacing: 10px;
+
+                Rectangle {
+                    height: 36px;
+                    background: later-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
+                    border-radius: CS2Theme.radius-xs;
+                    animate background { duration: 100ms; }
+
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        alignment: center;
+
+                        Text {
+                            text: @tr("MAIS TARDE");
+                            font-size: 10.5px;
+                            font-weight: 900;
+                            letter-spacing: 0.5px;
+                            color: later-touch.has-hover ? #ffffff : CS2Theme.text-primary;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    later-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.dismiss();
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 36px;
+                    background: update-touch.has-hover ? #ff771a : CS2Theme.accent-orange;
+                    border-radius: CS2Theme.radius-xs;
+                    animate background { duration: 100ms; }
+
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        spacing: 8px;
+                        alignment: center;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Image {
+                                source: @image-url("../assets/icons/rocket.svg");
+                                width: 13px;
+                                height: 13px;
+                                colorize: #ffffff;
+                            }
+                        }
+
+                        Text {
+                            text: @tr("ATUALIZAR OTIMIZAÇÕES");
+                            font-size: 10.5px;
+                            font-weight: 900;
+                            letter-spacing: 0.5px;
+                            color: #ffffff;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    update-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.update-optimizations();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

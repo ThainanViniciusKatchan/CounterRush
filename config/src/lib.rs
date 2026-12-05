@@ -49,6 +49,7 @@ pub struct AppSettings {
     pub minimize_to_tray: bool,
     pub active_preset: Option<String>,
     pub content_view_mode: ContentViewMode,
+    pub known_optimizations: Option<Vec<String>>,
 }
 
 impl Default for AppSettings {
@@ -61,6 +62,7 @@ impl Default for AppSettings {
             minimize_to_tray: false,
             active_preset: None,
             content_view_mode: ContentViewMode::List,
+            known_optimizations: None,
         }
     }
 }
@@ -164,6 +166,7 @@ pub struct CustomOptimizationConfig {
     pub enable_msi: bool,
     pub disable_power_saving: bool,
     pub apply_render_queue: bool,
+    pub optimize_cpu_power: bool,
 }
 
 impl Default for CustomOptimizationConfig {
@@ -183,6 +186,7 @@ impl Default for CustomOptimizationConfig {
             enable_msi: false,
             disable_power_saving: false,
             apply_render_queue: false,
+            optimize_cpu_power: false,
         }
     }
 }
@@ -204,6 +208,7 @@ impl CustomOptimizationConfig {
             enable_msi: false,
             disable_power_saving: false,
             apply_render_queue: false,
+            optimize_cpu_power: false,
         }
     }
 
@@ -267,6 +272,7 @@ mod tests {
         assert!(!config.enable_msi);
         assert!(!config.disable_power_saving);
         assert!(!config.apply_render_queue);
+        assert!(!config.optimize_cpu_power);
     }
 
     #[test]
@@ -286,6 +292,7 @@ mod tests {
             enable_msi: true,
             disable_power_saving: true,
             apply_render_queue: false,
+            optimize_cpu_power: true,
         };
 
         let json = serde_json::to_string_pretty(&original)
@@ -357,6 +364,34 @@ mod tests {
         assert_eq!(loaded.apply_timer_resolution, default_config.apply_timer_resolution);
         assert_eq!(loaded.cs2_priority, default_config.cs2_priority);
         assert_eq!(loaded.disable_game_bar, default_config.disable_game_bar);
+        assert_eq!(loaded.optimize_cpu_power, default_config.optimize_cpu_power);
+    }
+
+    #[test]
+    fn test_legacy_json_without_optimize_cpu_power_defaults_false() {
+        let legacy_json = r#"{
+            "launch_args": ["-novid"],
+            "empty_standby_list": true,
+            "cs2_priority": false,
+            "cs2_affinity": true,
+            "disable_gpu_acceleration": false,
+            "apply_dpi_optimization": true,
+            "disable_memory_compression": true,
+            "apply_timer_resolution": true,
+            "apply_mmcss": true,
+            "disable_hpet": false,
+            "disable_game_bar": true,
+            "enable_msi": true,
+            "disable_power_saving": true,
+            "apply_render_queue": true
+        }"#;
+
+        let loaded: CustomOptimizationConfig = serde_json::from_str(legacy_json)
+            .expect("Falha ao desserializar JSON legado sem optimize_cpu_power");
+
+        assert!(!loaded.optimize_cpu_power);
+        assert!(loaded.apply_render_queue);
+        assert!(loaded.disable_power_saving);
     }
 
     #[test]
@@ -382,6 +417,10 @@ mod tests {
             minimize_to_tray: true,
             active_preset: Some("AutoDetect".to_string()),
             content_view_mode: ContentViewMode::Grid,
+            known_optimizations: Some(vec![
+                "empty_standby_list".to_string(),
+                "optimize_cpu_power".to_string(),
+            ]),
         };
 
         let json = serde_json::to_string_pretty(&original).expect("Falha ao serializar AppSettings");
@@ -438,6 +477,28 @@ mod tests {
         let settings: AppSettings = serde_json::from_str(json_legacy).expect("Falha ao desserializar");
         assert_eq!(settings.active_preset.as_deref(), Some("AutoDetect"));
         assert_eq!(settings.content_view_mode, ContentViewMode::List);
+        assert!(settings.known_optimizations.is_none());
+    }
+
+    #[test]
+    fn test_app_settings_backwards_compatible_with_missing_known_optimizations() {
+        let json_legacy = r#"{
+            "language": "en_US",
+            "start_with_system": true,
+            "optimize_on_steam_launch": false,
+            "initial_optimization_done": true,
+            "minimize_to_tray": false,
+            "active_preset": "AutoDetect",
+            "content_view_mode": "grid"
+        }"#;
+        let settings: AppSettings = serde_json::from_str(json_legacy).expect("Falha ao desserializar");
+        assert_eq!(settings.language, "en_US");
+        assert!(settings.start_with_system);
+        assert!(!settings.optimize_on_steam_launch);
+        assert!(settings.initial_optimization_done);
+        assert_eq!(settings.active_preset.as_deref(), Some("AutoDetect"));
+        assert_eq!(settings.content_view_mode, ContentViewMode::Grid);
+        assert!(settings.known_optimizations.is_none());
     }
 
     #[test]
@@ -480,6 +541,7 @@ mod tests {
             minimize_to_tray: false,
             active_preset: Some("custom_optimization".to_string()),
             content_view_mode: ContentViewMode::Grid,
+            known_optimizations: Some(vec!["optimize_cpu_power".to_string()]),
         };
 
         settings.save_to_file(&path).expect("Falha ao salvar settings.json");

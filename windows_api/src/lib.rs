@@ -71,3 +71,10 @@ pub use updater::{
     build_msi_upgrade_powershell_script, is_installed_via_msi, resolve_post_msi_relaunch_exe,
     spawn_msi_upgrade_and_relaunch,
 };
+
+pub mod power;
+pub use power::{
+    get_active_power_scheme, read_ac_default_index, read_ac_value_index, read_dc_value_index,
+    set_active_power_scheme, write_ac_value_index, Guid, GUID_IDLEDEMOTE, GUID_IDLEPROMOTE,
+    GUID_PERFEPP, GUID_PERFEPP1, GUID_SUB_PROCESSOR, GUID_TYPICAL_POWER_SAVINGS,
+};

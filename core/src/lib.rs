@@ -154,10 +154,11 @@ pub enum PermanentTweakKind {
     EnableMsi,
     DisablePowerSaving,
     ApplyRenderQueue,
+    OptimizeCpuPower,
 }
 
 impl PermanentTweakKind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::DisableGpuAcceleration,
         Self::ApplyDpiOptimization,
         Self::DisableMemoryCompression,
@@ -167,6 +168,7 @@ impl PermanentTweakKind {
         Self::EnableMsi,
         Self::DisablePowerSaving,
         Self::ApplyRenderQueue,
+        Self::OptimizeCpuPower,
     ];
 
     pub fn id(self) -> &'static str {
@@ -180,6 +182,7 @@ impl PermanentTweakKind {
             Self::EnableMsi => "enable_msi",
             Self::DisablePowerSaving => "disable_power_saving",
             Self::ApplyRenderQueue => "apply_render_queue",
+            Self::OptimizeCpuPower => "optimize_cpu_power",
         }
     }
 
@@ -194,6 +197,7 @@ impl PermanentTweakKind {
             Self::EnableMsi => "Ativação do Modo MSI",
             Self::DisablePowerSaving => "Desativação de Economia de Energia PCIe e USB",
             Self::ApplyRenderQueue => "Fila de Quadros Renderizados (Render Queue)",
+            Self::OptimizeCpuPower => "Otimização de Energia da CPU (EPP & C-States)",
         }
     }
 
@@ -212,6 +216,9 @@ impl PermanentTweakKind {
                 "Desativação de Economia de Energia PCIe e USB [requer Administrador]"
             }
             Self::ApplyRenderQueue => "Fila de Quadros Renderizados [requer Administrador]",
+            Self::OptimizeCpuPower => {
+                "Otimização de Energia da CPU (EPP & C-States) [requer Administrador]"
+            }
         }
     }
 
@@ -226,6 +233,7 @@ impl PermanentTweakKind {
             Self::EnableMsi => cfg.enable_msi,
             Self::DisablePowerSaving => cfg.disable_power_saving,
             Self::ApplyRenderQueue => cfg.apply_render_queue,
+            Self::OptimizeCpuPower => cfg.optimize_cpu_power,
         }
     }
 
@@ -240,8 +248,112 @@ impl PermanentTweakKind {
             Self::EnableMsi => cfg.enable_msi = enabled,
             Self::DisablePowerSaving => cfg.disable_power_saving = enabled,
             Self::ApplyRenderQueue => cfg.apply_render_queue = enabled,
+            Self::OptimizeCpuPower => cfg.optimize_cpu_power = enabled,
         }
     }
+}
+
+pub const LEGACY_PRE_CPU_POWER_OPTIMIZATION_IDS: [&str; 13] = [
+    "empty_standby_list",
+    "cs2_priority",
+    "cs2_affinity",
+    "disable_gpu_acceleration",
+    "apply_dpi_optimization",
+    "disable_memory_compression",
+    "apply_timer_resolution",
+    "apply_mmcss",
+    "disable_hpet",
+    "disable_game_bar",
+    "enable_msi",
+    "disable_power_saving",
+    "apply_render_queue",
+];
+
+pub const CURRENT_OPTIMIZATION_IDS: [&str; 14] = [
+    "empty_standby_list",
+    "cs2_priority",
+    "cs2_affinity",
+    "disable_gpu_acceleration",
+    "apply_dpi_optimization",
+    "disable_memory_compression",
+    "apply_timer_resolution",
+    "apply_mmcss",
+    "disable_hpet",
+    "disable_game_bar",
+    "enable_msi",
+    "disable_power_saving",
+    "apply_render_queue",
+    "optimize_cpu_power",
+];
+
+pub fn current_optimization_ids_vec() -> Vec<String> {
+    CURRENT_OPTIMIZATION_IDS
+        .iter()
+        .map(|s| (*s).to_string())
+        .collect()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewOptimizationsDetection {
+    pub added_ids: Vec<String>,
+    pub should_initialize_baseline: bool,
+}
+
+impl NewOptimizationsDetection {
+    pub fn has_new(&self) -> bool {
+        !self.added_ids.is_empty()
+    }
+}
+
+pub fn detect_new_optimizations_against(
+    catalog: &[&str],
+    settings: &config::AppSettings,
+    settings_existed_before: bool,
+    has_existing_profiles: bool,
+) -> NewOptimizationsDetection {
+    if let Some(known) = settings.known_optimizations.as_ref() {
+        let added_ids = catalog
+            .iter()
+            .filter(|id| !known.iter().any(|k| k == *id))
+            .map(|id| (*id).to_string())
+            .collect();
+        return NewOptimizationsDetection {
+            added_ids,
+            should_initialize_baseline: false,
+        };
+    }
+
+    if !settings_existed_before && !has_existing_profiles && !settings.initial_optimization_done {
+        return NewOptimizationsDetection {
+            added_ids: Vec::new(),
+            should_initialize_baseline: true,
+        };
+    }
+
+    let added_ids: Vec<String> = catalog
+        .iter()
+        .filter(|id| !LEGACY_PRE_CPU_POWER_OPTIMIZATION_IDS.contains(id))
+        .map(|id| (*id).to_string())
+        .collect();
+    let should_initialize_baseline = added_ids.is_empty();
+
+    NewOptimizationsDetection {
+        added_ids,
+        should_initialize_baseline,
+    }
+}
+
+pub fn detect_new_optimizations(
+    settings: &config::AppSettings,
+    settings_existed_before: bool,
+    has_existing_profiles: bool,
+) -> NewOptimizationsDetection {
+    detect_new_optimizations_against(
+        &CURRENT_OPTIMIZATION_IDS,
+        settings,
+        settings_existed_before,
+        has_existing_profiles,
+    )
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -268,6 +380,7 @@ pub struct SystemTweakStatuses {
     pub enable_msi: bool,
     pub disable_power_saving: bool,
     pub apply_render_queue: bool,
+    pub optimize_cpu_power: bool,
 }
 
 impl SystemTweakStatuses {
@@ -301,6 +414,7 @@ impl SystemTweakStatuses {
             disable_power_saving: is_applied(tweaks::PcieUsbPowerSavingTweak.status()),
             apply_render_queue: render_queue_supported
                 && is_applied(tweaks::RenderQueueTweak.status()),
+            optimize_cpu_power: is_applied(tweaks::CpuPowerTweak.status()),
         }
     }
 
@@ -315,6 +429,7 @@ impl SystemTweakStatuses {
             PermanentTweakKind::EnableMsi => self.enable_msi,
             PermanentTweakKind::DisablePowerSaving => self.disable_power_saving,
             PermanentTweakKind::ApplyRenderQueue => self.apply_render_queue,
+            PermanentTweakKind::OptimizeCpuPower => self.optimize_cpu_power,
         }
     }
 }
@@ -329,7 +444,7 @@ struct EvaluationCollector {
 impl EvaluationCollector {
     fn new() -> Self {
         Self {
-            evaluations: Vec::with_capacity(13),
+            evaluations: Vec::with_capacity(14),
             blocked_tweaks: Vec::new(),
             already_optimized_tweaks: Vec::new(),
             pending_tweaks: Vec::new(),
@@ -677,6 +792,21 @@ impl OptimizerCore {
         Ok(status)
     }
 
+    pub fn apply_cpu_power_optimization(&self) -> Result<(), CoreError> {
+        tweaks::apply_cpu_power_optimization()?;
+        Ok(())
+    }
+
+    pub fn rollback_cpu_power_optimization(&self) -> Result<(), CoreError> {
+        tweaks::rollback_cpu_power_optimization()?;
+        Ok(())
+    }
+
+    pub fn get_cpu_power_status(&self) -> Result<tweaks::CpuPowerStatus, CoreError> {
+        let status = tweaks::get_cpu_power_status()?;
+        Ok(status)
+    }
+
     pub fn load_or_create_custom_config(
         &self,
         config_path: Option<&Path>,
@@ -915,6 +1045,13 @@ impl OptimizerCore {
                 false,
                 statuses.disable_power_saving,
             ),
+            (
+                "optimize_cpu_power",
+                "Otimização de Energia da CPU (EPP & C-States)",
+                "Compatível: Define EPP = 0% e desativa sono profundo (C-states pesados) apenas na tomada (AC), reduzindo latência de subida de clock sem afetar a bateria.",
+                false,
+                statuses.optimize_cpu_power,
+            ),
         ];
 
         for (id, name, hardware_reason, is_runtime, already_applied) in universal_tweaks {
@@ -941,6 +1078,7 @@ impl OptimizerCore {
             enable_msi: true,
             disable_power_saving: true,
             apply_render_queue: render_queue_active,
+            optimize_cpu_power: true,
         };
 
         let report = HardwareRestrictionsReport {
@@ -1008,6 +1146,7 @@ impl OptimizerCore {
                 is_applied(tweaks::PcieUsbPowerSavingTweak.status())
             }
             PermanentTweakKind::ApplyRenderQueue => is_applied(tweaks::RenderQueueTweak.status()),
+            PermanentTweakKind::OptimizeCpuPower => is_applied(tweaks::CpuPowerTweak.status()),
         }
     }
 
@@ -1022,6 +1161,7 @@ impl OptimizerCore {
             PermanentTweakKind::EnableMsi => self.enable_all_msi(),
             PermanentTweakKind::DisablePowerSaving => self.disable_all_power_saving(),
             PermanentTweakKind::ApplyRenderQueue => self.apply_render_queue(),
+            PermanentTweakKind::OptimizeCpuPower => self.apply_cpu_power_optimization(),
         }
     }
 
@@ -1036,6 +1176,7 @@ impl OptimizerCore {
             PermanentTweakKind::EnableMsi => self.rollback_all_msi(),
             PermanentTweakKind::DisablePowerSaving => self.rollback_all_power_saving(),
             PermanentTweakKind::ApplyRenderQueue => self.rollback_render_queue(),
+            PermanentTweakKind::OptimizeCpuPower => self.rollback_cpu_power_optimization(),
         }
     }
 
@@ -1133,6 +1274,7 @@ impl OptimizerCore {
             PermanentTweakKind::EnableMsi,
             PermanentTweakKind::DisablePowerSaving,
             PermanentTweakKind::ApplyRenderQueue,
+            PermanentTweakKind::OptimizeCpuPower,
         ];
         for kind in post_timer_permanents {
             match self.check_and_apply_permanent_tweak(&mut cfg, kind) {
@@ -1282,6 +1424,7 @@ impl OptimizerCore {
             PermanentTweakKind::EnableMsi,
             PermanentTweakKind::DisablePowerSaving,
             PermanentTweakKind::ApplyRenderQueue,
+            PermanentTweakKind::OptimizeCpuPower,
         ];
         for kind in post_timer_permanents {
             match self.check_and_apply_permanent_tweak(&mut cfg, kind) {
@@ -2100,6 +2243,7 @@ mod tests {
         assert!(cfg.apply_render_queue);
         assert!(cfg.disable_memory_compression);
         assert!(cfg.disable_power_saving);
+        assert!(cfg.optimize_cpu_power);
 
         // Relatório distingue o que já estava otimizado do que ainda precisa ser aplicado
         assert!(report.is_already_applied("apply_dpi_optimization"));
@@ -2112,6 +2256,7 @@ mod tests {
         assert!(report.already_optimized_tweaks.contains(&"apply_mmcss".to_string()));
         assert!(report.pending_tweaks.contains(&"disable_hpet".to_string()));
         assert!(report.pending_tweaks.contains(&"disable_gpu_acceleration".to_string()));
+        assert!(report.pending_tweaks.contains(&"optimize_cpu_power".to_string()));
         assert!(!report.pending_tweaks.contains(&"apply_dpi_optimization".to_string()));
         assert!(!report.pending_tweaks.contains(&"cs2_priority".to_string()));
 
@@ -2135,6 +2280,7 @@ mod tests {
         let statuses_igpu = SystemTweakStatuses {
             apply_render_queue: true,
             disable_game_bar: true,
+            optimize_cpu_power: true,
             ..Default::default()
         };
         let (cfg_igpu, report_igpu) = core
@@ -2146,11 +2292,14 @@ mod tests {
             .expect("Falha ao avaliar hardware com GPU integrada");
         assert!(!cfg_igpu.apply_render_queue);
         assert!(cfg_igpu.disable_game_bar);
+        assert!(cfg_igpu.optimize_cpu_power);
         assert!(!report_igpu.is_already_applied("apply_render_queue"));
         assert!(!report_igpu.needs_optimization("apply_render_queue"));
         assert!(!report_igpu.blocked_tweaks.is_empty());
         assert!(report_igpu.is_already_applied("disable_game_bar"));
         assert!(!report_igpu.needs_optimization("disable_game_bar"));
+        assert!(report_igpu.is_already_applied("optimize_cpu_power"));
+        assert!(!report_igpu.needs_optimization("optimize_cpu_power"));
     }
 
     #[test]
@@ -2211,6 +2360,8 @@ mod tests {
             matches!(tweaks::PcieUsbPowerSavingTweak.status(), Ok(tweaks::TweakStatus::Applied));
         let expected_render_queue_applied = expected_render_queue_flag
             && matches!(tweaks::RenderQueueTweak.status(), Ok(tweaks::TweakStatus::Applied));
+        let expected_cpu_power_applied =
+            matches!(tweaks::CpuPowerTweak.status(), Ok(tweaks::TweakStatus::Applied));
 
         // Otimizações executadas na inicialização nunca rodam testes de status e seguem regras fixas
         assert_eq!(config.empty_standby_list, true);
@@ -2247,6 +2398,8 @@ mod tests {
         assert_eq!(parsed["enable_msi"], true);
         assert!(config.disable_power_saving);
         assert_eq!(parsed["disable_power_saving"], true);
+        assert!(config.optimize_cpu_power);
+        assert_eq!(parsed["optimize_cpu_power"], true);
 
         assert!(!report.is_already_applied("empty_standby_list"));
         assert!(!report.is_already_applied("cs2_priority"));
@@ -2261,8 +2414,9 @@ mod tests {
         assert_eq!(report.is_already_applied("enable_msi"), expected_msi_applied);
         assert_eq!(report.is_already_applied("disable_power_saving"), expected_power_saving_applied);
         assert_eq!(report.is_already_applied("apply_render_queue"), expected_render_queue_applied);
+        assert_eq!(report.is_already_applied("optimize_cpu_power"), expected_cpu_power_applied);
 
-        assert_eq!(report.evaluations.len(), 13);
+        assert_eq!(report.evaluations.len(), 14);
         for eval in &report.evaluations {
             assert_eq!(
                 eval.needs_optimization,
@@ -2348,6 +2502,7 @@ mod tests {
         statuses.enable_msi = true;
         statuses.disable_power_saving = true;
         statuses.apply_render_queue = true;
+        statuses.optimize_cpu_power = true;
         for kind in PermanentTweakKind::ALL {
             assert!(statuses.is_permanent_applied(kind));
         }
@@ -2617,5 +2772,88 @@ mod tests {
             resolve_hardware_config_path_with(None, Some(exe_temp.path()), ws_cwd.path()),
             ws_cwd.path().join("config").join("hardware").join("Hardware.json")
         );
+    }
+
+    #[test]
+    fn test_detect_new_optimizations_fresh_install_initializes_baseline_without_alert() {
+        let settings = config::AppSettings::default();
+        let det = detect_new_optimizations(&settings, false, false);
+        assert!(!det.has_new());
+        assert!(det.added_ids.is_empty());
+        assert!(det.should_initialize_baseline);
+    }
+
+    #[test]
+    fn test_detect_new_optimizations_legacy_upgrade_detects_cpu_power() {
+        let legacy_default = config::AppSettings::default();
+
+        let from_existing_settings = detect_new_optimizations(&legacy_default, true, false);
+        assert!(from_existing_settings.has_new());
+        assert_eq!(from_existing_settings.added_ids, vec!["optimize_cpu_power".to_string()]);
+        assert!(!from_existing_settings.should_initialize_baseline);
+
+        let from_existing_profiles = detect_new_optimizations(&legacy_default, false, true);
+        assert!(from_existing_profiles.has_new());
+        assert_eq!(from_existing_profiles.added_ids, vec!["optimize_cpu_power".to_string()]);
+        assert!(!from_existing_profiles.should_initialize_baseline);
+
+        let mut initial_done_only = config::AppSettings::default();
+        initial_done_only.initial_optimization_done = true;
+        let from_initial_done = detect_new_optimizations(&initial_done_only, false, false);
+        assert!(from_initial_done.has_new());
+        assert_eq!(from_initial_done.added_ids, vec!["optimize_cpu_power".to_string()]);
+        assert!(!from_initial_done.should_initialize_baseline);
+    }
+
+    #[test]
+    fn test_detect_new_optimizations_already_synced_returns_empty() {
+        let mut settings = config::AppSettings::default();
+        settings.known_optimizations = Some(current_optimization_ids_vec());
+
+        let det = detect_new_optimizations(&settings, true, true);
+        assert!(!det.has_new());
+        assert!(det.added_ids.is_empty());
+        assert!(!det.should_initialize_baseline);
+    }
+
+    #[test]
+    fn test_detect_new_optimizations_future_catalog_addition_triggers_again() {
+        let mut settings = config::AppSettings::default();
+        settings.known_optimizations = Some(current_optimization_ids_vec());
+
+        let future_catalog = [
+            "empty_standby_list",
+            "cs2_priority",
+            "cs2_affinity",
+            "disable_gpu_acceleration",
+            "apply_dpi_optimization",
+            "disable_memory_compression",
+            "apply_timer_resolution",
+            "apply_mmcss",
+            "disable_hpet",
+            "disable_game_bar",
+            "enable_msi",
+            "disable_power_saving",
+            "apply_render_queue",
+            "optimize_cpu_power",
+            "future_tweak_15",
+        ];
+
+        let det = detect_new_optimizations_against(&future_catalog, &settings, true, true);
+        assert!(det.has_new());
+        assert_eq!(det.added_ids, vec!["future_tweak_15".to_string()]);
+        assert!(!det.should_initialize_baseline);
+    }
+
+    #[test]
+    fn test_current_optimization_ids_contains_all_permanent_tweaks() {
+        for kind in PermanentTweakKind::ALL {
+            assert!(
+                CURRENT_OPTIMIZATION_IDS.contains(&kind.id()),
+                "PermanentTweakKind::{} ('{}') deve constar em CURRENT_OPTIMIZATION_IDS",
+                kind.display_name(),
+                kind.id()
+            );
+        }
     }
 }

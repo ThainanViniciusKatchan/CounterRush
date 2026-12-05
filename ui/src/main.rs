@@ -62,6 +62,7 @@ struct Tweaks {
     msi: bool,
     power: bool,
     render_queue: bool,
+    cpu_power: bool,
 }
 
 impl Tweaks {
@@ -80,6 +81,7 @@ impl Tweaks {
             msi: config.enable_msi,
             power: config.disable_power_saving,
             render_queue: config.apply_render_queue,
+            cpu_power: config.optimize_cpu_power,
         }
     }
 
@@ -97,6 +99,7 @@ impl Tweaks {
         config.enable_msi = self.msi;
         config.disable_power_saving = self.power;
         config.apply_render_queue = self.render_queue;
+        config.optimize_cpu_power = self.cpu_power;
     }
 
     fn apply_to_ui(&self, ui: &MainWindow) {
@@ -113,6 +116,7 @@ impl Tweaks {
         ui.set_msi_tweak_active(self.msi);
         ui.set_power_saving_tweak_active(self.power);
         ui.set_render_queue_tweak_active(self.render_queue);
+        ui.set_cpu_power_tweak_active(self.cpu_power);
     }
 }
 
@@ -242,6 +246,7 @@ fn permanent_kind_from_tweak_name(name: &str) -> Option<counterrush_core::Perman
         "msi" => Some(PermanentTweakKind::EnableMsi),
         "power_saving" => Some(PermanentTweakKind::DisablePowerSaving),
         "render_queue" => Some(PermanentTweakKind::ApplyRenderQueue),
+        "cpu_power" => Some(PermanentTweakKind::OptimizeCpuPower),
         _ => None,
     }
 }
@@ -262,6 +267,7 @@ fn set_single_permanent_in_ui(
         PermanentTweakKind::EnableMsi => ui.set_msi_tweak_active(active),
         PermanentTweakKind::DisablePowerSaving => ui.set_power_saving_tweak_active(active),
         PermanentTweakKind::ApplyRenderQueue => ui.set_render_queue_tweak_active(active),
+        PermanentTweakKind::OptimizeCpuPower => ui.set_cpu_power_tweak_active(active),
     }
 }
 
@@ -418,6 +424,7 @@ fn apply_tweak(
         "msi" => config.enable_msi = active,
         "power_saving" => config.disable_power_saving = active,
         "render_queue" => config.apply_render_queue = active,
+        "cpu_power" => config.optimize_cpu_power = active,
         _ => {}
     }
     let _ = config.save_to_file(&target_path);
@@ -455,6 +462,7 @@ fn apply_bulk_action(
             msi: true,
             power: true,
             render_queue: true,
+            cpu_power: true,
         }
         .apply_to_config(&mut config),
         "deactivate_all" => {
@@ -482,6 +490,7 @@ enum AppliedSessionTweak {
     Msi,
     PowerSaving,
     RenderQueue,
+    CpuPower,
 }
 
 impl AppliedSessionTweak {
@@ -498,6 +507,7 @@ impl AppliedSessionTweak {
             Self::Msi => Some(PermanentTweakKind::EnableMsi),
             Self::PowerSaving => Some(PermanentTweakKind::DisablePowerSaving),
             Self::RenderQueue => Some(PermanentTweakKind::ApplyRenderQueue),
+            Self::CpuPower => Some(PermanentTweakKind::OptimizeCpuPower),
         }
     }
 }
@@ -519,6 +529,7 @@ fn rollback_applied_tweaks(
             AppliedSessionTweak::Msi => core.rollback_all_msi().is_ok(),
             AppliedSessionTweak::PowerSaving => core.rollback_all_power_saving().is_ok(),
             AppliedSessionTweak::RenderQueue => core.rollback_render_queue().is_ok(),
+            AppliedSessionTweak::CpuPower => core.rollback_cpu_power_optimization().is_ok(),
         };
         if reverted_ok {
             if let Some(kind) = tweak.permanent_kind() {
@@ -604,13 +615,24 @@ fn check_auto_optimize_cancelled(
     true
 }
 
+struct AutoOptimizeRunningGuard(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+impl Drop for AutoOptimizeRunningGuard {
+    fn drop(&mut self) {
+        self.0.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
 fn run_auto_optimize_flow(
     ui: &slint::Weak<MainWindow>,
     config_path: &std::sync::Arc<std::sync::RwLock<std::path::PathBuf>>,
     applied_cache: &AppliedSystemCache,
     token: std::sync::Arc<std::sync::atomic::AtomicBool>,
     active_lang: std::sync::Arc<std::sync::atomic::AtomicU8>,
+    pending_new_optimizations: std::sync::Arc<std::sync::RwLock<Vec<String>>>,
+    running_flag: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) {
+    let _running_guard = AutoOptimizeRunningGuard(running_flag);
     let step_duration = std::time::Duration::from_millis(200);
     let core = counterrush_core::OptimizerCore::default();
     let mut applied_tweaks = Vec::new();
@@ -663,7 +685,7 @@ fn run_auto_optimize_flow(
 
     let steps = [
         AutoTweakStep {
-            progress: 0.23,
+            progress: 0.22,
             tweak_id: "apply_timer_resolution",
             permanent_kind: None,
             enabled_in_config: config.apply_timer_resolution,
@@ -671,7 +693,7 @@ fn run_auto_optimize_flow(
             apply_fn: |c| c.apply_timer_resolution().is_ok(),
         },
         AutoTweakStep {
-            progress: 0.31,
+            progress: 0.29,
             tweak_id: "apply_mmcss",
             permanent_kind: Some(counterrush_core::PermanentTweakKind::ApplyMmcss),
             enabled_in_config: config.apply_mmcss,
@@ -679,7 +701,7 @@ fn run_auto_optimize_flow(
             apply_fn: |c| c.apply_all_mmcss().is_ok(),
         },
         AutoTweakStep {
-            progress: 0.39,
+            progress: 0.36,
             tweak_id: "apply_dpi_optimization",
             permanent_kind: Some(counterrush_core::PermanentTweakKind::ApplyDpiOptimization),
             enabled_in_config: config.apply_dpi_optimization,
@@ -687,7 +709,7 @@ fn run_auto_optimize_flow(
             apply_fn: |c| c.apply_dpi_optimization().is_ok(),
         },
         AutoTweakStep {
-            progress: 0.47,
+            progress: 0.43,
             tweak_id: "disable_gpu_acceleration",
             permanent_kind: Some(counterrush_core::PermanentTweakKind::DisableGpuAcceleration),
             enabled_in_config: config.disable_gpu_acceleration,
@@ -695,7 +717,7 @@ fn run_auto_optimize_flow(
             apply_fn: |c| c.disable_all_gpu_acceleration().is_ok(),
         },
         AutoTweakStep {
-            progress: 0.55,
+            progress: 0.50,
             tweak_id: "disable_memory_compression",
             permanent_kind: Some(counterrush_core::PermanentTweakKind::DisableMemoryCompression),
             enabled_in_config: config.disable_memory_compression,
@@ -703,7 +725,7 @@ fn run_auto_optimize_flow(
             apply_fn: |c| c.disable_memory_compression().is_ok(),
         },
         AutoTweakStep {
-            progress: 0.62,
+            progress: 0.57,
             tweak_id: "empty_standby_list",
             permanent_kind: None,
             enabled_in_config: config.empty_standby_list,
@@ -711,7 +733,7 @@ fn run_auto_optimize_flow(
             apply_fn: |c| c.empty_standby_list().is_ok(),
         },
         AutoTweakStep {
-            progress: 0.69,
+            progress: 0.64,
             tweak_id: "disable_hpet",
             permanent_kind: Some(counterrush_core::PermanentTweakKind::DisableHpet),
             enabled_in_config: config.disable_hpet,
@@ -719,7 +741,7 @@ fn run_auto_optimize_flow(
             apply_fn: |c| c.disable_hpet().is_ok(),
         },
         AutoTweakStep {
-            progress: 0.76,
+            progress: 0.71,
             tweak_id: "disable_game_bar",
             permanent_kind: Some(counterrush_core::PermanentTweakKind::DisableGameBar),
             enabled_in_config: config.disable_game_bar,
@@ -727,7 +749,7 @@ fn run_auto_optimize_flow(
             apply_fn: |c| c.disable_all_game_bar_features().is_ok(),
         },
         AutoTweakStep {
-            progress: 0.83,
+            progress: 0.78,
             tweak_id: "enable_msi",
             permanent_kind: Some(counterrush_core::PermanentTweakKind::EnableMsi),
             enabled_in_config: config.enable_msi,
@@ -735,7 +757,7 @@ fn run_auto_optimize_flow(
             apply_fn: |c| c.enable_all_msi().is_ok(),
         },
         AutoTweakStep {
-            progress: 0.90,
+            progress: 0.85,
             tweak_id: "disable_power_saving",
             permanent_kind: Some(counterrush_core::PermanentTweakKind::DisablePowerSaving),
             enabled_in_config: config.disable_power_saving,
@@ -743,12 +765,20 @@ fn run_auto_optimize_flow(
             apply_fn: |c| c.disable_all_power_saving().is_ok(),
         },
         AutoTweakStep {
-            progress: 0.97,
+            progress: 0.91,
             tweak_id: "apply_render_queue",
             permanent_kind: Some(counterrush_core::PermanentTweakKind::ApplyRenderQueue),
             enabled_in_config: config.apply_render_queue,
             session_tweak: Some(AppliedSessionTweak::RenderQueue),
             apply_fn: |c| c.apply_render_queue().is_ok(),
+        },
+        AutoTweakStep {
+            progress: 0.97,
+            tweak_id: "optimize_cpu_power",
+            permanent_kind: Some(counterrush_core::PermanentTweakKind::OptimizeCpuPower),
+            enabled_in_config: config.optimize_cpu_power,
+            session_tweak: Some(AppliedSessionTweak::CpuPower),
+            apply_fn: |c| c.apply_cpu_power_optimization().is_ok(),
         },
     ];
 
@@ -866,7 +896,11 @@ fn run_auto_optimize_flow(
     if let Ok(mut settings) = counterrush_core::config::AppSettings::load_or_create(&settings_path) {
         settings.initial_optimization_done = true;
         settings.active_preset = Some("AutoDetect".to_string());
+        settings.known_optimizations = Some(counterrush_core::current_optimization_ids_vec());
         let _ = settings.save_to_file(&settings_path);
+    }
+    if let Ok(mut pending) = pending_new_optimizations.write() {
+        pending.clear();
     }
 
     let updated_presets = scan_presets();
@@ -890,6 +924,9 @@ fn run_auto_optimize_flow(
         ui.set_selected_preferred_cfg(preferred_cfg.into());
         ui.set_is_editing_launch_args(false);
         tweaks.apply_to_ui(ui);
+        ui.set_has_new_optimization_available(false);
+        ui.set_show_new_optimization_modal(false);
+        ui.set_new_optimization_names("".into());
         ui.set_status_message(msg.into());
         ui.set_auto_optimize_progress(1.0);
         ui.set_auto_optimize_step_name(completed_step.into());
@@ -966,7 +1003,7 @@ fn execute_configured_tweaks_with_modal(
         ConfiguredTweakStep {
             tweak_id: "empty_standby_list",
             enabled_in_config: config.empty_standby_list,
-            progress: 0.16,
+            progress: 0.15,
             permanent_kind: None,
             session_tweak: None,
             apply_fn: |c| c.empty_standby_list().is_ok(),
@@ -974,7 +1011,7 @@ fn execute_configured_tweaks_with_modal(
         ConfiguredTweakStep {
             tweak_id: "apply_timer_resolution",
             enabled_in_config: config.apply_timer_resolution,
-            progress: 0.24,
+            progress: 0.22,
             permanent_kind: None,
             session_tweak: Some(AppliedSessionTweak::Timer),
             apply_fn: |c| c.apply_timer_resolution().is_ok(),
@@ -982,7 +1019,7 @@ fn execute_configured_tweaks_with_modal(
         ConfiguredTweakStep {
             tweak_id: "apply_mmcss",
             enabled_in_config: config.apply_mmcss,
-            progress: 0.32,
+            progress: 0.29,
             permanent_kind: Some(counterrush_core::PermanentTweakKind::ApplyMmcss),
             session_tweak: Some(AppliedSessionTweak::Mmcss),
             apply_fn: |c| c.apply_all_mmcss().is_ok(),
@@ -990,7 +1027,7 @@ fn execute_configured_tweaks_with_modal(
         ConfiguredTweakStep {
             tweak_id: "apply_dpi_optimization",
             enabled_in_config: config.apply_dpi_optimization,
-            progress: 0.40,
+            progress: 0.36,
             permanent_kind: Some(counterrush_core::PermanentTweakKind::ApplyDpiOptimization),
             session_tweak: Some(AppliedSessionTweak::Dpi),
             apply_fn: |c| c.apply_dpi_optimization().is_ok(),
@@ -998,7 +1035,7 @@ fn execute_configured_tweaks_with_modal(
         ConfiguredTweakStep {
             tweak_id: "disable_gpu_acceleration",
             enabled_in_config: config.disable_gpu_acceleration,
-            progress: 0.48,
+            progress: 0.43,
             permanent_kind: Some(counterrush_core::PermanentTweakKind::DisableGpuAcceleration),
             session_tweak: Some(AppliedSessionTweak::GpuAccel),
             apply_fn: |c| c.disable_all_gpu_acceleration().is_ok(),
@@ -1006,7 +1043,7 @@ fn execute_configured_tweaks_with_modal(
         ConfiguredTweakStep {
             tweak_id: "disable_memory_compression",
             enabled_in_config: config.disable_memory_compression,
-            progress: 0.56,
+            progress: 0.50,
             permanent_kind: Some(counterrush_core::PermanentTweakKind::DisableMemoryCompression),
             session_tweak: Some(AppliedSessionTweak::MemCompression),
             apply_fn: |c| c.disable_memory_compression().is_ok(),
@@ -1014,7 +1051,7 @@ fn execute_configured_tweaks_with_modal(
         ConfiguredTweakStep {
             tweak_id: "disable_hpet",
             enabled_in_config: config.disable_hpet,
-            progress: 0.64,
+            progress: 0.57,
             permanent_kind: Some(counterrush_core::PermanentTweakKind::DisableHpet),
             session_tweak: Some(AppliedSessionTweak::Hpet),
             apply_fn: |c| c.disable_hpet().is_ok(),
@@ -1022,7 +1059,7 @@ fn execute_configured_tweaks_with_modal(
         ConfiguredTweakStep {
             tweak_id: "disable_game_bar",
             enabled_in_config: config.disable_game_bar,
-            progress: 0.72,
+            progress: 0.64,
             permanent_kind: Some(counterrush_core::PermanentTweakKind::DisableGameBar),
             session_tweak: Some(AppliedSessionTweak::GameBar),
             apply_fn: |c| c.disable_all_game_bar_features().is_ok(),
@@ -1030,7 +1067,7 @@ fn execute_configured_tweaks_with_modal(
         ConfiguredTweakStep {
             tweak_id: "enable_msi",
             enabled_in_config: config.enable_msi,
-            progress: 0.80,
+            progress: 0.71,
             permanent_kind: Some(counterrush_core::PermanentTweakKind::EnableMsi),
             session_tweak: Some(AppliedSessionTweak::Msi),
             apply_fn: |c| c.enable_all_msi().is_ok(),
@@ -1038,7 +1075,7 @@ fn execute_configured_tweaks_with_modal(
         ConfiguredTweakStep {
             tweak_id: "disable_power_saving",
             enabled_in_config: config.disable_power_saving,
-            progress: 0.86,
+            progress: 0.78,
             permanent_kind: Some(counterrush_core::PermanentTweakKind::DisablePowerSaving),
             session_tweak: Some(AppliedSessionTweak::PowerSaving),
             apply_fn: |c| c.disable_all_power_saving().is_ok(),
@@ -1046,10 +1083,18 @@ fn execute_configured_tweaks_with_modal(
         ConfiguredTweakStep {
             tweak_id: "apply_render_queue",
             enabled_in_config: config.apply_render_queue,
-            progress: 0.92,
+            progress: 0.85,
             permanent_kind: Some(counterrush_core::PermanentTweakKind::ApplyRenderQueue),
             session_tweak: Some(AppliedSessionTweak::RenderQueue),
             apply_fn: |c| c.apply_render_queue().is_ok(),
+        },
+        ConfiguredTweakStep {
+            tweak_id: "optimize_cpu_power",
+            enabled_in_config: config.optimize_cpu_power,
+            progress: 0.92,
+            permanent_kind: Some(counterrush_core::PermanentTweakKind::OptimizeCpuPower),
+            session_tweak: Some(AppliedSessionTweak::CpuPower),
+            apply_fn: |c| c.apply_cpu_power_optimization().is_ok(),
         },
     ];
 
@@ -1845,6 +1890,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
     // Inicialização de AppSettings e seleção dinâmica de idiomas
     let settings_path = counterrush_core::resolve_app_settings_path();
+    let settings_existed_before = settings_path.exists();
     let app_settings = counterrush_core::config::AppSettings::load_or_create(&settings_path)
         .unwrap_or_default();
     ensure_content_view_mode_key_migrated(&settings_path, &app_settings);
@@ -1948,12 +1994,42 @@ fn main() -> Result<(), slint::PlatformError> {
         (p, c)
     };
 
+    let new_opt_detection = counterrush_core::detect_new_optimizations(
+        &app_settings,
+        settings_existed_before,
+        !initial_presets.is_empty(),
+    );
+    if new_opt_detection.should_initialize_baseline {
+        if let Ok(mut baseline_settings) =
+            counterrush_core::config::AppSettings::load_or_create(&settings_path)
+        {
+            if baseline_settings.known_optimizations.is_none() {
+                baseline_settings.known_optimizations =
+                    Some(counterrush_core::current_optimization_ids_vec());
+                let _ = baseline_settings.save_to_file(&settings_path);
+            }
+        }
+    }
+    let pending_new_optimizations =
+        std::sync::Arc::new(std::sync::RwLock::new(new_opt_detection.added_ids.clone()));
+    if new_opt_detection.has_new() {
+        let summary = i18n::format_new_optimizations_summary(
+            initial_lang_enum,
+            &new_opt_detection.added_ids,
+        );
+        main_window.set_new_optimization_names(summary.into());
+        main_window.set_has_new_optimization_available(true);
+        main_window.set_show_new_optimization_modal(true);
+    }
+
     let active_config_path = std::sync::Arc::new(std::sync::RwLock::new(resolved_path.clone()));
     let applied_system_cache: AppliedSystemCache =
         std::sync::Arc::new(std::sync::RwLock::new(std::collections::HashSet::new()));
     let in_game_applied_cache: InGameAppliedCache =
         std::sync::Arc::new(std::sync::Mutex::new(InGameRuntimeState::default()));
     let auto_optimize_cancel_token =
+        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let auto_optimize_running =
         std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
 
     // Consulta assíncrona do estado real no Windows para sincronizar otimizações já aplicadas
@@ -2244,6 +2320,9 @@ fn main() -> Result<(), slint::PlatformError> {
                                         if ui.get_render_queue_tweak_active() != cfg.apply_render_queue {
                                             ui.set_render_queue_tweak_active(cfg.apply_render_queue);
                                         }
+                                        if ui.get_cpu_power_tweak_active() != cfg.optimize_cpu_power {
+                                            ui.set_cpu_power_tweak_active(cfg.optimize_cpu_power);
+                                        }
                                     }
                                 }
                             });
@@ -2425,8 +2504,9 @@ fn main() -> Result<(), slint::PlatformError> {
             let mut failed_kinds = Vec::new();
             let step_pause = std::time::Duration::from_millis(120);
 
+            let total_permanents = counterrush_core::PermanentTweakKind::ALL.len().max(1) as f32;
             for (idx, &kind) in counterrush_core::PermanentTweakKind::ALL.iter().enumerate() {
-                let progress = 0.10 + (idx as f32) * 0.09;
+                let progress = 0.10 + (idx as f32) * (0.78 / total_permanents);
                 let lang_step = i18n::UiLanguage::load_atomic(&lang_ref);
                 update_auto_optimize_ui(
                     &ui_weak,
@@ -2569,15 +2649,21 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     });
 
-    // Callback para o botão "Otimizar Automaticamente" na aba Otimizações
+    // Callback para o botão "Otimizar Automaticamente" e "Atualizar Otimizações"
     let auto_opt_ui = main_window.as_weak();
     let auto_opt_config_path = active_config_path.clone();
     let auto_opt_cache = applied_system_cache.clone();
     let auto_opt_cancel = auto_optimize_cancel_token.clone();
     let auto_opt_lang = active_lang.clone();
+    let auto_opt_pending = pending_new_optimizations.clone();
+    let auto_opt_running = auto_optimize_running.clone();
     main_window.on_auto_optimize_clicked(move || {
+        if auto_opt_running.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
         if let Some(ui) = auto_opt_ui.upgrade() {
             let lang = i18n::UiLanguage::from_code(ui.get_active_language().as_str());
+            ui.set_show_new_optimization_modal(false);
             ui.set_auto_optimize_is_launch(false);
             ui.set_auto_optimize_is_restore(false);
             ui.set_auto_optimize_stage_title("".into());
@@ -2593,8 +2679,18 @@ fn main() -> Result<(), slint::PlatformError> {
         let cache = auto_opt_cache.clone();
         let token = auto_opt_cancel.clone();
         let lang_ref = auto_opt_lang.clone();
+        let pending_ref = auto_opt_pending.clone();
+        let running_ref = auto_opt_running.clone();
         std::thread::spawn(move || {
-            run_auto_optimize_flow(&ui_weak, &cfg_path, &cache, token, lang_ref);
+            run_auto_optimize_flow(
+                &ui_weak,
+                &cfg_path,
+                &cache,
+                token,
+                lang_ref,
+                pending_ref,
+                running_ref,
+            );
         });
     });
 
@@ -2632,6 +2728,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 msi: data.enable_msi,
                 power: data.disable_power_saving,
                 render_queue: data.apply_render_queue,
+                cpu_power: data.optimize_cpu_power,
             },
         });
     });
@@ -2686,6 +2783,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let lang_state_for_select = active_lang.clone();
     let binds_ctrl_for_lang = binds_controller.clone();
     let updater_ctrl_for_lang = updater_controller.clone();
+    let pending_new_for_lang = pending_new_optimizations.clone();
     main_window.on_language_selected(move |code| {
         let ui = match window_handle.upgrade() {
             Some(ui) => ui,
@@ -2701,6 +2799,13 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_active_language(target_code.into());
         binds_ctrl_for_lang.refresh_for_language(&ui, lang_enum);
         updater_ctrl_for_lang.refresh_for_language(&ui, lang_enum);
+        if let Ok(pending) = pending_new_for_lang.read() {
+            if !pending.is_empty() {
+                ui.set_new_optimization_names(
+                    i18n::format_new_optimizations_summary(lang_enum, &pending).into(),
+                );
+            }
+        }
 
         if let Ok(mut settings) = counterrush_core::config::AppSettings::load_or_create(&settings_path_for_lang) {
             settings.language = target_code.to_string();

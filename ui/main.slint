@@ -11,6 +11,7 @@ import { DeleteProfileDialog } from "components/delete_profile_dialog.slint";
 import { NoProfileDialog } from "components/no_profile_dialog.slint";
 import { InDevelopmentDialog } from "components/in_development_dialog.slint";
 import { AutoOptimizeDialog } from "components/auto_optimize_dialog.slint";
+import { NewOptimizationDialog } from "components/new_optimization_dialog.slint";
 import { AppTray } from "components/tray.slint";
 import { BindsView, BindsState, BindCatalogRow, BindCategoryTab, BindGridCell } from "components/binds_view.slint";
 import { CrosshairView, CrosshairState } from "components/crosshair_view.slint";
@@ -63,6 +64,7 @@ export component MainWindow inherits Window {
     in-out property <bool> msi-tweak-active: false;
     in-out property <bool> power-saving-tweak-active: false;
     in-out property <bool> render-queue-tweak-active: false;
+    in-out property <bool> cpu-power-tweak-active: false;
     in-out property <string> active-preset: "";
     in-out property <[PresetModel]> presets: [];
     in-out property <bool> show-create-modal: false;
@@ -105,6 +107,9 @@ export component MainWindow inherits Window {
     in-out property <float> update-download-progress: 0.0;
     in-out property <string> update-status-detail: "";
     in-out property <bool> show-dashboard-update-banner: false;
+    in-out property <bool> has-new-optimization-available: false;
+    in-out property <bool> show-new-optimization-modal: false;
+    in-out property <string> new-optimization-names: "";
 
     // Indica se existe um perfil selecionado pronto para edição de tweaks
     property <bool> has-active-profile: root.presets.length > 0 && root.active-preset != "";
@@ -124,7 +129,8 @@ export component MainWindow inherits Window {
         + (root.game-bar-tweak-active ? 1 : 0)
         + (root.msi-tweak-active ? 1 : 0)
         + (root.power-saving-tweak-active ? 1 : 0)
-        + (root.render-queue-tweak-active ? 1 : 0);
+        + (root.render-queue-tweak-active ? 1 : 0)
+        + (root.cpu-power-tweak-active ? 1 : 0);
 
     property <bool> has-any-tweak-active: (root.game-tweaks-active-count + root.system-tweaks-active-count) > 0;
 
@@ -164,7 +170,8 @@ export component MainWindow inherits Window {
         root.game-bar-tweak-active &&
         root.msi-tweak-active &&
         root.power-saving-tweak-active &&
-        root.render-queue-tweak-active;
+        root.render-queue-tweak-active &&
+        root.cpu-power-tweak-active;
 
     // Callbacks do backend Rust
     callback launch-cs2-clicked();
@@ -213,6 +220,21 @@ export component MainWindow inherits Window {
 
     function hide-opt-tooltip() {
         root.opt-tooltip-visible = false;
+    }
+
+    function trigger-auto-optimize() {
+        root.hide-opt-tooltip();
+        root.cfg-dropdown-open = false;
+        root.show-new-optimization-modal = false;
+        root.auto-optimize-is-launch = false;
+        root.auto-optimize-is-restore = false;
+        root.auto-optimize-progress = 0.0;
+        root.auto-optimize-step-name = @tr("Iniciando calibração...");
+        root.auto-optimize-stage-title = "";
+        root.auto-optimize-stage-subtitle = "";
+        root.auto-optimize-finished = false;
+        root.show-auto-optimize-modal = true;
+        root.auto-optimize-clicked();
     }
 
     function handle-opt-tooltip-hover(
@@ -340,6 +362,101 @@ export component MainWindow inherits Window {
                                 download-progress: root.update-download-progress;
                                 clicked => {
                                     root.update-action-clicked();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Banner Sólido de Nova Otimização Disponível (somente visível quando uma nova otimização for adicionada)
+            if root.has-new-optimization-available : Rectangle {
+                height: 44px;
+                background: #92400e;
+                border-radius: CS2Theme.radius-sm;
+
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 8px;
+                    spacing: 10px;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        horizontal-stretch: 1;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 8px;
+                                height: 8px;
+                                border-radius: 4px;
+                                background: CS2Theme.accent-orange;
+                            }
+                        }
+
+                        Text {
+                            text: @tr("Nova otimização disponível:");
+                            font-size: 10.5px;
+                            font-weight: 900;
+                            color: #fde68a;
+                            vertical-alignment: center;
+                        }
+
+                        Text {
+                            text: root.new-optimization-names;
+                            font-size: 10.5px;
+                            font-weight: 700;
+                            color: #ffffff;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    dash-update-opt-btn := Rectangle {
+                        property <bool> can-update: !root.is-launching && !root.is-restoring-defaults && !root.show-auto-optimize-modal;
+                        height: 30px;
+                        y: (parent.height - self.height) / 2;
+                        opacity: can-update ? 1.0 : 0.65;
+                        background: !can-update
+                            ? CS2Theme.bg-card
+                            : (dash-update-opt-touch.has-hover ? #ff771a : CS2Theme.accent-orange);
+                        border-radius: CS2Theme.radius-xs;
+                        animate background { duration: 100ms; }
+
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            spacing: 6px;
+                            alignment: center;
+
+                            VerticalLayout {
+                                alignment: center;
+                                Image {
+                                    source: @image-url("assets/icons/rocket.svg");
+                                    width: 12px;
+                                    height: 12px;
+                                    colorize: can-update ? #ffffff : CS2Theme.text-dim;
+                                }
+                            }
+
+                            Text {
+                                text: @tr("ATUALIZAR OTIMIZAÇÕES");
+                                font-size: 9.5px;
+                                font-weight: 900;
+                                letter-spacing: 0.5px;
+                                color: can-update ? #ffffff : CS2Theme.text-dim;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        dash-update-opt-touch := TouchArea {
+                            enabled: can-update;
+                            mouse-cursor: can-update ? pointer : default;
+                            clicked => {
+                                if can-update {
+                                    root.trigger-auto-optimize();
                                 }
                             }
                         }
@@ -712,7 +829,7 @@ export component MainWindow inherits Window {
 
             // Bloco Superior: Cabeçalho + Seção Em Game + Seção Sistema + Aviso
             VerticalLayout {
-                spacing: 10px;
+                spacing: 8px;
 
                 // Cabeçalho da Central de Otimizações com Ações de Confiança
                 HorizontalLayout {
@@ -731,7 +848,7 @@ export component MainWindow inherits Window {
                         }
 
                         Text {
-                            text: @tr("{} de 13 aplicadas", root.game-tweaks-active-count + root.system-tweaks-active-count);
+                            text: @tr("{} de 14 aplicadas", root.game-tweaks-active-count + root.system-tweaks-active-count);
                             font-size: 10px;
                             font-weight: 600;
                             color: root.has-any-tweak-active ? CS2Theme.status-success-bright : CS2Theme.text-dim;
@@ -741,6 +858,69 @@ export component MainWindow inherits Window {
                     HorizontalLayout {
                         spacing: 8px;
                         alignment: end;
+
+                        // Botão Sólido Condicional: ATUALIZAR OTIMIZAÇÕES (visível apenas quando há nova otimização adicionada)
+                        if root.has-new-optimization-available : update-opt-btn := Rectangle {
+                            property <bool> can-update: !root.is-restoring-defaults && !root.is-launching && !root.show-auto-optimize-modal;
+                            height: 36px;
+                            y: (parent.height - self.height) / 2;
+                            opacity: can-update ? 1.0 : 0.65;
+                            background: !can-update
+                                ? CS2Theme.bg-card
+                                : (update-opt-touch.has-hover ? #ff771a : CS2Theme.accent-orange);
+                            border-radius: CS2Theme.radius-xs;
+                            animate background { duration: 100ms; }
+
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 12px;
+                                spacing: 6px;
+                                alignment: center;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    Image {
+                                        source: @image-url("assets/icons/rocket.svg");
+                                        width: 12px;
+                                        height: 12px;
+                                        colorize: can-update ? #ffffff : CS2Theme.text-dim;
+                                    }
+                                }
+
+                                Text {
+                                    text: @tr("ATUALIZAR OTIMIZAÇÕES");
+                                    font-size: 10px;
+                                    font-weight: 900;
+                                    letter-spacing: 0.5px;
+                                    color: can-update ? #ffffff : CS2Theme.text-dim;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            update-opt-touch := TouchArea {
+                                enabled: can-update;
+                                mouse-cursor: can-update ? pointer : default;
+                                changed has-hover => {
+                                    root.handle-opt-tooltip-hover(
+                                        self.has-hover,
+                                        "update_new_optimizations",
+                                        @tr("Nova otimização disponível"),
+                                        @tr("Atualiza automaticamente as otimizações do computador para incluir as novidades desta versão."),
+                                        CS2Theme.accent-orange,
+                                        true,
+                                        update-opt-btn.absolute-position.x,
+                                        update-opt-btn.absolute-position.y,
+                                        update-opt-btn.width,
+                                        update-opt-btn.height
+                                    );
+                                }
+                                clicked => {
+                                    if can-update {
+                                        root.trigger-auto-optimize();
+                                    }
+                                }
+                            }
+                        }
 
                         // Botão Sólido: ATIVAR TUDO (padrão visual dos botões do Painel)
                         Rectangle {
@@ -787,7 +967,8 @@ export component MainWindow inherits Window {
                                         root.msi-tweak-active = true;
                                         root.power-saving-tweak-active = true;
                                         root.render-queue-tweak-active = true;
-                                        root.status-message = @tr("Todos os 13 módulos de otimização ativados.");
+                                        root.cpu-power-tweak-active = true;
+                                        root.status-message = @tr("Todos os 14 módulos de otimização ativados.");
                                         root.bulk-tweaks-action("activate_all");
                                     } else if !root.has-active-profile && !root.is-restoring-defaults {
                                         root.handle-tweak-without-profile();
@@ -854,7 +1035,7 @@ export component MainWindow inherits Window {
 
                 // Seção 1: Otimizações em Game (4 módulos aplicados quando o processo cs2.exe roda, sem bordas)
                 VerticalLayout {
-                    spacing: 7px;
+                    spacing: 6px;
 
                     HorizontalLayout {
                         alignment: space-between;
@@ -897,16 +1078,16 @@ export component MainWindow inherits Window {
                         }
                     }
 
-                    // Grade 3 colunas alinhada com a seção Sistema (258px x 46px + CFG preferida 526px)
+                    // Grade 3 colunas alinhada com a seção Sistema (258px x 42px + CFG preferida 526px)
                     VerticalLayout {
-                        spacing: 8px;
+                        spacing: 6px;
 
                         HorizontalLayout {
                             spacing: 10px;
 
                             TweakSwitch {
                                 button-width: 258px;
-                                card-height: 46px;
+                                card-height: 42px;
                                 status-badge-mode: true;
                                 awaiting-game: !root.cpu-tweak-applied;
                                 show-inline-tooltip: false;
@@ -934,7 +1115,7 @@ export component MainWindow inherits Window {
 
                             TweakSwitch {
                                 button-width: 258px;
-                                card-height: 46px;
+                                card-height: 42px;
                                 status-badge-mode: true;
                                 awaiting-game: !root.priority-tweak-applied;
                                 show-inline-tooltip: false;
@@ -962,7 +1143,7 @@ export component MainWindow inherits Window {
 
                             TweakSwitch {
                                 button-width: 258px;
-                                card-height: 46px;
+                                card-height: 42px;
                                 status-badge-mode: true;
                                 awaiting-game: !root.timer-tweak-applied;
                                 show-inline-tooltip: false;
@@ -994,7 +1175,7 @@ export component MainWindow inherits Window {
 
                             TweakSwitch {
                                 button-width: 258px;
-                                card-height: 46px;
+                                card-height: 42px;
                                 status-badge-mode: true;
                                 awaiting-game: !root.ram-tweak-applied;
                                 show-inline-tooltip: false;
@@ -1022,7 +1203,7 @@ export component MainWindow inherits Window {
 
                             CfgSelectorCard {
                                 card-width: 526px;
-                                card-height: 46px;
+                                card-height: 42px;
                                 selected-cfg: root.selected-preferred-cfg;
                                 dropdown-open: root.cfg-dropdown-open;
                                 enabled: root.has-active-profile && !root.is-restoring-defaults;
@@ -1065,9 +1246,9 @@ export component MainWindow inherits Window {
                     background: rgba(36, 51, 74, 0.45);
                 }
 
-                // Seção 2: Otimizações do Sistema (9 ajustes permanentes no Windows, sem bordas)
+                // Seção 2: Otimizações do Sistema (10 ajustes permanentes no Windows, sem bordas)
                 VerticalLayout {
-                    spacing: 7px;
+                    spacing: 6px;
 
                     HorizontalLayout {
                         alignment: space-between;
@@ -1102,7 +1283,7 @@ export component MainWindow inherits Window {
                         }
 
                         Text {
-                            text: root.system-tweaks-active-count + "/9";
+                            text: root.system-tweaks-active-count + "/10";
                             font-size: 10px;
                             font-weight: 800;
                             color: root.system-tweaks-active-count > 0 ? CS2Theme.status-success-bright : CS2Theme.text-dim;
@@ -1110,16 +1291,16 @@ export component MainWindow inherits Window {
                         }
                     }
 
-                    // Grade 3x3 (258px x 46px)
+                    // Grade 3x4 (258px x 40px)
                     VerticalLayout {
-                        spacing: 8px;
+                        spacing: 6px;
 
                         HorizontalLayout {
                             spacing: 10px;
 
                             TweakSwitch {
                                 button-width: 258px;
-                                card-height: 46px;
+                                card-height: 40px;
                                 status-badge-mode: true;
                                 show-inline-tooltip: false;
                                 label: @tr("GPU Apps Off");
@@ -1143,7 +1324,7 @@ export component MainWindow inherits Window {
 
                             TweakSwitch {
                                 button-width: 258px;
-                                card-height: 46px;
+                                card-height: 40px;
                                 status-badge-mode: true;
                                 show-inline-tooltip: false;
                                 label: @tr("Otimização DPI");
@@ -1167,7 +1348,7 @@ export component MainWindow inherits Window {
 
                             TweakSwitch {
                                 button-width: 258px;
-                                card-height: 46px;
+                                card-height: 40px;
                                 status-badge-mode: true;
                                 show-inline-tooltip: false;
                                 label: @tr("Compactar RAM");
@@ -1195,7 +1376,7 @@ export component MainWindow inherits Window {
 
                             TweakSwitch {
                                 button-width: 258px;
-                                card-height: 46px;
+                                card-height: 40px;
                                 status-badge-mode: true;
                                 show-inline-tooltip: false;
                                 label: @tr("Agendador MMCSS");
@@ -1219,7 +1400,7 @@ export component MainWindow inherits Window {
 
                             TweakSwitch {
                                 button-width: 258px;
-                                card-height: 46px;
+                                card-height: 40px;
                                 status-badge-mode: true;
                                 show-inline-tooltip: false;
                                 label: @tr("HPET Off");
@@ -1243,7 +1424,7 @@ export component MainWindow inherits Window {
 
                             TweakSwitch {
                                 button-width: 258px;
-                                card-height: 46px;
+                                card-height: 40px;
                                 status-badge-mode: true;
                                 show-inline-tooltip: false;
                                 label: @tr("Game Bar Off");
@@ -1271,7 +1452,7 @@ export component MainWindow inherits Window {
 
                             TweakSwitch {
                                 button-width: 258px;
-                                card-height: 46px;
+                                card-height: 40px;
                                 status-badge-mode: true;
                                 show-inline-tooltip: false;
                                 label: @tr("Modo MSI");
@@ -1295,7 +1476,7 @@ export component MainWindow inherits Window {
 
                             TweakSwitch {
                                 button-width: 258px;
-                                card-height: 46px;
+                                card-height: 40px;
                                 status-badge-mode: true;
                                 show-inline-tooltip: false;
                                 label: @tr("Power Save Off");
@@ -1319,7 +1500,7 @@ export component MainWindow inherits Window {
 
                             TweakSwitch {
                                 button-width: 258px;
-                                card-height: 46px;
+                                card-height: 40px;
                                 status-badge-mode: true;
                                 show-inline-tooltip: false;
                                 label: @tr("Render Queue");
@@ -1341,12 +1522,43 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+
+                            TweakSwitch {
+                                button-width: 258px;
+                                card-height: 40px;
+                                status-badge-mode: true;
+                                show-inline-tooltip: false;
+                                label: @tr("Energia CPU");
+                                info: @tr("EPP 0% & C-States");
+                                tooltip-text: @tr("Energia da CPU: Define EPP em 0% e desativa sono profundo (C-States) apenas na tomada (AC), preservando a bateria.");
+                                accent-color: CS2Theme.accent-orange;
+                                hover-color: #ff771a;
+                                enabled: root.has-active-profile && !root.is-restoring-defaults;
+                                checked <=> root.cpu-power-tweak-active;
+                                toggled(val) => {
+                                    root.status-message = val ? @tr("Energia da CPU: EPP = 0% e sono profundo desativado (AC).") : @tr("Energia da CPU restaurada ao padrão anterior.");
+                                    root.tweak-toggled("cpu_power", val);
+                                }
+                                blocked-click => {
+                                    root.handle-tweak-without-profile();
+                                }
+                                hover-changed(hovered, ax, ay, aw, ah) => {
+                                    root.handle-opt-tooltip-hover(hovered, "cpu_power", self.label, self.tooltip-text, self.accent-color, false, ax, ay, aw, ah);
+                                }
+                            }
+
+                            Rectangle { width: 258px; height: 40px; background: transparent; }
+                            Rectangle { width: 258px; height: 40px; background: transparent; }
+                        }
                     }
                 }
 
                 // Aviso destacado de reinicialização de programas em segundo plano
                 Rectangle {
-                    height: 36px;
+                    height: 34px;
                     background: rgba(245, 158, 11, 0.24);
                     border-width: 1.5px;
                     border-color: CS2Theme.accent-t-amber;
@@ -1670,17 +1882,7 @@ export component MainWindow inherits Window {
                     text-color: #ffffff;
                     icon-src: @image-url("assets/icons/rocket.svg");
                     clicked => {
-                        root.hide-opt-tooltip();
-                        root.cfg-dropdown-open = false;
-                        root.auto-optimize-is-launch = false;
-                        root.auto-optimize-is-restore = false;
-                        root.auto-optimize-progress = 0.0;
-                        root.auto-optimize-step-name = @tr("Iniciando calibração...");
-                        root.auto-optimize-stage-title = "";
-                        root.auto-optimize-stage-subtitle = "";
-                        root.auto-optimize-finished = false;
-                        root.show-auto-optimize-modal = true;
-                        root.auto-optimize-clicked();
+                        root.trigger-auto-optimize();
                     }
                 }
 
@@ -2573,7 +2775,7 @@ export component MainWindow inherits Window {
     }
 
     // Popup flutuante sólido e adaptativo para descrições da aba Otimizações
-    if root.opt-tooltip-visible && !root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
+    if root.opt-tooltip-visible && !root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
         property <length> content-left-x: 160px;
         property <length> content-right-x: max(content-left-x, root.width - self.width - 12px);
         property <length> local-anchor-x: root.opt-tooltip-anchor-x - root.absolute-position.x;
@@ -2621,13 +2823,13 @@ export component MainWindow inherits Window {
     }
 
     // Overlay do Dropdown de seleção da CFG preferida na aba Otimizações
-    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : TouchArea {
+    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : TouchArea {
         clicked => {
             root.cfg-dropdown-open = false;
         }
     }
 
-    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
+    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
         x: clamp(root.cfg-dropdown-anchor-x - root.absolute-position.x, 160px, root.width - self.width - 12px);
         y: root.cfg-dropdown-anchor-y - root.absolute-position.y + root.cfg-dropdown-anchor-h + 6px;
         width: root.cfg-dropdown-anchor-w;
@@ -3037,6 +3239,17 @@ export component MainWindow inherits Window {
         close => {
             root.show-in-development-modal = false;
             root.in-development-feature-name = "";
+        }
+    }
+
+    // Modal Overlay de Nova Otimização Disponível ao Abrir Nova Versão
+    if root.show-new-optimization-modal : NewOptimizationDialog {
+        optimization-summary: root.new-optimization-names;
+        update-optimizations => {
+            root.trigger-auto-optimize();
+        }
+        dismiss => {
+            root.show-new-optimization-modal = false;
         }
     }
 

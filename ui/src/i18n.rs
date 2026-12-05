@@ -131,6 +131,7 @@ fn tweak_display_name(lang: UiLanguage, tweak_name: &str) -> &str {
         (UiLanguage::EnUs, "msi") => "MSI Interrupt Mode",
         (UiLanguage::EnUs, "power_saving") => "PCIe/USB Power Saving",
         (UiLanguage::EnUs, "render_queue") => "Render Queue",
+        (UiLanguage::EnUs, "cpu_power") => "CPU Power (EPP & C-States)",
 
         (UiLanguage::RuRu, "cpu_core_0") => "Привязка ЦП (Ядро 0)",
         (UiLanguage::RuRu, "timer_resolution") => "Разрешение таймера (0.5 мс)",
@@ -145,6 +146,7 @@ fn tweak_display_name(lang: UiLanguage, tweak_name: &str) -> &str {
         (UiLanguage::RuRu, "msi") => "Режим прерываний MSI",
         (UiLanguage::RuRu, "power_saving") => "Энергосбережение PCIe/USB",
         (UiLanguage::RuRu, "render_queue") => "Очередь рендеринга",
+        (UiLanguage::RuRu, "cpu_power") => "Питание ЦП (EPP и C-States)",
 
         (_, "cpu_core_0") => "Afinidade de CPU (Núcleo 0)",
         (_, "timer_resolution") => "Temporizador (0.5ms)",
@@ -159,6 +161,7 @@ fn tweak_display_name(lang: UiLanguage, tweak_name: &str) -> &str {
         (_, "msi") => "Modo de Interrupção MSI",
         (_, "power_saving") => "Economia de Energia PCIe/USB",
         (_, "render_queue") => "Fila de Renderização",
+        (_, "cpu_power") => "Energia da CPU (EPP & C-States)",
         (_, other) => other,
     }
 }
@@ -301,6 +304,15 @@ pub fn restore_step_label(
         (UiLanguage::PtBr, "apply_render_queue", RestoreStepStatusKind::AlreadyDefault) => {
             "Fila de renderização já está no padrão."
         }
+        (UiLanguage::PtBr, "optimize_cpu_power", RestoreStepStatusKind::Checking) => {
+            "Verificando energia da CPU (EPP e C-States)..."
+        }
+        (UiLanguage::PtBr, "optimize_cpu_power", RestoreStepStatusKind::Reverting) => {
+            "Restaurando energia da CPU (EPP e C-States)..."
+        }
+        (UiLanguage::PtBr, "optimize_cpu_power", RestoreStepStatusKind::AlreadyDefault) => {
+            "Energia da CPU (EPP e C-States) já está no padrão."
+        }
         (UiLanguage::PtBr, "apply_timer_resolution", RestoreStepStatusKind::Checking) => {
             "Verificando resolução do temporizador (0.5ms)..."
         }
@@ -396,6 +408,15 @@ pub fn restore_step_label(
         (UiLanguage::EnUs, "apply_render_queue", RestoreStepStatusKind::AlreadyDefault) => {
             "Render Queue is already at default."
         }
+        (UiLanguage::EnUs, "optimize_cpu_power", RestoreStepStatusKind::Checking) => {
+            "Checking CPU power settings (EPP & C-States)..."
+        }
+        (UiLanguage::EnUs, "optimize_cpu_power", RestoreStepStatusKind::Reverting) => {
+            "Restoring CPU power settings (EPP & C-States)..."
+        }
+        (UiLanguage::EnUs, "optimize_cpu_power", RestoreStepStatusKind::AlreadyDefault) => {
+            "CPU power settings (EPP & C-States) are already at default."
+        }
         (UiLanguage::EnUs, "apply_timer_resolution", RestoreStepStatusKind::Checking) => {
             "Checking timer resolution (0.5ms)..."
         }
@@ -490,6 +511,15 @@ pub fn restore_step_label(
         }
         (UiLanguage::RuRu, "apply_render_queue", RestoreStepStatusKind::AlreadyDefault) => {
             "Очередь рендеринга уже в исходном состоянии."
+        }
+        (UiLanguage::RuRu, "optimize_cpu_power", RestoreStepStatusKind::Checking) => {
+            "Проверка параметров питания ЦП (EPP и C-States)..."
+        }
+        (UiLanguage::RuRu, "optimize_cpu_power", RestoreStepStatusKind::Reverting) => {
+            "Восстановление параметров питания ЦП (EPP и C-States)..."
+        }
+        (UiLanguage::RuRu, "optimize_cpu_power", RestoreStepStatusKind::AlreadyDefault) => {
+            "Параметры питания ЦП (EPP и C-States) уже в исходном состоянии."
         }
         (UiLanguage::RuRu, "apply_timer_resolution", RestoreStepStatusKind::Checking) => {
             "Проверка разрешения таймера (0.5 мс)..."
@@ -706,6 +736,15 @@ pub fn auto_optimize_step_label(
         (UiLanguage::PtBr, "apply_render_queue", AutoStepStatusKind::Skipped) => {
             "Fila de renderização não aplicável ao adaptador atual."
         }
+        (UiLanguage::PtBr, "optimize_cpu_power", AutoStepStatusKind::Applying) => {
+            "Otimizando energia da CPU (EPP = 0% e C-States em AC)..."
+        }
+        (UiLanguage::PtBr, "optimize_cpu_power", AutoStepStatusKind::Already) => {
+            "Energia da CPU (EPP e C-States) já otimizada — preservada."
+        }
+        (UiLanguage::PtBr, "optimize_cpu_power", AutoStepStatusKind::Skipped) => {
+            "Energia da CPU (EPP e C-States) mantida."
+        }
 
         // EN-US
         (UiLanguage::EnUs, "apply_timer_resolution", AutoStepStatusKind::Applying) => {
@@ -804,6 +843,15 @@ pub fn auto_optimize_step_label(
         }
         (UiLanguage::EnUs, "apply_render_queue", AutoStepStatusKind::Skipped) => {
             "Render Queue not applicable to current adapter."
+        }
+        (UiLanguage::EnUs, "optimize_cpu_power", AutoStepStatusKind::Applying) => {
+            "Optimizing CPU power (EPP = 0% & C-States on AC)..."
+        }
+        (UiLanguage::EnUs, "optimize_cpu_power", AutoStepStatusKind::Already) => {
+            "CPU power (EPP & C-States) already optimized — preserved."
+        }
+        (UiLanguage::EnUs, "optimize_cpu_power", AutoStepStatusKind::Skipped) => {
+            "CPU power (EPP & C-States) kept."
         }
 
         // RU-RU
@@ -905,6 +953,15 @@ pub fn auto_optimize_step_label(
         }
         (UiLanguage::RuRu, "apply_render_queue", AutoStepStatusKind::Skipped) => {
             "Очередь рендеринга не применима к текущему адаптеру."
+        }
+        (UiLanguage::RuRu, "optimize_cpu_power", AutoStepStatusKind::Applying) => {
+            "Оптимизация питания ЦП (EPP = 0% и C-States от сети)..."
+        }
+        (UiLanguage::RuRu, "optimize_cpu_power", AutoStepStatusKind::Already) => {
+            "Питание ЦП (EPP и C-States) уже оптимизировано — сохранено."
+        }
+        (UiLanguage::RuRu, "optimize_cpu_power", AutoStepStatusKind::Skipped) => {
+            "Питание ЦП (EPP и C-States) сохранено."
         }
 
         _ => "",
@@ -2261,4 +2318,61 @@ pub fn update_error_generic(lang: UiLanguage, err: &str) -> String {
         UiLanguage::RuRu => format!("Ошибка обновления: {err}"),
         UiLanguage::PtBr => format!("Erro na atualização: {err}"),
     }
+}
+
+pub fn optimization_catalog_display_name(lang: UiLanguage, opt_id: &str) -> &str {
+    match (lang, opt_id) {
+        (UiLanguage::EnUs, "empty_standby_list") => "RAM Cleanup (Standby)",
+        (UiLanguage::EnUs, "cs2_priority") => "CS2 High Priority",
+        (UiLanguage::EnUs, "cs2_affinity") => "CPU Affinity (Core 0 Off)",
+        (UiLanguage::EnUs, "disable_gpu_acceleration") => "App GPU Acceleration Off",
+        (UiLanguage::EnUs, "apply_dpi_optimization") => "DPI & Window Optimization",
+        (UiLanguage::EnUs, "disable_memory_compression") => "Disable Memory Compression",
+        (UiLanguage::EnUs, "apply_timer_resolution") => "Timer Resolution (0.5ms)",
+        (UiLanguage::EnUs, "apply_mmcss") => "MMCSS Scheduler",
+        (UiLanguage::EnUs, "disable_hpet") => "Disable HPET",
+        (UiLanguage::EnUs, "disable_game_bar") => "Disable Xbox Game Bar & DVR",
+        (UiLanguage::EnUs, "enable_msi") => "MSI Interrupt Mode",
+        (UiLanguage::EnUs, "disable_power_saving") => "Disable PCIe/USB Power Saving",
+        (UiLanguage::EnUs, "apply_render_queue") => "Render Queue",
+        (UiLanguage::EnUs, "optimize_cpu_power") => "CPU Power (EPP 0% & C-States)",
+
+        (UiLanguage::RuRu, "empty_standby_list") => "Очистка ОЗУ (Standby)",
+        (UiLanguage::RuRu, "cs2_priority") => "Высокий приоритет CS2",
+        (UiLanguage::RuRu, "cs2_affinity") => "Привязка ЦП (без ядра 0)",
+        (UiLanguage::RuRu, "disable_gpu_acceleration") => "Откл. ускорения GPU в приложениях",
+        (UiLanguage::RuRu, "apply_dpi_optimization") => "Оптимизация DPI и окна",
+        (UiLanguage::RuRu, "disable_memory_compression") => "Откл. сжатия памяти",
+        (UiLanguage::RuRu, "apply_timer_resolution") => "Разрешение таймера (0.5 мс)",
+        (UiLanguage::RuRu, "apply_mmcss") => "Планировщик MMCSS",
+        (UiLanguage::RuRu, "disable_hpet") => "Отключение HPET",
+        (UiLanguage::RuRu, "disable_game_bar") => "Откл. Xbox Game Bar и DVR",
+        (UiLanguage::RuRu, "enable_msi") => "Режим прерываний MSI",
+        (UiLanguage::RuRu, "disable_power_saving") => "Откл. энергосбережения PCIe/USB",
+        (UiLanguage::RuRu, "apply_render_queue") => "Очередь рендеринга",
+        (UiLanguage::RuRu, "optimize_cpu_power") => "Питание ЦП (EPP 0% и C-States)",
+
+        (_, "empty_standby_list") => "Limpeza de RAM (Standby)",
+        (_, "cs2_priority") => "Prioridade Alta no CS2",
+        (_, "cs2_affinity") => "Afinidade de CPU (Núcleo 0 Off)",
+        (_, "disable_gpu_acceleration") => "Desativar Aceleração de GPU em Apps",
+        (_, "apply_dpi_optimization") => "Otimização de DPI e Modo Janela",
+        (_, "disable_memory_compression") => "Desativar Compactação de Memória",
+        (_, "apply_timer_resolution") => "Resolução de Timer (0.5ms)",
+        (_, "apply_mmcss") => "Agendador MMCSS",
+        (_, "disable_hpet") => "Desativar HPET",
+        (_, "disable_game_bar") => "Desativar Xbox Game Bar e DVR",
+        (_, "enable_msi") => "Modo de Interrupção MSI",
+        (_, "disable_power_saving") => "Desativar Economia de Energia PCIe/USB",
+        (_, "apply_render_queue") => "Fila de Renderização",
+        (_, "optimize_cpu_power") => "Energia da CPU (EPP 0% & C-States)",
+        (_, other) => other,
+    }
+}
+
+pub fn format_new_optimizations_summary(lang: UiLanguage, ids: &[String]) -> String {
+    ids.iter()
+        .map(|id| optimization_catalog_display_name(lang, id))
+        .collect::<Vec<_>>()
+        .join(" • ")
 }

@@ -10,3 +10,7 @@ license.workspace      = true
 windows_api = { path = "../windows_api" }
 thiserror.workspace = true
 serde.workspace     = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

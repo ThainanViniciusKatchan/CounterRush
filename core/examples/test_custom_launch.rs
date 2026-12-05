@@ -100,6 +100,7 @@ fn main() {
     println!("   - Ativar MSI Mode: {}", config.enable_msi);
     println!("   - Desativar Economia Energia: {}", config.disable_power_saving);
     println!("   - Render Queue: {}", config.apply_render_queue);
+    println!("   - Energia da CPU (EPP & C-States): {}", config.optimize_cpu_power);
 
     println!("\n3. Validando restrições de hardware, aplicando tweaks e iniciando CS2 via Steam...");
     match core.launch_custom(Some(&resolved), Duration::from_secs(90)) {

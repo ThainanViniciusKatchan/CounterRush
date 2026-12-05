@@ -109,7 +109,7 @@ Verifica se o arquivo `config/hardware/Hardware.json` já existe: caso exista, l
 - **Afinidade de CPU (`cs2_affinity`):** Requer mais de 4 núcleos físicos (`physical_cores > 4`). Se o processador tiver 4 núcleos ou menos, permanece desativada e bloqueada contra ativação indevida para não degradar o CS2.
 - **Compactação de Memória (`disable_memory_compression`):** Requer estritamente mais de 16 GB de RAM (`ram.total_gb > 16.0`). Em computadores com 16 GB ou menos, permanece desativada e bloqueada para prevenir falta de memória física.
 - **Fila de Renderização (`apply_render_queue`):** Requer GPU dedicada AMD ou NVIDIA suportada. Permanece desativada e bloqueada em adaptadores gráficos integrados não compatíveis.
-- **Demais Otimizações:** Ativadas e ajustadas conforme a compatibilidade do sistema (Standby List, DPI, MMCSS com perfil específico, HPET, Game Bar, Modo MSI e Economia de Energia PCIe/USB).
+- **Demais Otimizações:** Ativadas e ajustadas conforme a compatibilidade do sistema (Standby List, DPI, MMCSS com perfil específico, HPET, Game Bar, Modo MSI, Economia de Energia PCIe/USB e Energia da CPU com EPP 0% e C-States apenas em AC).
 
 ```powershell
 cargo run -p core --example test_autodetect
@@ -467,5 +467,32 @@ cargo run -p core --example test_cfg_binds -- autoexec.cfg f4 "buy ak47" "buy ve
 
 # 18.4. Restaurar o último backup de config\cfg\bkp para config\cfg e diretório global do CS2
 cargo run -p core --example test_cfg_binds -- autoexec.cfg --restore
+```
+
+---
+
+## 19. Otimização de Energia da CPU (EPP = 0% e Desativação do Sono Profundo em AC)
+
+Ajusta o esquema de energia ativo no Windows dentro do subgrupo de processador (`SUB_PROCESSOR` = `54533251-82be-4824-96c1-47b60b740d00`) para reduzir a latência de subida de clock e evitar C-States profundos durante o jogo:
+- `PERFEPP` (`36687f9e-e3a5-4dbf-b1dc-15eb381c6863`) → valor AC = `0` (EPP em 0% para resposta imediata de frequência).
+- `PERFEPP1` (`36687f9e-e3a5-4dbf-b1dc-15eb381c6864`) → valor AC = `0` (classe de eficiência 1 em CPUs híbridas Intel 12ª+, aplicado de forma tolerante caso o hardware ou sistema operacional não exponha esse GUID).
+- `IDLEPROMOTE` (`7b224883-b3cc-4d79-819f-8374152cbe7c`) → valor AC = `100` (desativa promoção para estados de sono profundo).
+- `IDLEDEMOTE` (`4b92d758-5a24-4851-a470-815d78aee119`) → valor AC = `100` (evita retorno ao sono profundo, mantendo o sono leve intacto).
+
+> [!NOTE]
+> Utiliza exclusivamente as APIs nativas Win32 `PowrProf` (`PowerGetActiveScheme`, `PowerReadACValueIndex`, `PowerWriteACValueIndex`, `PowerSetActiveScheme`), sendo 100% independente do idioma do Windows e sem abrir janelas de console. Altera somente os índices de tomada (**AC**), preservando intactas as configurações de bateria (**DC**) e o sono leve, com snapshot atômico gravado em `config/backups/cpu_power_snapshot.json` para rollback exato ao estado anterior.
+
+```powershell
+# 19.1. Consultar o status atual de EPP e Idle Promote/Demote (AC e DC) no plano ativo
+cargo run -p tweaks --example test_cpu_power -- --status
+
+# 19.2. Aplicar otimização de Energia da CPU apenas na tomada (AC) e reaplicar o plano ativo
+cargo run -p tweaks --example test_cpu_power -- --apply
+
+# 19.3. Restaurar os valores AC originais a partir do snapshot salvo
+cargo run -p tweaks --example test_cpu_power -- --rollback
+
+# 19.4. Executar ciclo completo automatizado: leitura inicial -> aplicação -> verificação -> rollback
+cargo run -p tweaks --example test_cpu_power -- --verify-cycle
 ```
 

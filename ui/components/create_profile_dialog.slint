@@ -20,6 +20,7 @@ export struct NewProfileData {
     enable-msi: bool,
     disable-power-saving: bool,
     apply-render-queue: bool,
+    optimize-cpu-power: bool,
 }
 
 component ProfileGridSwitchSlot inherits Rectangle {
@@ -88,6 +89,7 @@ export component CreateProfileDialog inherits Rectangle {
     property <bool> enable-msi: false;
     property <bool> disable-power-saving: false;
     property <bool> apply-render-queue: false;
+    property <bool> optimize-cpu-power: false;
 
     property <int> selected-count:
         (root.cs2-affinity ? 1 : 0)
@@ -102,7 +104,8 @@ export component CreateProfileDialog inherits Rectangle {
         + (root.disable-game-bar ? 1 : 0)
         + (root.enable-msi ? 1 : 0)
         + (root.disable-power-saving ? 1 : 0)
-        + (root.apply-render-queue ? 1 : 0);
+        + (root.apply-render-queue ? 1 : 0)
+        + (root.optimize-cpu-power ? 1 : 0);
 
     // Estado do popup flutuante de descrição no hover da grade
     property <bool> tooltip-visible: false;
@@ -165,6 +168,7 @@ export component CreateProfileDialog inherits Rectangle {
         root.enable-msi = enabled;
         root.disable-power-saving = enabled;
         root.apply-render-queue = enabled;
+        root.optimize-cpu-power = enabled;
         if root.tooltip-visible {
             root.tooltip-checked = enabled;
         }
@@ -188,6 +192,7 @@ export component CreateProfileDialog inherits Rectangle {
             enable-msi: root.enable-msi,
             disable-power-saving: root.disable-power-saving,
             apply-render-queue: root.apply-render-queue,
+            optimize-cpu-power: root.optimize-cpu-power,
         });
     }
 
@@ -556,7 +561,7 @@ export component CreateProfileDialog inherits Rectangle {
                         spacing: 8px;
 
                         Text {
-                            text: @tr("SELEÇÃO DOS 13 MÓDULOS DE OTIMIZAÇÃO");
+                            text: @tr("SELEÇÃO DOS 14 MÓDULOS DE OTIMIZAÇÃO");
                             font-size: 10px;
                             font-weight: 800;
                             letter-spacing: 0.6px;
@@ -576,7 +581,7 @@ export component CreateProfileDialog inherits Rectangle {
                                 padding-left: 6px;
                                 padding-right: 6px;
                                 Text {
-                                    text: root.selected-count + "/13";
+                                    text: root.selected-count + "/14";
                                     font-size: 9px;
                                     font-weight: 900;
                                     color: CS2Theme.text-cyan;
@@ -764,7 +769,7 @@ export component CreateProfileDialog inherits Rectangle {
             }
 
             // =================================================================
-            // 3. ÁREA ROLÁVEL DOS 13 MÓDULOS (MODO LISTA OU MODO GRADE 4 COLS)
+            // 3. ÁREA ROLÁVEL DOS 14 MÓDULOS (MODO LISTA OU MODO GRADE 4 COLS)
             // =================================================================
             modules-scroll := ScrollView {
                 vertical-stretch: 1;
@@ -863,6 +868,12 @@ export component CreateProfileDialog inherits Rectangle {
                             description: @tr("Fila de Renderização: FlipQueue AMD = 1 e Persistence Mode em placas NVIDIA.");
                             checked: root.apply-render-queue;
                             toggled(val) => { root.apply-render-queue = val; }
+                        }
+                        BindCommandCard {
+                            command-title: @tr("Energia da CPU (EPP 0% & C-States)");
+                            description: @tr("Energia da CPU: Define EPP em 0% e desativa sono profundo (C-States) apenas na tomada (AC), preservando a bateria.");
+                            checked: root.optimize-cpu-power;
+                            toggled(val) => { root.optimize-cpu-power = val; }
                         }
                     }
 
@@ -1081,7 +1092,7 @@ export component CreateProfileDialog inherits Rectangle {
                             }
                         }
 
-                        // Linha 4 (módulo 12 + 3 espaçadores para manter alinhamento da grade)
+                        // Linha 4 (módulos 12..13 + 2 espaçadores para manter alinhamento da grade)
                         HorizontalLayout {
                             spacing: 10px;
 
@@ -1102,7 +1113,23 @@ export component CreateProfileDialog inherits Rectangle {
                                 }
                             }
 
-                            Rectangle { width: grid-container.col-width; height: 50px; background: transparent; }
+                            ProfileGridSwitchSlot {
+                                module-id: 13;
+                                label: @tr("Energia CPU");
+                                info: @tr("EPP 0% & C-States");
+                                full-title: @tr("Energia da CPU (EPP 0% & C-States)");
+                                description: @tr("Energia da CPU: Define EPP em 0% e desativa sono profundo (C-States) apenas na tomada (AC), preservando a bateria.");
+                                checked: root.optimize-cpu-power;
+                                slot-width: grid-container.col-width;
+                                toggled(new-val) => {
+                                    root.optimize-cpu-power = new-val;
+                                    root.sync-tooltip-checked(13, new-val);
+                                }
+                                hover-changed(hovered, id, title, desc, checked, ax, ay, aw, ah) => {
+                                    root.handle-grid-hover(hovered, id, title, desc, checked, ax, ay, aw, ah);
+                                }
+                            }
+
                             Rectangle { width: grid-container.col-width; height: 50px; background: transparent; }
                             Rectangle { width: grid-container.col-width; height: 50px; background: transparent; }
                         }
@@ -1163,7 +1190,7 @@ export component CreateProfileDialog inherits Rectangle {
                             }
 
                             if root.error-message == "" : Text {
-                                text: root.selected-count + "/13";
+                                text: root.selected-count + "/14";
                                 font-size: 11px;
                                 font-weight: 800;
                                 color: CS2Theme.text-cyan;
@@ -1171,7 +1198,7 @@ export component CreateProfileDialog inherits Rectangle {
                             }
 
                             if root.error-message == "" : Text {
-                                text: @tr("SELEÇÃO DOS 13 MÓDULOS DE OTIMIZAÇÃO");
+                                text: @tr("SELEÇÃO DOS 14 MÓDULOS DE OTIMIZAÇÃO");
                                 font-size: 10px;
                                 font-weight: 600;
                                 color: CS2Theme.text-muted;

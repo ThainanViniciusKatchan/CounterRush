@@ -294,8 +294,8 @@ msgstr "Очередь рендеринга: AMD FlipQueue = 1 / NVIDIA PM ак�
 msgid "Render Queue restaurada ao padrão de fábrica."
 msgstr "Очередь рендеринга возвращена к заводским настройкам."
 
-msgid "Todos os 13 módulos de otimização ativados."
-msgstr "Все 13 модулей оптимизации включены."
+msgid "Todos os 14 módulos de otimização ativados."
+msgstr "Все 14 модулей оптимизации включены."
 
 msgid "Todos os módulos desativados (Modo Padrão Windows)."
 msgstr "Все модули отключены (Режим по умолчанию Windows)."
@@ -372,8 +372,8 @@ msgstr "Пример: competitive_ultra"
 msgid "ARGUMENTOS STEAM (LAUNCH ARGS)"
 msgstr "ПАРАМЕТРЫ ЗАПУСКА STEAM"
 
-msgid "SELEÇÃO DOS 13 MÓDULOS DE OTIMIZAÇÃO"
-msgstr "ВЫБОР 13 МОДУЛЕЙ ОПТИМИЗАЦИИ"
+msgid "SELEÇÃO DOS 14 MÓDULOS DE OTIMIZAÇÃO"
+msgstr "ВЫБОР 14 МОДУЛЕЙ ОПТИМИЗАЦИИ"
 
 msgid "MARCAR TODOS"
 msgstr "ВЫБРАТЬ ВСЕ"
@@ -504,8 +504,8 @@ msgstr "Отключить всё"
 msgid "Ativar Tudo"
 msgstr "Включить всё"
 
-msgid "13 Módulos On"
-msgstr "13 Модулей Вкл"
+msgid "14 Módulos On"
+msgstr "14 Модулей Вкл"
 
 msgid "Padrão Windows"
 msgstr "По умолчанию Windows"
@@ -519,11 +519,11 @@ msgstr "Отключить все оптимизации"
 msgid "Ativar Todas as Otimizações"
 msgstr "Включить все оптимизации"
 
-msgid "Clique para desativar todas as 13 otimizações e restaurar o padrão de fábrica do Windows."
-msgstr "Нажмите, чтобы отключить все 13 оптимизаций и восстановить заводские настройки Windows."
+msgid "Clique para desativar todas as 14 otimizações e restaurar o padrão de fábrica do Windows."
+msgstr "Нажмите, чтобы отключить все 14 оптимизаций и восстановить заводские настройки Windows."
 
-msgid "Clique para ativar simultaneamente todos os 13 ajustes de alta performance e baixa latência."
-msgstr "Нажмите, чтобы одновременно активировать все 13 настроек высокой производительности и низкой задержки."
+msgid "Clique para ativar simultaneamente todos os 14 ajustes de alta performance e baixa latência."
+msgstr "Нажмите, чтобы одновременно активировать все 14 настроек высокой производительности и низкой задержки."
 
 msgid "PERFIL DO USUÁRIO"
 msgstr "ПОЛЬЗОВАТЕЛЬСКИЙ ПРОФИЛЬ"
@@ -804,8 +804,8 @@ msgstr "Применено"
 msgid "Desativado"
 msgstr "Отключено"
 
-msgid "{} de 13 aplicadas"
-msgstr "Применено {} из 13"
+msgid "{} de 14 aplicadas"
+msgstr "Применено {} из 14"
 
 msgid "Restaurando..."
 msgstr "Восстановление..."
@@ -982,3 +982,48 @@ msgstr "УДАЛИТЬ ФАЙЛ .CFG"
 
 msgid "EXCLUIR ARQUIVO"
 msgstr "УДАЛИТЬ ФАЙЛ"
+
+msgid "Energia CPU"
+msgstr "Питание ЦП"
+
+msgid "EPP 0% & C-States"
+msgstr "EPP 0% и C-States"
+
+msgid "Energia da CPU (EPP 0% & C-States)"
+msgstr "Питание ЦП (EPP 0% и C-States)"
+
+msgid "Energia da CPU: Define EPP em 0% e desativa sono profundo (C-States) apenas na tomada (AC), preservando a bateria."
+msgstr "Питание ЦП: Устанавливает EPP на 0% и отключает глубокий сон (C-States) только от сети (AC), сохраняя батарею."
+
+msgid "Energia da CPU: EPP = 0% и sono profundo desativado (AC)."
+msgstr "Питание ЦП: EPP = 0% и глубокий сон отключён (от сети)."
+
+msgid "Energia da CPU restaurada ao padrão anterior."
+msgstr "Питание ЦП восстановлено к предыдущему состоянию."
+
+msgid "NOVA OTIMIZAÇÃO DISPONÍVEL"
+msgstr "ДОСТУПНА НОВАЯ ОПТИМИЗАЦИЯ"
+
+msgid "Uma nova otimização foi adicionada nesta versão do CounterRush."
+msgstr "В этой версии CounterRush добавлена новая оптимизация."
+
+msgid "Atualize as otimizações do seu computador para aplicar automaticamente os novos ajustes compatíveis com o seu hardware."
+msgstr "Обновите оптимизации компьютера, чтобы автоматически применить новые настройки, совместимые с вашим оборудованием."
+
+msgid "NOVIDADE DESTA VERSÃO"
+msgstr "НОВОЕ В ЭТОЙ ВЕРСИИ"
+
+msgid "MAIS TARDE"
+msgstr "ПОЗЖЕ"
+
+msgid "ATUALIZAR OTIMIZAÇÕES"
+msgstr "ОБНОВИТЬ ОПТИМИЗАЦИИ"
+
+msgid "Nova otimização disponível"
+msgstr "Доступна новая оптимизация"
+
+msgid "Nova otimização disponível:"
+msgstr "Доступна новая оптимизация:"
+
+msgid "Atualiza automaticamente as otimizações do computador para incluir as novidades desta versão."
+msgstr "Автоматически обновляет оптимизации компьютера, включая новинки этой версии."

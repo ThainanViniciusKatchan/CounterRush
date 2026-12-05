@@ -294,8 +294,8 @@ msgstr "Render Queue: FlipQueue AMD definido para 1 / NVIDIA PM ativo."
 msgid "Render Queue restaurada ao padrão de fábrica."
 msgstr "Render Queue restaurada ao padrão de fábrica."
 
-msgid "Todos os 13 módulos de otimização ativados."
-msgstr "Todos os 13 módulos de otimização ativados."
+msgid "Todos os 14 módulos de otimização ativados."
+msgstr "Todos os 14 módulos de otimização ativados."
 
 msgid "Todos os módulos desativados (Modo Padrão Windows)."
 msgstr "Todos os módulos desativados (Modo Padrão Windows)."
@@ -372,8 +372,8 @@ msgstr "Ex: competitivo_ultra"
 msgid "ARGUMENTOS STEAM (LAUNCH ARGS)"
 msgstr "ARGUMENTOS STEAM (LAUNCH ARGS)"
 
-msgid "SELEÇÃO DOS 13 MÓDULOS DE OTIMIZAÇÃO"
-msgstr "SELEÇÃO DOS 13 MÓDULOS DE OTIMIZAÇÃO"
+msgid "SELEÇÃO DOS 14 MÓDULOS DE OTIMIZAÇÃO"
+msgstr "SELEÇÃO DOS 14 MÓDULOS DE OTIMIZAÇÃO"
 
 msgid "MARCAR TODOS"
 msgstr "MARCAR TODOS"
@@ -504,8 +504,8 @@ msgstr "Desativar Tudo"
 msgid "Ativar Tudo"
 msgstr "Ativar Tudo"
 
-msgid "13 Módulos On"
-msgstr "13 Módulos On"
+msgid "14 Módulos On"
+msgstr "14 Módulos On"
 
 msgid "Padrão Windows"
 msgstr "Padrão Windows"
@@ -519,11 +519,11 @@ msgstr "Desativar Todas as Otimizações"
 msgid "Ativar Todas as Otimizações"
 msgstr "Ativar Todas as Otimizações"
 
-msgid "Clique para desativar todas as 13 otimizações e restaurar o padrão de fábrica do Windows."
-msgstr "Clique para desativar todas as 13 otimizações e restaurar o padrão de fábrica do Windows."
+msgid "Clique para desativar todas as 14 otimizações e restaurar o padrão de fábrica do Windows."
+msgstr "Clique para desativar todas as 14 otimizações e restaurar o padrão de fábrica do Windows."
 
-msgid "Clique para ativar simultaneamente todos os 13 ajustes de alta performance e baixa latência."
-msgstr "Clique para ativar simultaneamente todos os 13 ajustes de alta performance e baixa latência."
+msgid "Clique para ativar simultaneamente todos os 14 ajustes de alta performance e baixa latência."
+msgstr "Clique para ativar simultaneamente todos os 14 ajustes de alta performance e baixa latência."
 
 msgid "PERFIL DO USUÁRIO"
 msgstr "PERFIL DO USUÁRIO"
@@ -804,8 +804,8 @@ msgstr "Aplicado"
 msgid "Desativado"
 msgstr "Desativado"
 
-msgid "{} de 13 aplicadas"
-msgstr "{} de 13 aplicadas"
+msgid "{} de 14 aplicadas"
+msgstr "{} de 14 aplicadas"
 
 msgid "Restaurando..."
 msgstr "Restaurando..."
@@ -982,3 +982,48 @@ msgstr "EXCLUIR ARQUIVO .CFG"
 
 msgid "EXCLUIR ARQUIVO"
 msgstr "EXCLUIR ARQUIVO"
+
+msgid "Energia CPU"
+msgstr "Energia CPU"
+
+msgid "EPP 0% & C-States"
+msgstr "EPP 0% & C-States"
+
+msgid "Energia da CPU (EPP 0% & C-States)"
+msgstr "Energia da CPU (EPP 0% & C-States)"
+
+msgid "Energia da CPU: Define EPP em 0% e desativa sono profundo (C-States) apenas na tomada (AC), preservando a bateria."
+msgstr "Energia da CPU: Define EPP em 0% e desativa sono profundo (C-States) apenas na tomada (AC), preservando a bateria."
+
+msgid "Energia da CPU: EPP = 0% e sono profundo desativado (AC)."
+msgstr "Energia da CPU: EPP = 0% e sono profundo desativado (AC)."
+
+msgid "Energia da CPU restaurada ao padrão anterior."
+msgstr "Energia da CPU restaurada ao padrão anterior."
+
+msgid "NOVA OTIMIZAÇÃO DISPONÍVEL"
+msgstr "NOVA OTIMIZAÇÃO DISPONÍVEL"
+
+msgid "Uma nova otimização foi adicionada nesta versão do CounterRush."
+msgstr "Uma nova otimização foi adicionada nesta versão do CounterRush."
+
+msgid "Atualize as otimizações do seu computador para aplicar automaticamente os novos ajustes compatíveis com o seu hardware."
+msgstr "Atualize as otimizações do seu computador para aplicar automaticamente os novos ajustes compatíveis com o seu hardware."
+
+msgid "NOVIDADE DESTA VERSÃO"
+msgstr "NOVIDADE DESTA VERSÃO"
+
+msgid "MAIS TARDE"
+msgstr "MAIS TARDE"
+
+msgid "ATUALIZAR OTIMIZAÇÕES"
+msgstr "ATUALIZAR OTIMIZAÇÕES"
+
+msgid "Nova otimização disponível"
+msgstr "Nova otimização disponível"
+
+msgid "Nova otimização disponível:"
+msgstr "Nova otimização disponível:"
+
+msgid "Atualiza automaticamente as otimizações do computador para incluir as novidades desta versão."
+msgstr "Atualiza automaticamente as otimizações do computador para incluir as novidades desta versão."
