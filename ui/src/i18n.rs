@@ -1351,6 +1351,7 @@ pub fn card_action_status(lang: UiLanguage, module_id: &str) -> &'static str {
     match (lang, module_id) {
         (UiLanguage::EnUs, "custom_optimization") => "Opening module: Custom Optimization",
         (UiLanguage::EnUs, "pro_cfg") => "Opening module: Pro .cfg Catalog",
+        (UiLanguage::EnUs, "sensitivity_converter") => "Opening module: Sensitivity Converter",
         (UiLanguage::EnUs, "binds") => "Opening module: Bind Creator & Manager",
         (UiLanguage::EnUs, "crosshair_creator") => "Opening module: CS2 Crosshair Creator",
         (UiLanguage::EnUs, "workshop_maps") => "Opening module: CS2 Workshop Maps",
@@ -1360,6 +1361,7 @@ pub fn card_action_status(lang: UiLanguage, module_id: &str) -> &'static str {
 
         (UiLanguage::RuRu, "custom_optimization") => "Открытие модуля: Пользовательская оптимизация",
         (UiLanguage::RuRu, "pro_cfg") => "Открытие модуля: Каталог про .cfg",
+        (UiLanguage::RuRu, "sensitivity_converter") => "Открытие модуля: Конвертер чувствительности",
         (UiLanguage::RuRu, "binds") => "Открытие модуля: Генератор и менеджер биндов",
         (UiLanguage::RuRu, "crosshair_creator") => "Открытие модуля: Создатель прицела CS2",
         (UiLanguage::RuRu, "workshop_maps") => "Открытие модуля: Карты мастерской CS2",
@@ -1369,6 +1371,7 @@ pub fn card_action_status(lang: UiLanguage, module_id: &str) -> &'static str {
 
         (_, "custom_optimization") => "Acessando módulo: Otimização Personalizada",
         (_, "pro_cfg") => "Acessando módulo: Catálogo de .cfg Profissionais",
+        (_, "sensitivity_converter") => "Acessando módulo: Conversor de Sensibilidade",
         (_, "binds") => "Acessando módulo: Criador e Gerenciador de Binds",
         (_, "crosshair_creator") => "Acessando módulo: Criador de Mira CS2",
         (_, "workshop_maps") => "Acessando módulo: Mapas da Oficina CS2",
@@ -2369,6 +2372,151 @@ pub fn format_new_optimizations_summary(lang: UiLanguage, ids: &[String]) -> Str
         .map(|id| optimization_catalog_display_name(lang, id))
         .collect::<Vec<_>>()
         .join(" • ")
+}
+
+pub fn sensitivity_input_hint(lang: UiLanguage, game: counterrush_core::SourceGame) -> &'static str {
+    use counterrush_core::SourceGame;
+    match (lang, game) {
+        (UiLanguage::EnUs, SourceGame::Valorant) => "Example: 0.40",
+        (UiLanguage::EnUs, SourceGame::RainbowSixSiege) => "Integer slider (e.g., 10)",
+        (UiLanguage::EnUs, SourceGame::CrossFire) => "Scale 0–100 (e.g., 5)",
+        (UiLanguage::EnUs, SourceGame::Pubg) => "General slider 0–100 (e.g., 40)",
+        (UiLanguage::EnUs, SourceGame::Fortnite) => "Percentage % (e.g., 8.0)",
+
+        (UiLanguage::RuRu, SourceGame::Valorant) => "Пример: 0.40",
+        (UiLanguage::RuRu, SourceGame::RainbowSixSiege) => "Целое число (напр., 10)",
+        (UiLanguage::RuRu, SourceGame::CrossFire) => "Шкала 0–100 (напр., 5)",
+        (UiLanguage::RuRu, SourceGame::Pubg) => "Общий ползунок 0–100 (напр., 40)",
+        (UiLanguage::RuRu, SourceGame::Fortnite) => "Процент % (напр., 8.0)",
+
+        (_, SourceGame::Valorant) => "Ex: 0.40",
+        (_, SourceGame::RainbowSixSiege) => "Slider inteiro (ex: 10)",
+        (_, SourceGame::CrossFire) => "Escala 0–100 (ex: 5)",
+        (_, SourceGame::Pubg) => "Slider geral 0–100 (ex: 40)",
+        (_, SourceGame::Fortnite) => "Porcentagem % (ex: 8.0)",
+    }
+}
+
+pub fn sensitivity_game_note(lang: UiLanguage, game: counterrush_core::SourceGame) -> &'static str {
+    use counterrush_core::SourceGame;
+    match (lang, game) {
+        (UiLanguage::EnUs, SourceGame::Valorant) => {
+            "Uses Valorant's exact yaw (0.07°/count) compared to CS2 (0.022°/count) to keep identical cm/360°."
+        }
+        (UiLanguage::EnUs, SourceGame::RainbowSixSiege) => {
+            "Uses R6S base yaw (0.00573°/count at multiplier 0.02). Adjust the multiplier if customized in GameSettings.ini."
+        }
+        (UiLanguage::EnUs, SourceGame::CrossFire) => {
+            "Uses the community-estimated 1:1 yaw baseline (0.022°/count). Clients may vary slightly; fine-tune using cm/360°."
+        }
+        (UiLanguage::EnUs, SourceGame::Pubg) => {
+            "PUBG uses an exponential slider (0–100) for General (hip-fire) sensitivity. FOV or ADS differences may require fine-tuning via cm/360°."
+        }
+        (UiLanguage::EnUs, SourceGame::Fortnite) => {
+            "Enter the in-game percentage value (e.g., 8.0 for 8%). Uses yaw 0.005556°/count per 1%."
+        }
+
+        (UiLanguage::RuRu, SourceGame::Valorant) => {
+            "Использует точный yaw Valorant (0.07°/отсчёт) против CS2 (0.022°/отсчёт) для одинакового cm/360°."
+        }
+        (UiLanguage::RuRu, SourceGame::RainbowSixSiege) => {
+            "Использует базовый yaw R6S (0.00573°/отсчёт при множителе 0.02). Измените множитель, если правили GameSettings.ini."
+        }
+        (UiLanguage::RuRu, SourceGame::CrossFire) => {
+            "Использует оценочный базовый yaw 1:1 (0.022°/отсчёт). Возможны небольшие отличия клиентов; уточните по cm/360°."
+        }
+        (UiLanguage::RuRu, SourceGame::Pubg) => {
+            "В PUBG используется экспоненциальный ползунок (0–100) для общей чувствительности. При другом FOV уточните по cm/360°."
+        }
+        (UiLanguage::RuRu, SourceGame::Fortnite) => {
+            "Введите значение в процентах из меню (напр., 8.0 для 8%). Использует yaw 0.005556°/отсчёт на 1%."
+        }
+
+        (_, SourceGame::Valorant) => {
+            "Usa o yaw exato do Valorant (0.07°/count) em relação ao CS2 (0.022°/count) para manter o mesmo cm/360°."
+        }
+        (_, SourceGame::RainbowSixSiege) => {
+            "Usa o yaw base do R6S (0.00573°/count no multiplicador 0.02). Ajuste o multiplicador se você alterou o GameSettings.ini."
+        }
+        (_, SourceGame::CrossFire) => {
+            "Usa a estimativa comunitária 1:1 (0.022°/count). Clientes podem variar levemente; faça o ajuste fino pelo cm/360°."
+        }
+        (_, SourceGame::Pubg) => {
+            "O PUBG usa escala exponencial (0–100) na sensibilidade geral (hip-fire). Diferenças de FOV/ADS podem exigir ajuste fino pelo cm/360°."
+        }
+        (_, SourceGame::Fortnite) => {
+            "Informe o valor em porcentagem do menu (ex.: 8.0 para 8%). Usa yaw de 0.005556°/count por 1%."
+        }
+    }
+}
+
+pub fn sensitivity_validation_error(
+    lang: UiLanguage,
+    err: counterrush_core::SensitivityValidationError,
+) -> &'static str {
+    use counterrush_core::SensitivityValidationError as E;
+    match (lang, err) {
+        (UiLanguage::EnUs, E::EmptySensitivity) => "Enter your current game sensitivity.",
+        (UiLanguage::EnUs, E::InvalidSensitivity) => "Invalid sensitivity. Use numbers only (e.g., 0.40).",
+        (UiLanguage::EnUs, E::NonPositiveSensitivity) => "Sensitivity must be greater than zero.",
+        (UiLanguage::EnUs, E::PubgSensitivityOutOfRange) => "For PUBG, enter a value between 0 and 100.",
+        (UiLanguage::EnUs, E::EmptySourceDpi) => "Enter your source mouse DPI.",
+        (UiLanguage::EnUs, E::InvalidSourceDpi) => "Invalid source DPI. Use numbers only (e.g., 800).",
+        (UiLanguage::EnUs, E::NonPositiveSourceDpi) => "Source DPI must be greater than zero.",
+        (UiLanguage::EnUs, E::EmptyTargetDpi) => "Enter your target CS2 mouse DPI.",
+        (UiLanguage::EnUs, E::InvalidTargetDpi) => "Invalid CS2 DPI. Use numbers only (e.g., 800).",
+        (UiLanguage::EnUs, E::NonPositiveTargetDpi) => "CS2 DPI must be greater than zero.",
+        (UiLanguage::EnUs, E::EmptyR6Multiplier) => "Enter MouseSensitivityMultiplierUnit (default: 0.02).",
+        (UiLanguage::EnUs, E::InvalidR6Multiplier) => "Invalid multiplier. Use numbers only (e.g., 0.02).",
+        (UiLanguage::EnUs, E::NonPositiveR6Multiplier) => "R6S multiplier must be greater than zero.",
+        (UiLanguage::EnUs, E::NonFiniteResult) => "Could not compute a valid value with these inputs.",
+
+        (UiLanguage::RuRu, E::EmptySensitivity) => "Введите вашу текущую чувствительность.",
+        (UiLanguage::RuRu, E::InvalidSensitivity) => "Неверная чувствительность. Используйте только числа (напр., 0.40).",
+        (UiLanguage::RuRu, E::NonPositiveSensitivity) => "Чувствительность должна быть больше нуля.",
+        (UiLanguage::RuRu, E::PubgSensitivityOutOfRange) => "Для PUBG введите значение от 0 до 100.",
+        (UiLanguage::RuRu, E::EmptySourceDpi) => "Введите исходный DPI мыши.",
+        (UiLanguage::RuRu, E::InvalidSourceDpi) => "Неверный исходный DPI. Используйте только числа (напр., 800).",
+        (UiLanguage::RuRu, E::NonPositiveSourceDpi) => "Исходный DPI должен быть больше нуля.",
+        (UiLanguage::RuRu, E::EmptyTargetDpi) => "Введите DPI мыши для CS2.",
+        (UiLanguage::RuRu, E::InvalidTargetDpi) => "Неверный DPI для CS2. Используйте только числа (напр., 800).",
+        (UiLanguage::RuRu, E::NonPositiveTargetDpi) => "DPI для CS2 должен быть больше нуля.",
+        (UiLanguage::RuRu, E::EmptyR6Multiplier) => "Введите MouseSensitivityMultiplierUnit (по умолчанию: 0.02).",
+        (UiLanguage::RuRu, E::InvalidR6Multiplier) => "Неверный множитель. Используйте только числа (напр., 0.02).",
+        (UiLanguage::RuRu, E::NonPositiveR6Multiplier) => "Множитель R6S должен быть больше нуля.",
+        (UiLanguage::RuRu, E::NonFiniteResult) => "Не удалось рассчитать корректное значение для этих параметров.",
+
+        (_, E::EmptySensitivity) => "Informe sua sensibilidade atual no jogo de origem.",
+        (_, E::InvalidSensitivity) => "Sensibilidade inválida. Use apenas números (ex.: 0.40).",
+        (_, E::NonPositiveSensitivity) => "A sensibilidade deve ser maior que zero.",
+        (_, E::PubgSensitivityOutOfRange) => "No PUBG, informe um valor entre 0 e 100.",
+        (_, E::EmptySourceDpi) => "Informe o DPI atual do mouse.",
+        (_, E::InvalidSourceDpi) => "DPI de origem inválido. Use apenas números (ex.: 800).",
+        (_, E::NonPositiveSourceDpi) => "O DPI de origem deve ser maior que zero.",
+        (_, E::EmptyTargetDpi) => "Informe o DPI que você usa no CS2.",
+        (_, E::InvalidTargetDpi) => "DPI do CS2 inválido. Use apenas números (ex.: 800).",
+        (_, E::NonPositiveTargetDpi) => "O DPI do CS2 deve ser maior que zero.",
+        (_, E::EmptyR6Multiplier) => "Informe o MouseSensitivityMultiplierUnit (padrão: 0.02).",
+        (_, E::InvalidR6Multiplier) => "Multiplicador inválido. Use apenas números (ex.: 0.02).",
+        (_, E::NonPositiveR6Multiplier) => "O multiplicador do R6S deve ser maior que zero.",
+        (_, E::NonFiniteResult) => "Não foi possível calcular um valor válido com esses dados.",
+    }
+}
+
+pub fn sensitivity_command_copied(lang: UiLanguage, cmd: &str) -> String {
+    match lang {
+        UiLanguage::EnUs => format!("Copied to clipboard: {cmd}"),
+        UiLanguage::RuRu => format!("Скопировано в буфер обмена: {cmd}"),
+        UiLanguage::PtBr => format!("Copiado para a área de transferência: {cmd}"),
+    }
+}
+
+pub fn sensitivity_copy_failed(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Failed to copy command to clipboard.",
+        UiLanguage::RuRu => "Не удалось скопировать команду в буфер обмена.",
+        UiLanguage::PtBr => "Falha ao copiar o comando para a área de transferência.",
+    }
 }
 
 #[cfg(test)]

@@ -6,6 +6,7 @@ mod binds;
 mod binds_i18n;
 mod crosshair;
 mod i18n;
+mod sensitivity;
 mod tray;
 mod updater;
 
@@ -2552,6 +2553,7 @@ fn main() -> Result<(), slint::PlatformError> {
         initial_is_grid_view,
     );
     crosshair::wire_crosshair_view(&main_window, binds_dirs.clone());
+    let sensitivity_controller = sensitivity::wire_sensitivity_view(&main_window);
 
     let window_handle = main_window.as_weak();
     let settings_path_for_view = settings_path.clone();
@@ -2573,12 +2575,18 @@ fn main() -> Result<(), slint::PlatformError> {
         if let Some(ui) = window_handle.upgrade() {
             if module_id.as_str() == "binds" {
                 ui.set_show_crosshair_view(false);
+                ui.set_show_sensitivity_view(false);
                 binds::refresh_existing_cfg_files(&ui, &binds_dirs_for_card);
                 ui.set_show_binds_view(true);
             } else if module_id.as_str() == "crosshair_creator" {
                 ui.set_show_binds_view(false);
+                ui.set_show_sensitivity_view(false);
                 crosshair::refresh_existing_cfg_files(&ui, &binds_dirs_for_card);
                 ui.set_show_crosshair_view(true);
+            } else if module_id.as_str() == "sensitivity_converter" {
+                ui.set_show_binds_view(false);
+                ui.set_show_crosshair_view(false);
+                ui.set_show_sensitivity_view(true);
             }
             let lang = i18n::UiLanguage::from_code(ui.get_active_language().as_str());
             ui.set_status_message(i18n::card_action_status(lang, module_id.as_str()).into());
@@ -2991,6 +2999,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let settings_path_for_lang = settings_path.clone();
     let lang_state_for_select = active_lang.clone();
     let binds_ctrl_for_lang = binds_controller.clone();
+    let sensitivity_ctrl_for_lang = sensitivity_controller.clone();
     let updater_ctrl_for_lang = updater_controller.clone();
     let pending_new_for_lang = pending_new_optimizations.clone();
     let share_timer_for_lang = std::rc::Rc::clone(&share_toast_timer);
@@ -3011,6 +3020,7 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_share_link_copied(false);
         ui.set_active_language(target_code.into());
         binds_ctrl_for_lang.refresh_for_language(&ui, lang_enum);
+        sensitivity_ctrl_for_lang.refresh_for_language(&ui, lang_enum);
         updater_ctrl_for_lang.refresh_for_language(&ui, lang_enum);
         if let Ok(pending) = pending_new_for_lang.read() {
             if !pending.is_empty() {

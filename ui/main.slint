@@ -17,6 +17,7 @@ import { NewOptimizationDialog } from "components/new_optimization_dialog.slint"
 import { AppTray } from "components/tray.slint";
 import { BindsView, BindsState, BindCatalogRow, BindCategoryTab, BindGridCell } from "components/binds_view.slint";
 import { CrosshairView, CrosshairState } from "components/crosshair_view.slint";
+import { SensitivityView, SensitivityState } from "components/sensitivity_view.slint";
 import { UpdateActionButton } from "components/update_action_button.slint";
 
 export struct PresetModel {
@@ -29,7 +30,7 @@ export struct LanguageItem {
     display_name: string,
 }
 
-export { NewProfileData, AppTray, BindsState, BindCatalogRow, BindCategoryTab, BindGridCell, CrosshairState }
+export { NewProfileData, AppTray, BindsState, BindCatalogRow, BindCategoryTab, BindGridCell, CrosshairState, SensitivityState }
 
 component LaunchArgsEditor inherits HorizontalLayout {
     in-out property <string> text: "";
@@ -338,6 +339,7 @@ export component MainWindow inherits Window {
     in-out property <int> active-tab: 0;
     in-out property <bool> show-binds-view: false;
     in-out property <bool> show-crosshair-view: false;
+    in-out property <bool> show-sensitivity-view: false;
     in-out property <bool> cs2-process-running: false;
     in-out property <string> hardware-summary: "";
     in-out property <string> status-message: @tr("Nenhum perfil de otimização ativo. Crie ou detecte um perfil para começar.");
@@ -529,6 +531,11 @@ export component MainWindow inherits Window {
         CrosshairState.cfg-dropdown-open = false;
     }
 
+    function close-sensitivity-view() {
+        root.show-sensitivity-view = false;
+        SensitivityState.feedback-message = "";
+    }
+
     function hide-opt-tooltip() {
         root.opt-tooltip-visible = false;
     }
@@ -596,15 +603,18 @@ export component MainWindow inherits Window {
                 ? @tr("Editor de Binds")
                 : (root.show-crosshair-view
                     ? @tr("Editor de Mira")
-                    : (root.active-tab == 0
-                        ? @tr("Painel")
-                        : (root.active-tab == 1
-                            ? @tr("Otimizações")
-                            : (root.active-tab == 2 ? @tr("Configurar") : @tr("Ranking CS")))));
+                    : (root.show-sensitivity-view
+                        ? @tr("Conversor de Sens")
+                        : (root.active-tab == 0
+                            ? @tr("Painel")
+                            : (root.active-tab == 1
+                                ? @tr("Otimizações")
+                                : (root.active-tab == 2 ? @tr("Configurar") : @tr("Ranking CS"))))));
             notification-clicked => {
                 if root.update-state >= 2 {
                     root.close-binds-view();
                     root.close-crosshair-view();
+                    root.close-sensitivity-view();
                     root.active-tab = 2;
                 } else if root.has-new-optimization-available {
                     root.show-new-optimization-modal = true;
@@ -613,6 +623,7 @@ export component MainWindow inherits Window {
             preset-pill-clicked => {
                 root.close-binds-view();
                 root.close-crosshair-view();
+                root.close-sensitivity-view();
                 root.active-tab = 1;
                 root.status-message = @tr("Ajustes Avançados de Hardware");
             }
@@ -632,6 +643,7 @@ export component MainWindow inherits Window {
                 tab-selected(idx) => {
                     root.close-binds-view();
                     root.close-crosshair-view();
+                    root.close-sensitivity-view();
                     root.hide-opt-tooltip();
                     root.cfg-dropdown-open = false;
                     if idx == 0 {
@@ -655,7 +667,7 @@ export component MainWindow inherits Window {
                 // =============================================================
                 // TAB 0: PAINEL DE CONTROLE
                 // =============================================================
-                if root.active-tab == 0 && !root.show-binds-view && !root.show-crosshair-view : dash-scroll := ScrollView {
+                if root.active-tab == 0 && !root.show-binds-view && !root.show-crosshair-view && !root.show-sensitivity-view : dash-scroll := ScrollView {
                     width: 100%;
                     height: 100%;
                     content-width: self.visible-width;
@@ -1356,6 +1368,7 @@ export component MainWindow inherits Window {
                                             mouse-cursor: pointer;
                                             clicked => {
                                                 root.show-crosshair-view = false;
+                                                root.show-sensitivity-view = false;
                                                 root.show-binds-view = true;
                                                 root.status-message = @tr("Abrindo gerador de atalhos e binds táticas...");
                                                 root.card-action-clicked("binds");
@@ -1445,6 +1458,7 @@ export component MainWindow inherits Window {
                                             mouse-cursor: pointer;
                                             clicked => {
                                                 root.show-binds-view = false;
+                                                root.show-sensitivity-view = false;
                                                 root.show-crosshair-view = true;
                                                 root.status-message = @tr("Abrindo criador de mira CS2...");
                                                 root.card-action-clicked("crosshair_creator");
@@ -1454,13 +1468,13 @@ export component MainWindow inherits Window {
                                 }
                             }
 
-                            // Módulo 3: Configs Pro (EM BREVE)
+                            // Módulo 3: Conversor de Sensibilidade
                             Rectangle {
                                 horizontal-stretch: 1;
                                 background: CS2Theme.bg-surface;
                                 border-radius: CS2Theme.radius-card;
                                 border-width: CS2Theme.border-thin;
-                                border-color: touch1.has-hover ? CS2Theme.status-warning : CS2Theme.border-subtle;
+                                border-color: touch1.has-hover ? CS2Theme.accent-primary : CS2Theme.border-subtle;
                                 animate border-color { duration: 120ms; }
 
                                 VerticalLayout {
@@ -1476,7 +1490,7 @@ export component MainWindow inherits Window {
                                             spacing: CS2Theme.space-8;
 
                                             Text {
-                                                text: @tr("CONFIGS PRO");
+                                                text: @tr("CONVERSOR DE SENS");
                                                 font-size: CS2Theme.font-size-section;
                                                 font-weight: 700;
                                                 color: CS2Theme.text-primary;
@@ -1484,29 +1498,29 @@ export component MainWindow inherits Window {
                                             }
 
                                             Rectangle {
-                                                height: 22px;
+                                                width: 32px;
+                                                height: 32px;
                                                 border-radius: CS2Theme.radius-control;
-                                                background: CS2Theme.status-warning-tint;
+                                                background: CS2Theme.bg-canvas;
                                                 border-width: CS2Theme.border-thin;
-                                                border-color: CS2Theme.status-warning;
+                                                border-color: CS2Theme.border-subtle;
 
-                                                HorizontalLayout {
-                                                    padding-left: CS2Theme.space-8;
-                                                    padding-right: CS2Theme.space-8;
-                                                    Text {
-                                                        text: @tr("EM BREVE");
-                                                        font-size: 9px;
-                                                        font-weight: 800;
-                                                        letter-spacing: 0.4px;
-                                                        color: CS2Theme.status-warning;
-                                                        vertical-alignment: center;
-                                                    }
+                                                Path {
+                                                    width: 15px;
+                                                    height: 15px;
+                                                    viewbox-width: 24;
+                                                    viewbox-height: 24;
+                                                    stroke: CS2Theme.accent-primary;
+                                                    stroke-width: 2px;
+                                                    commands: "M 4 8 L 20 8 M 16 4 L 20 8 L 16 12 M 20 16 L 4 16 M 8 12 L 4 16 L 8 20";
+                                                    x: (parent.width - self.width) / 2;
+                                                    y: (parent.height - self.height) / 2;
                                                 }
                                             }
                                         }
 
                                         Text {
-                                            text: @tr("Miras, resolução esticada (4:3) e sensibilidade dos principais profissionais.");
+                                            text: @tr("Converta sua sensibilidade do Valorant, Rainbow Six, CrossFire, PUBG ou Fortnite para o CS2.");
                                             font-size: CS2Theme.font-size-body;
                                             color: CS2Theme.text-secondary;
                                             wrap: word-wrap;
@@ -1518,17 +1532,17 @@ export component MainWindow inherits Window {
                                         background: touch1.has-hover ? CS2Theme.bg-canvas : CS2Theme.bg-elevated;
                                         border-radius: CS2Theme.radius-control;
                                         border-width: CS2Theme.border-thin;
-                                        border-color: touch1.has-hover ? CS2Theme.status-warning : CS2Theme.border-subtle;
+                                        border-color: touch1.has-hover ? CS2Theme.accent-primary : CS2Theme.border-subtle;
                                         animate background { duration: 100ms; }
 
                                         HorizontalLayout {
                                             alignment: center;
                                             Text {
-                                                text: @tr("BAIXAR .CFG PRO");
+                                                text: @tr("CALCULAR SENS");
                                                 font-size: CS2Theme.font-size-meta;
                                                 font-weight: 800;
                                                 letter-spacing: 0.4px;
-                                                color: touch1.has-hover ? CS2Theme.status-warning : CS2Theme.text-secondary;
+                                                color: touch1.has-hover ? CS2Theme.accent-primary : CS2Theme.text-primary;
                                                 vertical-alignment: center;
                                             }
                                         }
@@ -1536,8 +1550,11 @@ export component MainWindow inherits Window {
                                         touch1 := TouchArea {
                                             mouse-cursor: pointer;
                                             clicked => {
-                                                root.status-message = @tr("Abrindo catálogo de configs profissionais...");
-                                                root.card-action-clicked("pro_cfg");
+                                                root.show-binds-view = false;
+                                                root.show-crosshair-view = false;
+                                                root.show-sensitivity-view = true;
+                                                root.status-message = @tr("Abrindo conversor de sensibilidade...");
+                                                root.card-action-clicked("sensitivity_converter");
                                             }
                                         }
                                     }
@@ -1591,6 +1608,16 @@ export component MainWindow inherits Window {
                     show-back-button: true;
                     back-clicked => {
                         root.close-crosshair-view();
+                        root.status-message = @tr("Visualizando Painel Geral");
+                    }
+                }
+
+                // 2.3 View Interna: Conversor de Sensibilidade
+                if root.active-tab == 0 && root.show-sensitivity-view : SensitivityView {
+                    width: 100%;
+                    height: 100%;
+                    back-clicked => {
+                        root.close-sensitivity-view();
                         root.status-message = @tr("Visualizando Painel Geral");
                     }
                 }
@@ -3796,7 +3823,7 @@ export component MainWindow inherits Window {
     }
 
     // Popup flutuante adaptativo para descrições da aba Otimizações
-    if root.opt-tooltip-visible && !root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
+    if root.opt-tooltip-visible && !root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-sensitivity-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
         z: 40;
         property <length> content-left-x: root.active-sidebar-width + 16px;
         property <length> content-right-x: max(content-left-x, root.width - self.width - 16px);
@@ -3842,14 +3869,14 @@ export component MainWindow inherits Window {
     }
 
     // Overlay do Dropdown de seleção da CFG preferida na aba Otimizações
-    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : TouchArea {
+    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-sensitivity-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : TouchArea {
         z: 50;
         clicked => {
             root.cfg-dropdown-open = false;
         }
     }
 
-    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
+    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-sensitivity-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
         z: 55;
         property <length> drop-h: root.available-cfg-files.length == 0
             ? 112px
@@ -4370,6 +4397,7 @@ export component MainWindow inherits Window {
             root.show-no-profile-modal = false;
             root.close-binds-view();
             root.close-crosshair-view();
+            root.close-sensitivity-view();
             root.active-tab = 1;
             root.status-message = @tr("Ajustes Avançados de Hardware");
         }
@@ -4417,6 +4445,7 @@ export component MainWindow inherits Window {
             root.auto-optimize-is-restore = false;
             root.close-binds-view();
             root.close-crosshair-view();
+            root.close-sensitivity-view();
             root.active-tab = 0;
             root.status-message = @tr("Iniciando Counter-Strike 2 pela Steam com perfil otimizado...");
             root.is-launching = true;

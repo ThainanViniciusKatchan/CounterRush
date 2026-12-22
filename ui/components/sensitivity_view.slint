@@ -1,0 +1,772 @@
+import { ScrollView } from "std-widgets.slint";
+import { CS2Theme } from "../theme.slint";
+import { ScrollableTextInput } from "scrollable_text_input.slint";
+import { TweakSwitch } from "tweak_switch.slint";
+
+export global SensitivityState {
+    in-out property <int> source-game-index: 0;
+    in-out property <string> source-sens-text: "0.40";
+    in-out property <string> source-dpi-text: "800";
+    in-out property <string> target-dpi-text: "800";
+    in-out property <bool> same-dpi: true;
+    in-out property <string> r6-multiplier-text: "0.02";
+
+    in-out property <bool> has-result: true;
+    in-out property <string> cs2-sens-display: "1.2727";
+    in-out property <string> cs2-edpi-display: "1018";
+    in-out property <string> cm-360-display: "40.82 cm";
+    in-out property <string> in-360-display: "16.07 in";
+    in-out property <string> console-command: "sensitivity 1.2727";
+    in-out property <string> sens-input-hint: "";
+    in-out property <string> game-note: "";
+    in-out property <string> error-message: "";
+    in-out property <string> feedback-message: "";
+    in-out property <bool> feedback-is-error: false;
+
+    callback game-selected(int);
+    callback inputs-changed();
+    callback dpi-preset-clicked(string);
+    callback same-dpi-toggled(bool);
+    callback copy-command-clicked();
+}
+
+component GameChip inherits Rectangle {
+    in property <int> game-index;
+    in property <string> label;
+    in property <bool> active: false;
+    callback selected(int);
+
+    height: 38px;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    border-radius: CS2Theme.radius-control;
+    background: root.active
+        ? CS2Theme.accent-primary
+        : (touch.has-hover ? CS2Theme.bg-canvas : CS2Theme.bg-elevated);
+    animate background { duration: 100ms; }
+
+    HorizontalLayout {
+        padding-left: CS2Theme.space-8;
+        padding-right: CS2Theme.space-8;
+        alignment: center;
+
+        Text {
+            text: root.label;
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 900;
+            letter-spacing: 0.3px;
+            color: root.active ? CS2Theme.text-on-accent : CS2Theme.text-primary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.selected(root.game-index);
+        }
+    }
+}
+
+component DpiChip inherits Rectangle {
+    in property <string> dpi-value;
+    in property <bool> active: false;
+    callback clicked(string);
+
+    height: 36px;
+    min-width: 56px;
+    horizontal-stretch: 1;
+    border-radius: CS2Theme.radius-control;
+    background: root.active
+        ? CS2Theme.accent-primary
+        : (touch.has-hover ? CS2Theme.bg-canvas : CS2Theme.bg-elevated);
+    animate background { duration: 100ms; }
+
+    HorizontalLayout {
+        padding-left: CS2Theme.space-8;
+        padding-right: CS2Theme.space-8;
+        alignment: center;
+
+        Text {
+            text: root.dpi-value;
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 900;
+            color: root.active ? CS2Theme.text-on-accent : CS2Theme.text-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked(root.dpi-value);
+        }
+    }
+}
+
+component NumericField inherits VerticalLayout {
+    in property <string> label;
+    in property <string> hint: "";
+    in property <string> placeholder: "";
+    in-out property <string> text: "";
+    callback edited(string);
+
+    spacing: 6px;
+
+    HorizontalLayout {
+        alignment: space-between;
+        spacing: CS2Theme.space-8;
+
+        Text {
+            text: root.label;
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            color: CS2Theme.text-secondary;
+            vertical-alignment: center;
+        }
+
+        if root.hint != "" : Text {
+            text: root.hint;
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 600;
+            color: CS2Theme.text-muted;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    Rectangle {
+        height: 40px;
+        background: CS2Theme.bg-canvas;
+        border-radius: CS2Theme.radius-control;
+        border-width: CS2Theme.border-thin;
+        border-color: field-input.has-focus ? CS2Theme.accent-primary : CS2Theme.border-subtle;
+        animate border-color { duration: 100ms; }
+        clip: true;
+
+        HorizontalLayout {
+            padding-left: CS2Theme.space-16;
+            padding-right: CS2Theme.space-16;
+
+            field-input := ScrollableTextInput {
+                text <=> root.text;
+                placeholder-text: root.placeholder;
+                placeholder-opacity: 0.75;
+                font-size: CS2Theme.font-size-body;
+                font-weight: 700;
+                placeholder-font-size: CS2Theme.font-size-meta;
+                text-color: CS2Theme.text-primary;
+                edited(val) => {
+                    root.edited(val);
+                }
+            }
+        }
+    }
+}
+
+component MetricTile inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <color> value-color: CS2Theme.text-primary;
+
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    height: max(76px, tile-content.preferred-height);
+    background: CS2Theme.bg-canvas;
+    border-radius: CS2Theme.radius-control;
+    border-width: CS2Theme.border-thin;
+    border-color: CS2Theme.border-subtle;
+
+    tile-content := VerticalLayout {
+        padding-left: CS2Theme.space-8;
+        padding-right: CS2Theme.space-8;
+        padding-top: CS2Theme.space-16;
+        padding-bottom: CS2Theme.space-16;
+        spacing: CS2Theme.space-4;
+        alignment: center;
+
+        Text {
+            text: root.label;
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: CS2Theme.text-muted;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+
+        Text {
+            text: root.value;
+            font-size: CS2Theme.font-size-section;
+            font-weight: 800;
+            color: root.value-color;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+component InputPanel inherits Rectangle {
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    background: CS2Theme.bg-surface;
+    border-radius: CS2Theme.radius-card;
+    border-width: CS2Theme.border-thin;
+    border-color: CS2Theme.border-subtle;
+
+    VerticalLayout {
+        padding: CS2Theme.space-24;
+        spacing: CS2Theme.space-16;
+
+        VerticalLayout {
+            spacing: CS2Theme.space-8;
+
+            Text {
+                text: @tr("JOGO DE ORIGEM");
+                font-size: CS2Theme.font-size-meta;
+                font-weight: 800;
+                letter-spacing: 0.5px;
+                color: CS2Theme.text-secondary;
+            }
+
+            VerticalLayout {
+                spacing: CS2Theme.space-8;
+
+                HorizontalLayout {
+                    spacing: CS2Theme.space-8;
+
+                    GameChip {
+                        game-index: 0;
+                        label: "Valorant";
+                        active: SensitivityState.source-game-index == 0;
+                        selected(idx) => {
+                            SensitivityState.source-game-index = idx;
+                            SensitivityState.game-selected(idx);
+                        }
+                    }
+
+                    GameChip {
+                        game-index: 1;
+                        label: "Rainbow Six";
+                        active: SensitivityState.source-game-index == 1;
+                        selected(idx) => {
+                            SensitivityState.source-game-index = idx;
+                            SensitivityState.game-selected(idx);
+                        }
+                    }
+
+                    GameChip {
+                        game-index: 2;
+                        label: "CrossFire";
+                        active: SensitivityState.source-game-index == 2;
+                        selected(idx) => {
+                            SensitivityState.source-game-index = idx;
+                            SensitivityState.game-selected(idx);
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: CS2Theme.space-8;
+
+                    GameChip {
+                        game-index: 3;
+                        label: "PUBG";
+                        active: SensitivityState.source-game-index == 3;
+                        selected(idx) => {
+                            SensitivityState.source-game-index = idx;
+                            SensitivityState.game-selected(idx);
+                        }
+                    }
+
+                    GameChip {
+                        game-index: 4;
+                        label: "Fortnite";
+                        active: SensitivityState.source-game-index == 4;
+                        selected(idx) => {
+                            SensitivityState.source-game-index = idx;
+                            SensitivityState.game-selected(idx);
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: CS2Theme.border-subtle;
+        }
+
+        NumericField {
+            label: @tr("SENSIBILIDADE ATUAL");
+            hint: SensitivityState.sens-input-hint;
+            placeholder: "0.40";
+            text <=> SensitivityState.source-sens-text;
+            edited(_) => {
+                SensitivityState.inputs-changed();
+            }
+        }
+
+        if SensitivityState.source-game-index == 1 : NumericField {
+            label: @tr("MULTIPLICADOR (.INI)");
+            hint: "MouseSensitivityMultiplierUnit";
+            placeholder: "0.02";
+            text <=> SensitivityState.r6-multiplier-text;
+            edited(_) => {
+                SensitivityState.inputs-changed();
+            }
+        }
+
+        VerticalLayout {
+            spacing: CS2Theme.space-8;
+
+            NumericField {
+                label: @tr("DPI DO MOUSE (ORIGEM)");
+                hint: @tr("Padrão: 800");
+                placeholder: "800";
+                text <=> SensitivityState.source-dpi-text;
+                edited(_) => {
+                    SensitivityState.inputs-changed();
+                }
+            }
+
+            HorizontalLayout {
+                spacing: CS2Theme.space-8;
+
+                DpiChip {
+                    dpi-value: "400";
+                    active: SensitivityState.source-dpi-text == "400";
+                    clicked(v) => {
+                        SensitivityState.source-dpi-text = v;
+                        SensitivityState.dpi-preset-clicked(v);
+                    }
+                }
+
+                DpiChip {
+                    dpi-value: "800";
+                    active: SensitivityState.source-dpi-text == "800";
+                    clicked(v) => {
+                        SensitivityState.source-dpi-text = v;
+                        SensitivityState.dpi-preset-clicked(v);
+                    }
+                }
+
+                DpiChip {
+                    dpi-value: "1600";
+                    active: SensitivityState.source-dpi-text == "1600";
+                    clicked(v) => {
+                        SensitivityState.source-dpi-text = v;
+                        SensitivityState.dpi-preset-clicked(v);
+                    }
+                }
+
+                DpiChip {
+                    dpi-value: "3200";
+                    active: SensitivityState.source-dpi-text == "3200";
+                    clicked(v) => {
+                        SensitivityState.source-dpi-text = v;
+                        SensitivityState.dpi-preset-clicked(v);
+                    }
+                }
+            }
+        }
+
+        TweakSwitch {
+            card-height: 54px;
+            label: @tr("Mesmo DPI no CS2");
+            info: @tr("Mantém a mesma sensibilidade física do mouse");
+            checked: SensitivityState.same-dpi;
+            show-inline-tooltip: false;
+            auto-toggle: false;
+            toggled(new-val) => {
+                SensitivityState.same-dpi = new-val;
+                SensitivityState.same-dpi-toggled(new-val);
+            }
+        }
+
+        if !SensitivityState.same-dpi : NumericField {
+            label: @tr("DPI NO CS2");
+            hint: @tr("Destino");
+            placeholder: "800";
+            text <=> SensitivityState.target-dpi-text;
+            edited(_) => {
+                SensitivityState.inputs-changed();
+            }
+        }
+
+        if SensitivityState.game-note != "" : Rectangle {
+            background: CS2Theme.bg-elevated;
+            border-radius: CS2Theme.radius-control;
+            border-width: CS2Theme.border-thin;
+            border-color: CS2Theme.border-subtle;
+
+            VerticalLayout {
+                padding: CS2Theme.space-16;
+                spacing: 4px;
+
+                Text {
+                    text: @tr("NOTA TÉCNICA");
+                    font-size: CS2Theme.font-size-meta;
+                    font-weight: 800;
+                    letter-spacing: 0.4px;
+                    color: CS2Theme.status-warning;
+                }
+
+                Text {
+                    text: SensitivityState.game-note;
+                    font-size: CS2Theme.font-size-meta;
+                    font-weight: 500;
+                    color: CS2Theme.text-secondary;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}
+
+component OutputPanel inherits Rectangle {
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    background: CS2Theme.bg-surface;
+    border-radius: CS2Theme.radius-card;
+    border-width: CS2Theme.border-thin;
+    border-color: CS2Theme.border-subtle;
+
+    VerticalLayout {
+        padding: CS2Theme.space-24;
+        spacing: CS2Theme.space-16;
+        alignment: start;
+
+        Text {
+            text: @tr("SENSIBILIDADE RECOMENDADA NO CS2");
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            color: CS2Theme.text-secondary;
+        }
+
+        Rectangle {
+            background: CS2Theme.bg-canvas;
+            border-radius: CS2Theme.radius-card;
+            border-width: CS2Theme.border-thin;
+            border-color: SensitivityState.has-result ? CS2Theme.accent-primary : CS2Theme.status-danger;
+
+            VerticalLayout {
+                padding: CS2Theme.space-24;
+                spacing: CS2Theme.space-8;
+                alignment: center;
+
+                Text {
+                    text: SensitivityState.has-result ? SensitivityState.cs2-sens-display : "—";
+                    font-size: CS2Theme.font-size-kpi;
+                    font-weight: 800;
+                    color: SensitivityState.has-result ? CS2Theme.accent-primary : CS2Theme.status-danger;
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: SensitivityState.has-result
+                        ? @tr("Valor equivalente para manter sua memória muscular (cm/360°).")
+                        : @tr("Corrija os valores ao lado para calcular sua sensibilidade.");
+                    font-size: CS2Theme.font-size-meta;
+                    font-weight: 600;
+                    color: CS2Theme.text-secondary;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        if !SensitivityState.has-result && SensitivityState.error-message != "" : Rectangle {
+            background: CS2Theme.status-danger;
+            border-radius: CS2Theme.radius-control;
+
+            VerticalLayout {
+                padding-left: CS2Theme.space-16;
+                padding-right: CS2Theme.space-16;
+                padding-top: CS2Theme.space-8;
+                padding-bottom: CS2Theme.space-8;
+
+                Text {
+                    text: SensitivityState.error-message;
+                    font-size: CS2Theme.font-size-meta;
+                    font-weight: 800;
+                    color: CS2Theme.text-on-accent;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: CS2Theme.space-8;
+
+            MetricTile {
+                label: @tr("eDPI CS2");
+                value: SensitivityState.has-result ? SensitivityState.cs2-edpi-display : "—";
+            }
+
+            MetricTile {
+                label: @tr("cm / 360°");
+                value: SensitivityState.has-result ? SensitivityState.cm-360-display : "—";
+                value-color: SensitivityState.has-result ? CS2Theme.status-success : CS2Theme.text-primary;
+            }
+
+            MetricTile {
+                label: @tr("pol / 360°");
+                value: SensitivityState.has-result ? SensitivityState.in-360-display : "—";
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: CS2Theme.border-subtle;
+        }
+
+        VerticalLayout {
+            spacing: CS2Theme.space-8;
+
+            Text {
+                text: @tr("COMANDO DE CONSOLE CS2");
+                font-size: CS2Theme.font-size-meta;
+                font-weight: 800;
+                letter-spacing: 0.5px;
+                color: CS2Theme.text-secondary;
+            }
+
+            Rectangle {
+                height: 44px;
+                background: CS2Theme.bg-canvas;
+                border-radius: CS2Theme.radius-control;
+                border-width: CS2Theme.border-thin;
+                border-color: CS2Theme.border-subtle;
+
+                HorizontalLayout {
+                    padding-left: CS2Theme.space-16;
+                    padding-right: CS2Theme.space-16;
+                    alignment: start;
+
+                    Text {
+                        text: SensitivityState.has-result ? SensitivityState.console-command : "sensitivity —";
+                        font-size: CS2Theme.font-size-body;
+                        font-weight: 700;
+                        color: SensitivityState.has-result ? CS2Theme.text-primary : CS2Theme.text-muted;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            Rectangle {
+                height: CS2Theme.button-height;
+                border-radius: CS2Theme.radius-control;
+                background: !SensitivityState.has-result
+                    ? CS2Theme.bg-elevated
+                    : (copy-touch.has-hover ? CS2Theme.accent-hover : CS2Theme.accent-primary);
+                animate background { duration: 100ms; }
+
+                HorizontalLayout {
+                    padding-left: CS2Theme.space-16;
+                    padding-right: CS2Theme.space-16;
+                    alignment: center;
+
+                    Text {
+                        text: @tr("COPIAR COMANDO");
+                        font-size: CS2Theme.font-size-meta;
+                        font-weight: 900;
+                        letter-spacing: 0.5px;
+                        color: SensitivityState.has-result ? CS2Theme.text-on-accent : CS2Theme.text-muted;
+                        vertical-alignment: center;
+                    }
+                }
+
+                copy-touch := TouchArea {
+                    enabled: SensitivityState.has-result;
+                    mouse-cursor: SensitivityState.has-result ? pointer : default;
+                    clicked => {
+                        if SensitivityState.has-result {
+                            SensitivityState.copy-command-clicked();
+                        }
+                    }
+                }
+            }
+
+            if SensitivityState.feedback-message != "" : Rectangle {
+                background: SensitivityState.feedback-is-error ? CS2Theme.status-danger : CS2Theme.status-success;
+                border-radius: CS2Theme.radius-control;
+
+                VerticalLayout {
+                    padding-left: CS2Theme.space-16;
+                    padding-right: CS2Theme.space-16;
+                    padding-top: CS2Theme.space-8;
+                    padding-bottom: CS2Theme.space-8;
+
+                    Text {
+                        text: SensitivityState.feedback-message;
+                        font-size: CS2Theme.font-size-meta;
+                        font-weight: 800;
+                        color: CS2Theme.text-on-accent;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SensitivityView inherits Rectangle {
+    background: CS2Theme.bg-canvas;
+    clip: true;
+
+    callback back-clicked();
+
+    property <bool> is-wide: root.width >= 960px;
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        spacing: 0px;
+
+        // Cabeçalho interno no padrão de CrosshairView / BindsView
+        Rectangle {
+            height: 60px;
+            background: CS2Theme.bg-surface;
+
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                width: parent.width;
+                background: CS2Theme.border-subtle;
+            }
+
+            HorizontalLayout {
+                padding-left: CS2Theme.space-24;
+                padding-right: CS2Theme.space-24;
+                spacing: CS2Theme.space-16;
+                alignment: start;
+
+                VerticalLayout {
+                    alignment: center;
+
+                    Rectangle {
+                        height: 36px;
+                        border-radius: CS2Theme.radius-control;
+                        background: back-touch.has-hover ? CS2Theme.bg-canvas : CS2Theme.bg-elevated;
+                        border-width: CS2Theme.border-thin;
+                        border-color: back-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
+                        animate background { duration: 100ms; }
+                        animate border-color { duration: 100ms; }
+
+                        HorizontalLayout {
+                            padding-left: CS2Theme.space-8;
+                            padding-right: CS2Theme.space-16;
+                            spacing: CS2Theme.space-8;
+
+                            VerticalLayout {
+                                alignment: center;
+                                Path {
+                                    width: 10px;
+                                    height: 10px;
+                                    viewbox-width: 12;
+                                    viewbox-height: 12;
+                                    stroke: back-touch.has-hover ? CS2Theme.accent-primary : CS2Theme.text-primary;
+                                    stroke-width: 1.9px;
+                                    commands: "M 7.5 1.5 L 3 6 L 7.5 10.5 M 3.5 6 L 11 6";
+                                }
+                            }
+
+                            Text {
+                                text: @tr("Voltar");
+                                font-size: CS2Theme.font-size-body;
+                                font-weight: 700;
+                                color: CS2Theme.text-primary;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        back-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.back-clicked();
+                            }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 1px;
+                        height: 18px;
+                        background: CS2Theme.border-subtle;
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    Path {
+                        width: 18px;
+                        height: 18px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        stroke: CS2Theme.accent-primary;
+                        stroke-width: 2px;
+                        commands: "M 4 8 L 20 8 M 16 4 L 20 8 L 16 12 M 20 16 L 4 16 M 8 12 L 4 16 L 8 20";
+                    }
+                }
+
+                Text {
+                    text: @tr("CONVERSOR DE SENSIBILIDADE");
+                    font-size: CS2Theme.font-size-section;
+                    font-weight: 800;
+                    letter-spacing: 0.5px;
+                    color: CS2Theme.text-primary;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+
+        sens-scroll := ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+
+            VerticalLayout {
+                width: sens-scroll.visible-width;
+                padding: CS2Theme.space-24;
+                spacing: CS2Theme.space-16;
+                alignment: start;
+
+                Text {
+                    text: @tr("Converta sua sensibilidade do Valorant, Rainbow Six, CrossFire, PUBG ou Fortnite para manter o mesmo cm/360° no CS2.");
+                    font-size: CS2Theme.font-size-body;
+                    color: CS2Theme.text-secondary;
+                    wrap: word-wrap;
+                }
+
+                if root.is-wide : HorizontalLayout {
+                    spacing: CS2Theme.space-16;
+                    alignment: stretch;
+
+                    InputPanel { }
+                    OutputPanel { }
+                }
+
+                if !root.is-wide : VerticalLayout {
+                    spacing: CS2Theme.space-16;
+
+                    InputPanel { }
+                    OutputPanel { }
+                }
+            }
+        }
+    }
+}

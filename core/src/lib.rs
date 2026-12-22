@@ -30,6 +30,13 @@ pub use bind_catalog::{
 };
 pub mod binds;
 pub mod crosshair;
+pub mod sensitivity;
+pub use sensitivity::{
+    calculate_cs2_sensitivity, format_cs2_sensitivity, parse_positive_f64,
+    parse_sensitivity_input, SensitivityInput, SensitivityResult, SensitivityValidationError,
+    SourceGame, CROSSFIRE_YAW, CS2_YAW, FORTNITE_YAW_PER_PERCENT, R6_BASE_YAW,
+    R6_DEFAULT_MULTIPLIER, VALORANT_YAW,
+};
 pub use crosshair::{
     format_crosshair_cfg, format_crosshair_console_oneline, parse_crosshair_from_cfg,
     render_crosshair_preview, save_crosshair_to_cfg_with_local_fallback,

@@ -1056,3 +1056,78 @@ msgstr "Sem perfil"
 
 msgid "SISTEMA PRONTO"
 msgstr "SISTEMA PRONTO"
+
+msgid "Conversor de Sens"
+msgstr "Conversor de Sens"
+
+msgid "CONVERSOR DE SENS"
+msgstr "CONVERSOR DE SENS"
+
+msgid "Converta sua sensibilidade do Valorant, Rainbow Six, CrossFire, PUBG ou Fortnite para o CS2."
+msgstr "Converta sua sensibilidade do Valorant, Rainbow Six, CrossFire, PUBG ou Fortnite para o CS2."
+
+msgid "CALCULAR SENS"
+msgstr "CALCULAR SENS"
+
+msgid "Abrindo conversor de sensibilidade..."
+msgstr "Abrindo conversor de sensibilidade..."
+
+msgid "JOGO DE ORIGEM"
+msgstr "JOGO DE ORIGEM"
+
+msgid "SENSIBILIDADE ATUAL"
+msgstr "SENSIBILIDADE ATUAL"
+
+msgid "MULTIPLICADOR (.INI)"
+msgstr "MULTIPLICADOR (.INI)"
+
+msgid "DPI DO MOUSE (ORIGEM)"
+msgstr "DPI DO MOUSE (ORIGEM)"
+
+msgid "Padrão: 800"
+msgstr "Padrão: 800"
+
+msgid "Mesmo DPI no CS2"
+msgstr "Mesmo DPI no CS2"
+
+msgid "Mantém a mesma sensibilidade física do mouse"
+msgstr "Mantém a mesma sensibilidade física do mouse"
+
+msgid "DPI NO CS2"
+msgstr "DPI NO CS2"
+
+msgid "Destino"
+msgstr "Destino"
+
+msgid "NOTA TÉCNICA"
+msgstr "NOTA TÉCNICA"
+
+msgid "SENSIBILIDADE RECOMENDADA NO CS2"
+msgstr "SENSIBILIDADE RECOMENDADA NO CS2"
+
+msgid "Valor equivalente para manter sua memória muscular (cm/360°)."
+msgstr "Valor equivalente para manter sua memória muscular (cm/360°)."
+
+msgid "Corrija os valores ao lado para calcular sua sensibilidade."
+msgstr "Corrija os valores ao lado para calcular sua sensibilidade."
+
+msgid "eDPI CS2"
+msgstr "eDPI CS2"
+
+msgid "cm / 360°"
+msgstr "cm / 360°"
+
+msgid "pol / 360°"
+msgstr "pol / 360°"
+
+msgid "COMANDO DE CONSOLE CS2"
+msgstr "COMANDO DE CONSOLE CS2"
+
+msgid "COPIAR COMANDO"
+msgstr "COPIAR COMANDO"
+
+msgid "CONVERSOR DE SENSIBILIDADE"
+msgstr "CONVERSOR DE SENSIBILIDADE"
+
+msgid "Converta sua sensibilidade do Valorant, Rainbow Six, CrossFire, PUBG ou Fortnite para manter o mesmo cm/360° no CS2."
+msgstr "Converta sua sensibilidade do Valorant, Rainbow Six, CrossFire, PUBG ou Fortnite para manter o mesmo cm/360° no CS2."

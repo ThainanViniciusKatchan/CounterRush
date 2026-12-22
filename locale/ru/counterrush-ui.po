@@ -1056,3 +1056,78 @@ msgstr "Без профиля"
 
 msgid "SISTEMA PRONTO"
 msgstr "СИСТЕМА ГОТОВА"
+
+msgid "Conversor de Sens"
+msgstr "Конвертер сенсы"
+
+msgid "CONVERSOR DE SENS"
+msgstr "КОНВЕРТЕР СЕНСЫ"
+
+msgid "Converta sua sensibilidade do Valorant, Rainbow Six, CrossFire, PUBG ou Fortnite para o CS2."
+msgstr "Конвертируйте чувствительность из Valorant, Rainbow Six, CrossFire, PUBG или Fortnite в CS2."
+
+msgid "CALCULAR SENS"
+msgstr "РАССЧИТАТЬ СЕНСУ"
+
+msgid "Abrindo conversor de sensibilidade..."
+msgstr "Открытие конвертера чувствительности..."
+
+msgid "JOGO DE ORIGEM"
+msgstr "ИСХОДНАЯ ИГРА"
+
+msgid "SENSIBILIDADE ATUAL"
+msgstr "ТЕКУЩАЯ ЧУВСТВИТЕЛЬНОСТЬ"
+
+msgid "MULTIPLICADOR (.INI)"
+msgstr "МНОЖИТЕЛЬ (.INI)"
+
+msgid "DPI DO MOUSE (ORIGEM)"
+msgstr "DPI МЫШИ (ИСХОДНЫЙ)"
+
+msgid "Padrão: 800"
+msgstr "По умолч.: 800"
+
+msgid "Mesmo DPI no CS2"
+msgstr "Тот же DPI в CS2"
+
+msgid "Mantém a mesma sensibilidade física do mouse"
+msgstr "Сохраняет ту же физическую чувствительность мыши"
+
+msgid "DPI NO CS2"
+msgstr "DPI В CS2"
+
+msgid "Destino"
+msgstr "Цель"
+
+msgid "NOTA TÉCNICA"
+msgstr "ТЕХНИЧЕСКОЕ ПРИМЕЧАНИЕ"
+
+msgid "SENSIBILIDADE RECOMENDADA NO CS2"
+msgstr "РЕКОМЕНДУЕМАЯ СЕНСА В CS2"
+
+msgid "Valor equivalente para manter sua memória muscular (cm/360°)."
+msgstr "Эквивалентное значение для сохранения мышечной памяти (cm/360°)."
+
+msgid "Corrija os valores ao lado para calcular sua sensibilidade."
+msgstr "Исправьте значения слева для расчёта чувствительности."
+
+msgid "eDPI CS2"
+msgstr "eDPI CS2"
+
+msgid "cm / 360°"
+msgstr "см / 360°"
+
+msgid "pol / 360°"
+msgstr "дюйм / 360°"
+
+msgid "COMANDO DE CONSOLE CS2"
+msgstr "КОМАНДА КОНСОЛИ CS2"
+
+msgid "COPIAR COMANDO"
+msgstr "КОПИРОВАТЬ КОМАНДУ"
+
+msgid "CONVERSOR DE SENSIBILIDADE"
+msgstr "КОНВЕРТЕР ЧУВСТВИТЕЛЬНОСТИ"
+
+msgid "Converta sua sensibilidade do Valorant, Rainbow Six, CrossFire, PUBG ou Fortnite para manter o mesmo cm/360° no CS2."
+msgstr "Конвертируйте чувствительность из Valorant, Rainbow Six, CrossFire, PUBG или Fortnite с сохранением cm/360° в CS2."

@@ -2057,6 +2057,111 @@ fn run_main_window_matrix_for_locale(
             }
         }
 
+        // 10.1 SensitivityView dentro do MainWindow (Valorant, R6S + DPI separado, erro/feedback)
+        {
+            let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
+            ui.show().unwrap();
+            ui.set_show_sensitivity_view(true);
+            let s = ui.global::<SensitivityState>();
+            s.set_source_game_index(0);
+            s.set_source_sens_text("0.40".into());
+            s.set_source_dpi_text("800".into());
+            s.set_target_dpi_text("800".into());
+            s.set_same_dpi(true);
+            s.set_has_result(true);
+            s.set_cs2_sens_display("1.2727".into());
+            s.set_cs2_edpi_display("1018".into());
+            s.set_cm_360_display("40.82 cm".into());
+            s.set_in_360_display("16.07 in".into());
+            s.set_console_command("sensitivity 1.2727".into());
+            s.set_sens_input_hint("Ex: 0.40".into());
+            s.set_game_note(
+                "Usa o yaw exato do Valorant (0.07°/count) em relação ao CS2 (0.022°/count) para manter o mesmo cm/360°.".into(),
+            );
+            check_scene!(
+                ui,
+                w,
+                h,
+                ScenarioMeta {
+                    name: &format!("{locale}@{w}x{h}/sensitivity_valorant"),
+                    win_w: w,
+                    win_h: h,
+                    has_shell: true,
+                    has_modal_or_overlay: false,
+                    allow_crosshair_swatches: false,
+                    expect_accent_cta_pixels: true,
+                }
+            );
+        }
+
+        {
+            let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
+            ui.show().unwrap();
+            ui.set_show_sensitivity_view(true);
+            let s = ui.global::<SensitivityState>();
+            s.set_source_game_index(1);
+            s.set_source_sens_text("10".into());
+            s.set_r6_multiplier_text("0.02".into());
+            s.set_source_dpi_text("800".into());
+            s.set_target_dpi_text("1600".into());
+            s.set_same_dpi(false);
+            s.set_has_result(true);
+            s.set_cs2_sens_display("1.3022".into());
+            s.set_cs2_edpi_display("2083".into());
+            s.set_cm_360_display("19.95 cm".into());
+            s.set_in_360_display("7.85 in".into());
+            s.set_console_command("sensitivity 1.3022".into());
+            s.set_sens_input_hint("Slider inteiro (ex: 10)".into());
+            s.set_game_note(
+                "Usa o yaw base do R6S (0.00573°/count no multiplicador 0.02). Ajuste o multiplicador se você alterou o GameSettings.ini.".into(),
+            );
+            s.set_feedback_is_error(false);
+            s.set_feedback_message("Copiado para a área de transferência: sensitivity 1.3022".into());
+            check_scene!(
+                ui,
+                w,
+                h,
+                ScenarioMeta {
+                    name: &format!("{locale}@{w}x{h}/sensitivity_r6_custom_dpi"),
+                    win_w: w,
+                    win_h: h,
+                    has_shell: true,
+                    has_modal_or_overlay: false,
+                    allow_crosshair_swatches: false,
+                    expect_accent_cta_pixels: true,
+                }
+            );
+        }
+
+        {
+            let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
+            ui.show().unwrap();
+            ui.set_show_sensitivity_view(true);
+            let s = ui.global::<SensitivityState>();
+            s.set_source_game_index(3);
+            s.set_source_sens_text("150".into());
+            s.set_has_result(false);
+            s.set_error_message("No PUBG, informe um valor entre 0 e 100.".into());
+            s.set_sens_input_hint("Slider geral 0–100 (ex: 40)".into());
+            s.set_game_note(
+                "O PUBG usa escala exponencial (0–100) na sensibilidade geral (hip-fire). Diferenças de FOV/ADS podem exigir ajuste fino pelo cm/360°.".into(),
+            );
+            check_scene!(
+                ui,
+                w,
+                h,
+                ScenarioMeta {
+                    name: &format!("{locale}@{w}x{h}/sensitivity_error_state"),
+                    win_w: w,
+                    win_h: h,
+                    has_shell: true,
+                    has_modal_or_overlay: false,
+                    allow_crosshair_swatches: false,
+                    expect_accent_cta_pixels: true,
+                }
+            );
+        }
+
         // 11. Todos os 6 Modais
         for is_grid in [false, true] {
             let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");

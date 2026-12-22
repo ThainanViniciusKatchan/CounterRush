@@ -1056,3 +1056,78 @@ msgstr "No profile"
 
 msgid "SISTEMA PRONTO"
 msgstr "SYSTEM READY"
+
+msgid "Conversor de Sens"
+msgstr "Sens Converter"
+
+msgid "CONVERSOR DE SENS"
+msgstr "SENS CONVERTER"
+
+msgid "Converta sua sensibilidade do Valorant, Rainbow Six, CrossFire, PUBG ou Fortnite para o CS2."
+msgstr "Convert your sensitivity from Valorant, Rainbow Six, CrossFire, PUBG, or Fortnite to CS2."
+
+msgid "CALCULAR SENS"
+msgstr "CONVERT SENS"
+
+msgid "Abrindo conversor de sensibilidade..."
+msgstr "Opening sensitivity converter..."
+
+msgid "JOGO DE ORIGEM"
+msgstr "SOURCE GAME"
+
+msgid "SENSIBILIDADE ATUAL"
+msgstr "CURRENT SENSITIVITY"
+
+msgid "MULTIPLICADOR (.INI)"
+msgstr "MULTIPLIER (.INI)"
+
+msgid "DPI DO MOUSE (ORIGEM)"
+msgstr "MOUSE DPI (SOURCE)"
+
+msgid "Padrão: 800"
+msgstr "Default: 800"
+
+msgid "Mesmo DPI no CS2"
+msgstr "Same DPI in CS2"
+
+msgid "Mantém a mesma sensibilidade física do mouse"
+msgstr "Keeps the same physical mouse sensitivity"
+
+msgid "DPI NO CS2"
+msgstr "CS2 DPI"
+
+msgid "Destino"
+msgstr "Target"
+
+msgid "NOTA TÉCNICA"
+msgstr "TECHNICAL NOTE"
+
+msgid "SENSIBILIDADE RECOMENDADA NO CS2"
+msgstr "RECOMMENDED CS2 SENSITIVITY"
+
+msgid "Valor equivalente para manter sua memória muscular (cm/360°)."
+msgstr "Equivalent value to preserve your muscle memory (cm/360°)."
+
+msgid "Corrija os valores ao lado para calcular sua sensibilidade."
+msgstr "Fix the values on the left to calculate your sensitivity."
+
+msgid "eDPI CS2"
+msgstr "CS2 eDPI"
+
+msgid "cm / 360°"
+msgstr "cm / 360°"
+
+msgid "pol / 360°"
+msgstr "in / 360°"
+
+msgid "COMANDO DE CONSOLE CS2"
+msgstr "CS2 CONSOLE COMMAND"
+
+msgid "COPIAR COMANDO"
+msgstr "COPY COMMAND"
+
+msgid "CONVERSOR DE SENSIBILIDADE"
+msgstr "SENSITIVITY CONVERTER"
+
+msgid "Converta sua sensibilidade do Valorant, Rainbow Six, CrossFire, PUBG ou Fortnite para manter o mesmo cm/360° no CS2."
+msgstr "Convert your sensitivity from Valorant, Rainbow Six, CrossFire, PUBG, or Fortnite to keep the same cm/360° in CS2."
