@@ -144,7 +144,7 @@ fn main() {
             triggered_clone.store(true, Ordering::SeqCst);
         });
 
-        main_window.set_new_optimization_names("Energia da CPU (EPP 0% & C-States)".into());
+        main_window.set_new_optimization_names("Energia da CPU (EPP 0% em Jogo)".into());
         main_window.set_has_new_optimization_available(true);
         main_window.set_show_new_optimization_modal(true);
 
@@ -152,7 +152,7 @@ fn main() {
             "Modal e indicador ficam visíveis quando há novidade",
             main_window.get_has_new_optimization_available()
                 && main_window.get_show_new_optimization_modal()
-                && main_window.get_new_optimization_names() == "Energia da CPU (EPP 0% & C-States)",
+                && main_window.get_new_optimization_names() == "Energia da CPU (EPP 0% em Jogo)",
             "Modal + banner + resumo ativos"
         );
 
@@ -221,15 +221,18 @@ fn main() {
         let main_src = fs::read_to_string(main_path).expect("Falha ao ler main.slint");
 
         check!(
-            "new_optimization_dialog.slint usa caixa sólida #92400e e CS2Theme.accent-orange",
-            dialog_src.contains("background: #92400e;")
-                && dialog_src.contains("CS2Theme.accent-orange"),
-            "Cores sólidas de destaque e CTA presentes"
+            "new_optimization_dialog.slint usa tokens DESIGN.md (status-warning-tint, status-warning e accent-primary)",
+            dialog_src.contains("background: CS2Theme.status-warning-tint;")
+                && dialog_src.contains("CS2Theme.status-warning")
+                && dialog_src.contains("CS2Theme.accent-primary"),
+            "Tokens DESIGN.md de destaque e CTA presentes"
         );
         check!(
-            "new_optimization_dialog.slint não usa border-width nem border-color",
-            !dialog_src.contains("border-width") && !dialog_src.contains("border-color"),
-            "Sem bordas em botões/alertas no diálogo"
+            "new_optimization_dialog.slint usa bordas finas DESIGN.md (CS2Theme.border-thin)",
+            dialog_src.contains("border-width: CS2Theme.border-thin;")
+                && dialog_src.contains("border-color: CS2Theme.status-warning;")
+                && dialog_src.contains("border-radius: CS2Theme.radius-card;"),
+            "Bordas finas e raios DESIGN.md validados no diálogo"
         );
         check!(
             "new_optimization_dialog.slint declara TouchArea bloqueador de fundo antes do card",
@@ -245,10 +248,10 @@ fn main() {
             "Visibilidade estritamente condicional validada"
         );
         check!(
-            "main.slint reutiliza trigger-auto-optimize() nos botões e Banner sólido #92400e",
+            "main.slint reutiliza trigger-auto-optimize() nos botões e Banner com token CS2Theme.status-warning-tint",
             main_src.contains("function trigger-auto-optimize()")
                 && main_src.matches("root.trigger-auto-optimize();").count() >= 4
-                && main_src.contains("background: #92400e;"),
+                && main_src.contains("background: CS2Theme.status-warning-tint;"),
             format!(
                 "Chamadas trigger-auto-optimize(): {}",
                 main_src.matches("root.trigger-auto-optimize();").count()

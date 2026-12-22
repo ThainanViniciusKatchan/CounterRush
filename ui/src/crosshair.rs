@@ -484,7 +484,7 @@ mod tests {
             "Painel deve iniciar sem Criador de Mira aberto"
         );
 
-        crate::tray::setup_tray(&ui, &app_tray, settings_path, false);
+        crate::tray::setup_tray(&ui, &app_tray, settings_path, false, || {});
         wire_crosshair_view(&ui, dirs.clone());
 
         let st = ui.global::<CrosshairState>();

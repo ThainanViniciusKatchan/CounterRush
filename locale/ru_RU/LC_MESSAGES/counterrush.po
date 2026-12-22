@@ -615,8 +615,8 @@ msgstr "Функция '{}' будет доступна в будущем обн
 msgid "Entendido"
 msgstr "Понятно"
 
-msgid "Link oficial do CounterRush copiado para a área de transferência!"
-msgstr "Официальная ссылка CounterRush скопирована в буфер обмена!"
+msgid "Link para compartilhamento copiado com sucesso."
+msgstr "Ссылка для обмена успешно скопирована."
 
 msgid "Encerrar"
 msgstr "Выход"
@@ -986,20 +986,20 @@ msgstr "УДАЛИТЬ ФАЙЛ"
 msgid "Energia CPU"
 msgstr "Питание ЦП"
 
-msgid "EPP 0% & C-States"
-msgstr "EPP 0% и C-States"
+msgid "EPP 0% em Jogo"
+msgstr "EPP 0% в игре"
 
-msgid "Energia da CPU (EPP 0% & C-States)"
-msgstr "Питание ЦП (EPP 0% и C-States)"
+msgid "Energia da CPU (EPP 0% em Jogo)"
+msgstr "Питание ЦП (EPP 0% в игре)"
 
-msgid "Energia da CPU: Define EPP em 0% e desativa sono profundo (C-States) apenas na tomada (AC), preservando a bateria."
-msgstr "Питание ЦП: Устанавливает EPP на 0% и отключает глубокий сон (C-States) только от сети (AC), сохраняя батарею."
+msgid "Energia da CPU: Define EPP em 0% na tomada (AC) somente enquanto o CS2 estiver aberto e reverte automaticamente ao sair do jogo."
+msgstr "Питание ЦП: Устанавливает EPP на 0% от сети (AC) только во время работы CS2 и автоматически возвращает настройки при выходе из игры."
 
-msgid "Energia da CPU: EPP = 0% и sono profundo desativado (AC)."
-msgstr "Питание ЦП: EPP = 0% и глубокий сон отключён (от сети)."
+msgid "Energia da CPU: EPP = 0% (AC) será aplicado automaticamente durante o CS2."
+msgstr "Питание ЦП: EPP = 0% (от сети) будет применяться автоматически во время работы CS2."
 
-msgid "Energia da CPU restaurada ao padrão anterior."
-msgstr "Питание ЦП восстановлено к предыдущему состоянию."
+msgid "Energia da CPU desativada e restaurada ao padrão anterior."
+msgstr "Питание ЦП отключено и восстановлено к предыдущему состоянию."
 
 msgid "NOVA OTIMIZAÇÃO DISPONÍVEL"
 msgstr "ДОСТУПНА НОВАЯ ОПТИМИЗАЦИЯ"
@@ -1027,3 +1027,32 @@ msgstr "Доступна новая оптимизация:"
 
 msgid "Atualiza automaticamente as otimizações do computador para incluir as novidades desta versão."
 msgstr "Автоматически обновляет оптимизации компьютера, включая новинки этой версии."
+
+msgid "Link Copiado!"
+msgstr "Ссылка скопирована!"
+msgid "CS2 Ativo"
+msgstr "CS2 Активен"
+
+msgid "CS2 Offline"
+msgstr "CS2 Не запущен"
+
+msgid "Editor de Binds"
+msgstr "Редактор биндов"
+
+msgid "Editor de Mira"
+msgstr "Редактор прицела"
+
+msgid "MÓDULOS ATIVOS"
+msgstr "АКТИВНЫЕ МОДУЛИ"
+
+msgid "NAVEGAÇÃO"
+msgstr "НАВИГАЦИЯ"
+
+msgid "Selecione o arquivo .cfg (1) para restaurar suas binds ao padrão oficial do CS2."
+msgstr "Выберите файл .cfg (1), чтобы сбросить бинды к стандартным настройкам CS2."
+
+msgid "Sem perfil"
+msgstr "Без профиля"
+
+msgid "SISTEMA PRONTO"
+msgstr "СИСТЕМА ГОТОВА"

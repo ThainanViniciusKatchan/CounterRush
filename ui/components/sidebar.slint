@@ -4,88 +4,156 @@ export component NavButton inherits Rectangle {
     in property <string> text;
     in property <image> icon-src;
     in property <bool> active: false;
+    in property <bool> compact: false;
+    in property <bool> show-badge-dot: false;
     callback clicked();
 
-    height: 44px;
-    background: root.active 
-        ? CS2Theme.accent-orange 
-        : (touch.has-hover ? CS2Theme.bg-card-hover : transparent);
-    border-radius: CS2Theme.radius-sm;
+    height: 40px;
+    background: root.active
+        ? CS2Theme.accent-tint
+        : (touch.has-hover ? CS2Theme.bg-elevated : transparent);
+    border-radius: CS2Theme.radius-control;
     animate background { duration: 100ms; }
 
-    HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 8px;
-        spacing: 8px;
-        alignment: start;
+    // Left active indicator bar
+    if root.active : Rectangle {
+        x: 0px;
+        y: (parent.height - self.height) / 2;
+        width: 3px;
+        height: 22px;
+        border-radius: 1.5px;
+        background: CS2Theme.accent-primary;
+    }
 
+    if root.compact : Rectangle {
         Image {
             source: root.icon-src;
             width: 18px;
             height: 18px;
-            colorize: root.active ? #ffffff : (touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted);
+            colorize: root.active
+                ? CS2Theme.accent-primary
+                : (touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary);
+            x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
+        }
+
+        if root.show-badge-dot : Rectangle {
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
+            x: parent.width - self.width - 8px;
+            y: 8px;
+            background: CS2Theme.status-warning;
+        }
+    }
+
+    if !root.compact : HorizontalLayout {
+        padding-left: CS2Theme.space-16;
+        padding-right: CS2Theme.space-8;
+        spacing: CS2Theme.space-8;
+        alignment: start;
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+
+            Image {
+                source: root.icon-src;
+                width: 18px;
+                height: 18px;
+                colorize: root.active
+                    ? CS2Theme.accent-primary
+                    : (touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary);
+            }
         }
 
         Text {
             text: root.text;
-            color: root.active ? #ffffff : (touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted);
-            font-size: 12px;
-            font-weight: root.active ? 800 : 500;
+            color: root.active
+                ? CS2Theme.accent-primary
+                : (touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary);
+            font-size: CS2Theme.font-size-body;
+            font-weight: root.active ? 700 : 500;
             vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+
+        if root.show-badge-dot : VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Rectangle {
+                width: 7px;
+                height: 7px;
+                border-radius: 3.5px;
+                background: CS2Theme.status-warning;
+            }
+        }
+    }
+
+    // Compact mode floating tooltip on hover
+    if root.compact && touch.has-hover : Rectangle {
+        x: parent.width + 8px;
+        y: (parent.height - self.height) / 2;
+        width: compact-tip-layout.preferred-width;
+        height: 30px;
+        background: CS2Theme.bg-elevated;
+        border-width: CS2Theme.border-thin;
+        border-color: CS2Theme.border-subtle;
+        border-radius: CS2Theme.radius-control;
+        z: 50;
+
+        compact-tip-layout := HorizontalLayout {
+            padding-left: CS2Theme.space-8;
+            padding-right: CS2Theme.space-8;
+            alignment: center;
+
+            Text {
+                text: root.text;
+                font-size: CS2Theme.font-size-meta;
+                font-weight: 700;
+                color: CS2Theme.text-primary;
+                vertical-alignment: center;
+            }
         }
     }
 
     touch := TouchArea {
+        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
 }
 
 export component Sidebar inherits Rectangle {
     in-out property <int> active-tab: 0;
-    in property <string> app-version: "0.20.0";
+    in property <string> app-version: "0.28.0";
+    in property <bool> has-new-optimization-available: false;
+    in property <bool> compact: false;
     callback tab-selected(int);
 
-    width: 148px;
-    background: CS2Theme.bg-surface;
+    width: root.compact ? 72px : 220px;
+    background: CS2Theme.bg-sidebar;
+    z: 20;
 
     VerticalLayout {
-        padding-top: 18px;
-        padding-bottom: 16px;
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 6px;
+        padding-top: CS2Theme.space-16;
+        padding-bottom: CS2Theme.space-16;
+        padding-left: root.compact ? 12px : CS2Theme.space-16;
+        padding-right: root.compact ? 12px : CS2Theme.space-16;
+        spacing: CS2Theme.space-8;
 
-        // Cabeçalho da Marca
-        VerticalLayout {
-            spacing: 3px;
-            padding-bottom: 14px;
-
-            HorizontalLayout {
-                spacing: 4px;
-                alignment: start;
-                Text {
-                    text: "COUNTER";
-                    font-size: 14px;
-                    font-weight: 900;
-                    letter-spacing: 0.6px;
-                    color: CS2Theme.text-primary;
-                }
-                Text {
-                    text: "RUSH";
-                    font-size: 14px;
-                    font-weight: 900;
-                    letter-spacing: 0.6px;
-                    color: CS2Theme.accent-orange;
-                }
-            }
+        if !root.compact : Text {
+            text: @tr("NAVEGAÇÃO");
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            color: CS2Theme.text-muted;
         }
 
-        // Navegação
         NavButton {
             text: @tr("Painel");
             icon-src: @image-url("../assets/icons/home.svg");
             active: root.active-tab == 0;
+            compact: root.compact;
             clicked => { root.active-tab = 0; root.tab-selected(0); }
         }
 
@@ -93,6 +161,8 @@ export component Sidebar inherits Rectangle {
             text: @tr("Otimizações");
             icon-src: @image-url("../assets/icons/rocket.svg");
             active: root.active-tab == 1;
+            compact: root.compact;
+            show-badge-dot: root.has-new-optimization-available;
             clicked => { root.active-tab = 1; root.tab-selected(1); }
         }
 
@@ -100,6 +170,7 @@ export component Sidebar inherits Rectangle {
             text: @tr("Configurar");
             icon-src: @image-url("../assets/icons/settings.svg");
             active: root.active-tab == 2;
+            compact: root.compact;
             clicked => { root.active-tab = 2; root.tab-selected(2); }
         }
 
@@ -107,18 +178,32 @@ export component Sidebar inherits Rectangle {
             text: @tr("Ranking CS");
             icon-src: @image-url("../assets/icons/crown.svg");
             active: root.active-tab == 3;
+            compact: root.compact;
             clicked => { root.active-tab = 3; root.tab-selected(3); }
         }
 
-        // Espaço flexível
         Rectangle {}
 
-        
+        Rectangle {
+            height: 1px;
+            background: CS2Theme.border-subtle;
+        }
 
         Text {
-            text: "CounterRush v" + root.app-version;
-            font-size: 8px;
-            color: CS2Theme.text-dim;
+            text: root.compact ? "v" + root.app-version : "CounterRush v" + root.app-version;
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 500;
+            color: CS2Theme.text-muted;
+            horizontal-alignment: root.compact ? center : left;
         }
+    }
+
+    // Right 1px border divider
+    Rectangle {
+        x: parent.width - 1px;
+        y: 0px;
+        width: CS2Theme.border-thin;
+        height: parent.height;
+        background: CS2Theme.border-subtle;
     }
 }

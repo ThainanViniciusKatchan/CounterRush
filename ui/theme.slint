@@ -1,65 +1,97 @@
 export global CS2Theme {
-    // Fundos Escuros Táticos Profundos
-    out property <color> bg-main: #0b0f17;
-    out property <color> bg-surface: #111824;
-    out property <color> bg-surface-elevated: #152030;
-    out property <color> bg-card: #162132;
-    out property <color> bg-card-hover: #1e2c42;
-    out property <color> bg-card-selected: #24354e;
+    // 14 Exact DESIGN.md Color Tokens
+    out property <color> bg-canvas: #080D14;
+    out property <color> bg-sidebar: #0B121C;
+    out property <color> bg-surface: #111B28;
+    out property <color> bg-elevated: #172333;
+    out property <color> border-subtle: #263548;
+    out property <color> text-primary: #F2F6FA;
+    out property <color> text-secondary: #A6B4C5;
+    out property <color> text-muted: #718197;
+    out property <color> accent-primary: #B7F52A;
+    out property <color> accent-hover: #C9FF4C;
+    out property <color> status-success: #55D69E;
+    out property <color> status-warning: #F4B84A;
+    out property <color> status-danger: #F16B72;
+    out property <color> chart-secondary: #8395AA;
 
-    // Bordas Táticas e Divisores
-    out property <color> border: #24334a;
-    out property <color> border-hover: #3b5275;
-    out property <color> border-accent-orange: #ff6a00;
-    out property <color> border-accent-cyan: #00a3ff;
-    out property <color> border-accent-gold: #f59e0b;
+    // Derived Semantic & Transparent Tint Tokens
+    out property <color> text-on-accent: #080D14;
+    out property <color> backdrop-scrim: bg-canvas.transparentize(0.22);
+    out property <color> accent-tint: accent-primary.transparentize(0.88);
+    out property <color> accent-hover-tint: accent-primary.transparentize(0.78);
+    out property <color> status-success-tint: status-success.transparentize(0.88);
+    out property <color> status-warning-tint: status-warning.transparentize(0.88);
+    out property <color> status-danger-tint: status-danger.transparentize(0.88);
 
-    // Cores Principais CS2 (Vibrantes)
-    out property <color> accent-orange: #ff6a00;
-    out property <color> accent-orange-bright: #ff851b;
-    out property <color> accent-orange-soft: rgba(255, 106, 0, 0.20);
-    out property <color> accent-orange-glow: rgba(255, 106, 0, 0.35);
+    // Backwards-Compatible Aliases (strictly mapped to the 14 DESIGN.md tokens)
+    out property <color> bg-main: bg-canvas;
+    out property <color> bg-card: bg-surface;
+    out property <color> bg-input: bg-elevated;
+    out property <color> bg-surface-elevated: bg-elevated;
+    out property <color> bg-card-hover: bg-elevated;
+    out property <color> bg-card-selected: bg-elevated;
 
-    // Contra-Terrorista (CT) Neon / Ciano
-    out property <color> accent-ct-blue: #00a3ff;
-    out property <color> accent-ct-cyan: #38bdf8;
-    out property <color> accent-ct-soft: rgba(0, 163, 255, 0.18);
+    out property <color> border: border-subtle;
+    out property <color> border-hover: chart-secondary;
+    out property <color> border-accent-orange: accent-primary;
+    out property <color> border-accent-cyan: accent-primary;
+    out property <color> border-accent-gold: status-warning;
 
-    // Terrorista (T) Ouro / Âmbar
-    out property <color> accent-t-gold: #f59e0b;
-    out property <color> accent-t-amber: #fbbf24;
-    out property <color> accent-t-soft: rgba(245, 158, 11, 0.18);
+    out property <color> accent-orange: accent-primary;
+    out property <color> accent-orange-bright: accent-hover;
+    out property <color> accent-orange-soft: accent-tint;
+    out property <color> accent-orange-glow: accent-hover-tint;
 
-    // Radar / Desempenho / Sucesso
-    out property <color> status-success: #10b981;
-    out property <color> status-success-bright: #34d399;
-    out property <color> status-success-soft: rgba(16, 185, 129, 0.18);
+    out property <color> accent-ct-blue: accent-primary;
+    out property <color> accent-ct-cyan: accent-hover;
+    out property <color> accent-ct-soft: accent-tint;
 
-    // Alerta / Perigo
-    out property <color> status-danger: #ef4444;
-    out property <color> status-danger-bright: #f87171;
-    out property <color> status-danger-hover: #dc2626;
-    out property <color> status-danger-soft: rgba(239, 68, 68, 0.16);
-    out property <color> status-danger-soft-hover: rgba(239, 68, 68, 0.26);
+    out property <color> accent-t-gold: status-warning;
+    out property <color> accent-t-amber: status-warning;
+    out property <color> accent-t-soft: status-warning-tint;
 
-    // Tipografia com Contraste
-    out property <color> text-primary: #f8fafc;
-    out property <color> text-muted: #94a3b8;
-    out property <color> text-dim: #64748b;
-    out property <color> text-orange: #ff851b;
-    out property <color> text-cyan: #38bdf8;
-    out property <color> text-gold: #fbbf24;
-    out property <color> text-green: #34d399;
+    out property <color> status-success-bright: status-success;
+    out property <color> status-success-soft: status-success-tint;
 
-    // Espaçamentos
+    out property <color> status-danger-bright: status-danger;
+    out property <color> status-danger-hover: status-danger;
+    out property <color> status-danger-soft: status-danger-tint;
+    out property <color> status-danger-soft-hover: status-danger.transparentize(0.78);
+
+    out property <color> text-dim: text-muted;
+    out property <color> text-orange: accent-primary;
+    out property <color> text-cyan: accent-primary;
+    out property <color> text-gold: status-warning;
+    out property <color> text-green: status-success;
+
+    // Typography Scale
+    out property <length> font-size-kpi: 30px;
+    out property <length> font-size-title: 24px;
+    out property <length> font-size-section: 16px;
+    out property <length> font-size-body: 13px;
+    out property <length> font-size-meta: 11px;
+
+    // Spacing Scale (8px base)
+    out property <length> space-4: 4px;
+    out property <length> space-8: 8px;
+    out property <length> space-16: 16px;
+    out property <length> space-24: 24px;
+    out property <length> space-32: 32px;
+
     out property <length> space-xs: 4px;
     out property <length> space-sm: 8px;
     out property <length> space-md: 12px;
     out property <length> space-lg: 16px;
     out property <length> space-xl: 24px;
 
-    // Raios Angulares Táticos
-    out property <length> radius-xs: 2px;
-    out property <length> radius-sm: 4px;
-    out property <length> radius-md: 6px;
+    // Radii & Control Proportions
+    out property <length> radius-card: 12px;
+    out property <length> radius-control: 8px;
+    out property <length> button-height: 38px;
+    out property <length> border-thin: 1px;
+
+    out property <length> radius-xs: 8px;
+    out property <length> radius-sm: 8px;
+    out property <length> radius-md: 12px;
 }

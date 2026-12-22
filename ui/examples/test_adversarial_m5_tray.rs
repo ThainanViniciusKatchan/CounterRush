@@ -81,6 +81,7 @@ fn main() {
         &app_tray,
         test_settings_path.clone(),
         false,
+        || {},
     );
 
     check!(

@@ -393,19 +393,19 @@ fn main() {
             .expect("Falha ao ler in_development_dialog.slint");
 
         check!(
-            "InDevelopmentDialog possui dimensões de tela cheia: width: 980px",
-            dialog_src.contains("width: 980px;"),
-            "width: 980px presente"
+            "InDevelopmentDialog possui dimensões responsivas de tela cheia: width: 100%",
+            dialog_src.contains("width: 100%;"),
+            "width: 100% presente"
         );
         check!(
-            "InDevelopmentDialog possui dimensões de tela cheia: height: 620px",
-            dialog_src.contains("height: 620px;"),
-            "height: 620px presente"
+            "InDevelopmentDialog possui dimensões responsivas de tela cheia: height: 100%",
+            dialog_src.contains("height: 100%;"),
+            "height: 100% presente"
         );
         check!(
-            "InDevelopmentDialog possui background semi-transparente escurecido",
-            dialog_src.contains("background: rgba(11, 15, 23, 0.88);"),
-            "rgba(11, 15, 23, 0.88) presente"
+            "InDevelopmentDialog possui backdrop CS2Theme.backdrop-scrim",
+            dialog_src.contains("background: CS2Theme.backdrop-scrim;"),
+            "CS2Theme.backdrop-scrim presente"
         );
         check!(
             "InDevelopmentDialog possui TouchArea bloqueador cobrindo o fundo",
@@ -413,9 +413,12 @@ fn main() {
             "TouchArea bloqueador de tela cheia presente"
         );
         check!(
-            "InDevelopmentDialog possui card centralizado 440px x 180px",
-            dialog_src.contains("width: 440px;") && dialog_src.contains("height: 180px;"),
-            "Dimensões do card centralizado validadas"
+            "InDevelopmentDialog possui card centralizado responsivo com borda DESIGN.md",
+            dialog_src.contains("width: min(460px, parent.width - 48px);")
+                && dialog_src.contains("border-radius: CS2Theme.radius-card;")
+                && dialog_src.contains("border-width: CS2Theme.border-thin;")
+                && dialog_src.contains("border-color: CS2Theme.status-warning;"),
+            "Dimensões responsivas e borda DESIGN.md do card validadas"
         );
         check!(
             "InDevelopmentDialog possui botão 'X' que invoca root.close()",
@@ -450,10 +453,10 @@ fn main() {
         );
 
         check!(
-            "Linha 'Auto-Otimização Steam' dispara in-development-feature-name e modal = true",
-            main_slint_src.contains("root.in-development-feature-name = @tr(\"Auto-Otimização Steam\");")
-                && main_slint_src.contains("root.show-in-development-modal = true;"),
-            "Trigger de Auto-Otimização Steam validado"
+            "Linha 'Auto-Otimização Steam' alterna optimize-on-steam-launch e dispara optimize-on-steam-launch-toggled",
+            main_slint_src.contains("root.optimize-on-steam-launch = !root.optimize-on-steam-launch;")
+                && main_slint_src.contains("root.optimize-on-steam-launch-toggled(root.optimize-on-steam-launch);"),
+            "Trigger funcional de Auto-Otimização Steam validado"
         );
 
         check!(
@@ -491,7 +494,7 @@ fn main() {
         let normalized_main_slint = main_slint_src.replace("\r\n", "\n");
         check!(
             "Indicador de idioma ativo usa VerticalLayout com alignment: center nativo",
-            normalized_main_slint.contains("if is-selected : VerticalLayout {\n                                    alignment: center;"),
+            normalized_main_slint.contains("if is-selected : VerticalLayout {\n                                                    alignment: center;"),
             "Alinhamento centralizado nativo validado para o indicador de seleção"
         );
 

@@ -121,18 +121,27 @@ pub fn decide_close_request(minimize_to_tray: bool) -> slint::CloseRequestRespon
 
 /// Configura o comportamento da bandeja do sistema (SysTray) e o ciclo de vida
 /// da janela principal do CounterRush.
-pub fn setup_tray(
+pub fn setup_tray<F>(
     main_window: &MainWindow,
     app_tray: &AppTray,
     settings_path: PathBuf,
     initial_minimize_to_tray: bool,
-) -> Arc<AtomicBool> {
+    on_app_exit: F,
+) -> Arc<AtomicBool>
+where
+    F: Fn() + Send + Sync + 'static,
+{
     let minimize_to_tray_flag = Arc::new(AtomicBool::new(initial_minimize_to_tray));
+    let on_exit = Arc::new(on_app_exit);
 
     // 1. Interceptação de fechamento ("X" da barra de título)
     let tray_flag_for_close = minimize_to_tray_flag.clone();
+    let exit_for_close = Arc::clone(&on_exit);
     main_window.window().on_close_requested(move || {
         let should_minimize = tray_flag_for_close.load(Ordering::SeqCst);
+        if !should_minimize {
+            exit_for_close();
+        }
         decide_close_request(should_minimize)
     });
 
@@ -178,7 +187,9 @@ pub fn setup_tray(
     });
 
     // 4. Encerramento definitivo a partir do menu do SysTray
+    let exit_for_quit = Arc::clone(&on_exit);
     app_tray.on_quit_app(move || {
+        exit_for_quit();
         let _ = slint::quit_event_loop();
     });
 

@@ -9,7 +9,7 @@ export component CrosshairSlider inherits Rectangle {
     in property <float> max-value: 100.0;
     in property <float> step: 0.5;
     in property <string> formatted-value: "";
-    in property <color> accent-color: CS2Theme.accent-ct-blue;
+    in property <color> accent-color: CS2Theme.accent-primary;
     in property <bool> enabled: true;
     in property <length> slider-width: 0px;
 
@@ -50,79 +50,80 @@ export component CrosshairSlider inherits Rectangle {
         }
     }
 
-    height: 52px;
+    height: max(68px, slider-layout.preferred-height);
     min-width: root.slider-width > 0px ? root.slider-width : 0px;
     max-width: root.slider-width > 0px ? root.slider-width : 10000px;
     preferred-width: root.slider-width > 0px ? root.slider-width : 0px;
     horizontal-stretch: root.slider-width > 0px ? 0 : 1;
-    background: root.is-active ? CS2Theme.bg-card-hover : CS2Theme.bg-card;
-    border-radius: CS2Theme.radius-sm;
-    border-width: 1px;
+    background: root.is-active ? CS2Theme.bg-elevated : CS2Theme.bg-surface;
+    border-radius: CS2Theme.radius-control;
+    border-width: CS2Theme.border-thin;
     border-color: root.is-dragging
         ? root.accent-color
-        : (root.is-active ? CS2Theme.border-hover : transparent);
+        : (root.is-active ? CS2Theme.chart-secondary : CS2Theme.border-subtle);
     opacity: root.enabled ? 1.0 : 0.45;
     animate background { duration: 100ms; }
     animate border-color { duration: 100ms; }
 
-    VerticalLayout {
-        padding-left: 11px;
-        padding-right: 11px;
-        padding-top: 6px;
-        padding-bottom: 6px;
-        spacing: 5px;
+    slider-layout := VerticalLayout {
+        padding-left: CS2Theme.space-16;
+        padding-right: CS2Theme.space-16;
+        padding-top: CS2Theme.space-8;
+        padding-bottom: CS2Theme.space-8;
+        spacing: CS2Theme.space-4;
         alignment: center;
 
         HorizontalLayout {
-            spacing: 8px;
+            spacing: CS2Theme.space-8;
 
             HorizontalLayout {
-                spacing: 6px;
+                spacing: CS2Theme.space-8;
                 min-width: 0px;
                 preferred-width: 0px;
                 horizontal-stretch: 1;
 
                 Text {
                     text: root.label;
-                    font-size: 11px;
+                    font-size: CS2Theme.font-size-body;
                     font-weight: 700;
-                    color: root.is-active ? CS2Theme.text-primary : CS2Theme.text-muted;
-                    overflow: elide;
+                    color: root.is-active ? CS2Theme.text-primary : CS2Theme.text-secondary;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
                     vertical-alignment: center;
                     animate color { duration: 100ms; }
                 }
 
                 if root.show-cvar && root.cvar-hint != "" : Text {
                     text: root.cvar-hint;
-                    font-size: 9px;
+                    font-size: CS2Theme.font-size-meta;
                     font-weight: 600;
-                    color: CS2Theme.text-dim;
+                    color: CS2Theme.text-muted;
                     overflow: elide;
                     vertical-alignment: center;
                 }
             }
 
             Rectangle {
-                height: 18px;
-                min-width: 44px;
+                height: 22px;
+                min-width: 48px;
                 horizontal-stretch: 0;
-                border-radius: CS2Theme.radius-xs;
-                background: root.is-dragging ? root.accent-color : CS2Theme.bg-main;
-                border-width: 1px;
-                border-color: root.is-active ? root.accent-color : CS2Theme.border;
+                border-radius: CS2Theme.radius-control;
+                background: root.is-dragging ? root.accent-color : CS2Theme.bg-canvas;
+                border-width: CS2Theme.border-thin;
+                border-color: root.is-active ? root.accent-color : CS2Theme.border-subtle;
                 animate background { duration: 90ms; }
                 animate border-color { duration: 90ms; }
 
                 HorizontalLayout {
-                    padding-left: 6px;
-                    padding-right: 6px;
+                    padding-left: CS2Theme.space-8;
+                    padding-right: CS2Theme.space-8;
                     alignment: center;
 
                     Text {
                         text: root.formatted-value != "" ? root.formatted-value : round(root.value * 100.0) / 100.0;
-                        font-size: 10px;
+                        font-size: CS2Theme.font-size-meta;
                         font-weight: 800;
-                        color: root.is-dragging ? #ffffff : (root.is-active ? root.accent-color : CS2Theme.text-primary);
+                        color: root.is-dragging ? CS2Theme.text-on-accent : (root.is-active ? root.accent-color : CS2Theme.text-primary);
                         horizontal-alignment: center;
                         vertical-alignment: center;
                         animate color { duration: 90ms; }
@@ -132,25 +133,25 @@ export component CrosshairSlider inherits Rectangle {
         }
 
         HorizontalLayout {
-            spacing: 8px;
+            spacing: CS2Theme.space-8;
 
             Rectangle {
-                width: 24px;
-                height: 22px;
+                width: 32px;
+                height: 32px;
                 horizontal-stretch: 0;
-                border-radius: CS2Theme.radius-xs;
-                background: root.can-dec && minus-touch.has-hover ? CS2Theme.bg-card-selected : CS2Theme.bg-main;
-                border-width: 1px;
-                border-color: root.can-dec && minus-touch.has-hover ? root.accent-color : CS2Theme.border;
-                opacity: root.can-dec ? 1.0 : 0.35;
+                border-radius: CS2Theme.radius-control;
+                background: root.can-dec && minus-touch.has-hover ? CS2Theme.bg-surface : CS2Theme.bg-canvas;
+                border-width: CS2Theme.border-thin;
+                border-color: root.can-dec && minus-touch.has-hover ? root.accent-color : CS2Theme.border-subtle;
+                opacity: root.can-dec ? 1.0 : 0.4;
                 animate background { duration: 100ms; }
                 animate border-color { duration: 100ms; }
 
                 Text {
                     text: "-";
-                    font-size: 13px;
-                    font-weight: 900;
-                    color: root.can-dec && minus-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
+                    font-size: 14px;
+                    font-weight: 800;
+                    color: root.can-dec && minus-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
@@ -168,15 +169,17 @@ export component CrosshairSlider inherits Rectangle {
                 horizontal-stretch: 1;
                 min-width: 72px;
                 preferred-width: 0px;
-                height: 22px;
+                height: 32px;
                 background: transparent;
 
                 Rectangle {
                     y: (parent.height - self.height) / 2;
                     width: parent.width;
-                    height: 5px;
+                    height: 6px;
                     border-radius: 3px;
-                    background: CS2Theme.bg-main;
+                    background: CS2Theme.bg-canvas;
+                    border-width: CS2Theme.border-thin;
+                    border-color: CS2Theme.border-subtle;
                     clip: true;
 
                     Rectangle {
@@ -190,14 +193,14 @@ export component CrosshairSlider inherits Rectangle {
                 }
 
                 Rectangle {
-                    width: root.is-dragging ? 15px : 13px;
-                    height: root.is-dragging ? 15px : 13px;
+                    width: root.is-dragging ? 16px : 14px;
+                    height: root.is-dragging ? 16px : 14px;
                     x: clamp((parent.width - self.width) * root.ratio, 0px, max(0px, parent.width - self.width));
                     y: (parent.height - self.height) / 2;
                     border-radius: self.height / 2;
                     background: root.is-dragging ? root.accent-color : CS2Theme.text-primary;
                     border-width: 2px;
-                    border-color: root.is-dragging ? #ffffff : root.accent-color;
+                    border-color: root.is-dragging ? CS2Theme.text-primary : root.accent-color;
                     animate width { duration: 80ms; }
                     animate height { duration: 80ms; }
                     animate background { duration: 80ms; }
@@ -230,22 +233,22 @@ export component CrosshairSlider inherits Rectangle {
             }
 
             Rectangle {
-                width: 24px;
-                height: 22px;
+                width: 32px;
+                height: 32px;
                 horizontal-stretch: 0;
-                border-radius: CS2Theme.radius-xs;
-                background: root.can-inc && plus-touch.has-hover ? CS2Theme.bg-card-selected : CS2Theme.bg-main;
-                border-width: 1px;
-                border-color: root.can-inc && plus-touch.has-hover ? root.accent-color : CS2Theme.border;
-                opacity: root.can-inc ? 1.0 : 0.35;
+                border-radius: CS2Theme.radius-control;
+                background: root.can-inc && plus-touch.has-hover ? CS2Theme.bg-surface : CS2Theme.bg-canvas;
+                border-width: CS2Theme.border-thin;
+                border-color: root.can-inc && plus-touch.has-hover ? root.accent-color : CS2Theme.border-subtle;
+                opacity: root.can-inc ? 1.0 : 0.4;
                 animate background { duration: 100ms; }
                 animate border-color { duration: 100ms; }
 
                 Text {
                     text: "+";
-                    font-size: 13px;
-                    font-weight: 900;
-                    color: root.can-inc && plus-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
+                    font-size: 14px;
+                    font-weight: 800;
+                    color: root.can-inc && plus-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }

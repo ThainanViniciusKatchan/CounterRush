@@ -17,72 +17,86 @@ export component AutoOptimizeDialog inherits Rectangle {
     callback play-cs2();
     callback close();
 
-    width: 980px;
-    height: 620px;
-    background: rgba(11, 15, 23, 0.90);
+    width: 100%;
+    height: 100%;
+    background: CS2Theme.backdrop-scrim;
 
-    // Bloqueador de cliques de fundo para impedir qualquer interação com a janela principal
     TouchArea {
         mouse-cursor: default;
     }
 
-    // Card Centralizado Tático
     Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        width: 540px;
-        height: 330px;
-        background: CS2Theme.bg-card;
-        border-radius: CS2Theme.radius-md;
-        border-width: 1px;
-        border-color: root.is-finished ? CS2Theme.status-success : (root.is-restore-mode ? CS2Theme.accent-t-gold : CS2Theme.accent-orange);
+        width: min(560px, parent.width - 48px);
+        height: min(max(340px, modal-body.preferred-height), parent.height - 48px);
+        background: CS2Theme.bg-elevated;
+        border-radius: CS2Theme.radius-card;
+        border-width: CS2Theme.border-thin;
+        border-color: root.is-finished
+            ? CS2Theme.status-success
+            : (root.is-restore-mode ? CS2Theme.status-warning : CS2Theme.accent-primary);
         clip: true;
 
-        VerticalLayout {
-            padding: 22px;
-            spacing: 16px;
+        modal-body := VerticalLayout {
+            padding: CS2Theme.space-24;
+            spacing: CS2Theme.space-16;
             alignment: space-between;
 
-            // Cabeçalho com Título Tático e Botão Fechar 'X'
             HorizontalLayout {
                 alignment: space-between;
+                spacing: CS2Theme.space-8;
 
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: CS2Theme.space-8;
                     alignment: start;
+                    horizontal-stretch: 1;
 
-                    Rectangle {
-                        width: 8px;
-                        height: 8px;
-                        border-radius: 4px;
-                        background: root.is-finished ? CS2Theme.status-success : (root.is-restore-mode ? CS2Theme.accent-t-amber : CS2Theme.accent-orange);
-                        y: (parent.height - self.height) / 2;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: root.is-finished
+                                ? CS2Theme.status-success
+                                : (root.is-restore-mode ? CS2Theme.status-warning : CS2Theme.accent-primary);
+                        }
                     }
 
                     Text {
-                        text: root.is-restore-mode ? (root.is-finished ? @tr("PADRÃO RESTAURADO") : @tr("RESTAURANDO PADRÃO")) : (root.is-launch-mode ? (root.is-finished ? @tr("CS2 OTIMIZADO COM SUCESSO") : @tr("INICIANDO CS2")) : (root.is-finished ? @tr("OTIMIZAÇÃO CONCLUÍDA") : @tr("CALIBRAÇÃO AUTOMÁTICA")));
-                        font-size: 13px;
-                        font-weight: 900;
-                        letter-spacing: 0.8px;
-                        color: root.is-finished ? CS2Theme.status-success-bright : (root.is-restore-mode ? CS2Theme.accent-t-amber : CS2Theme.accent-orange);
+                        text: root.is-restore-mode
+                            ? (root.is-finished ? @tr("PADRÃO RESTAURADO") : @tr("RESTAURANDO PADRÃO"))
+                            : (root.is-launch-mode
+                                ? (root.is-finished ? @tr("CS2 OTIMIZADO COM SUCESSO") : @tr("INICIANDO CS2"))
+                                : (root.is-finished ? @tr("OTIMIZAÇÃO CONCLUÍDA") : @tr("CALIBRAÇÃO AUTOMÁTICA")));
+                        font-size: CS2Theme.font-size-body;
+                        font-weight: 800;
+                        letter-spacing: 0.6px;
+                        color: root.is-finished
+                            ? CS2Theme.status-success
+                            : (root.is-restore-mode ? CS2Theme.status-warning : CS2Theme.accent-primary);
                         vertical-alignment: center;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
                     }
                 }
 
-                // Botão Fechar (✕)
                 if !root.is-restore-mode || root.is-finished : Rectangle {
-                    width: 24px;
-                    height: 24px;
-                    border-radius: CS2Theme.radius-xs;
-                    background: close-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
-                    border-width: 1px;
-                    border-color: close-touch.has-hover ? CS2Theme.border-hover : CS2Theme.border;
+                    width: 32px;
+                    height: 32px;
+                    border-radius: CS2Theme.radius-control;
+                    background: close-touch.has-hover ? CS2Theme.bg-surface : CS2Theme.bg-canvas;
+                    border-width: CS2Theme.border-thin;
+                    border-color: close-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
+                    animate background { duration: 100ms; }
+                    animate border-color { duration: 100ms; }
 
                     Text {
                         text: "X";
-                        font-size: 11px;
+                        font-size: CS2Theme.font-size-meta;
                         font-weight: 800;
-                        color: close-touch.has-hover ? #ffffff : CS2Theme.text-dim;
+                        color: close-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
@@ -103,68 +117,78 @@ export component AutoOptimizeDialog inherits Rectangle {
 
             Rectangle {
                 height: 1px;
-                background: CS2Theme.border;
+                background: CS2Theme.border-subtle;
             }
 
-            // Área Central: Execução Ativa vs Estado Concluído
             if !root.is-finished : VerticalLayout {
-                spacing: 16px;
+                spacing: CS2Theme.space-16;
                 alignment: center;
 
-                // Indicador da Etapa Atual
                 VerticalLayout {
-                    spacing: 6px;
+                    spacing: CS2Theme.space-8;
                     alignment: center;
 
                     Text {
-                        text: root.stage-title != "" ? root.stage-title : (root.is-restore-mode ? @tr("REVERTENDO OTIMIZAÇÕES PARA O PADRÃO DO WINDOWS") : (root.is-launch-mode ? @tr("APLICANDO OTIMIZAÇÕES PARA O COUNTER-STRIKE 2") : @tr("CALIBRANDO SISTEMA PARA COUNTER-STRIKE 2")));
-                        font-size: root.stage-title != "" ? 12px : 10px;
+                        text: root.stage-title != ""
+                            ? root.stage-title
+                            : (root.is-restore-mode
+                                ? @tr("REVERTENDO OTIMIZAÇÕES PARA O PADRÃO DO WINDOWS")
+                                : (root.is-launch-mode
+                                    ? @tr("APLICANDO OTIMIZAÇÕES PARA O COUNTER-STRIKE 2")
+                                    : @tr("CALIBRANDO SISTEMA PARA COUNTER-STRIKE 2")));
+                        font-size: CS2Theme.font-size-meta;
                         font-weight: 800;
-                        letter-spacing: 0.6px;
-                        color: root.is-restore-mode ? CS2Theme.accent-t-amber : CS2Theme.accent-orange;
+                        letter-spacing: 0.5px;
+                        color: root.is-restore-mode ? CS2Theme.status-warning : CS2Theme.accent-primary;
                         horizontal-alignment: center;
+                        wrap: word-wrap;
                     }
 
                     Text {
-                        text: root.stage-subtitle != "" ? root.stage-subtitle : (root.current-step-name != "" ? root.current-step-name : (root.is-restore-mode ? @tr("Verificando otimizações aplicadas...") : (root.is-launch-mode ? @tr("Iniciando aplicação dos tweaks...") : @tr("Iniciando calibração..."))));
-                        font-size: 13px;
-                        font-weight: 700;
+                        text: root.stage-subtitle != ""
+                            ? root.stage-subtitle
+                            : (root.current-step-name != ""
+                                ? root.current-step-name
+                                : (root.is-restore-mode
+                                    ? @tr("Verificando otimizações aplicadas...")
+                                    : (root.is-launch-mode ? @tr("Iniciando aplicação dos tweaks...") : @tr("Iniciando calibração..."))));
+                        font-size: CS2Theme.font-size-body;
+                        font-weight: 600;
                         color: CS2Theme.text-primary;
                         horizontal-alignment: center;
                         wrap: word-wrap;
                     }
                 }
 
-                // Barra de Progresso e Percentual Reativo
                 VerticalLayout {
-                    spacing: 8px;
+                    spacing: CS2Theme.space-8;
 
                     HorizontalLayout {
                         alignment: space-between;
 
                         Text {
                             text: root.is-restore-mode ? @tr("Progresso da Restauração") : @tr("Progresso da Aplicação");
-                            font-size: 11px;
+                            font-size: CS2Theme.font-size-meta;
                             font-weight: 600;
-                            color: CS2Theme.text-muted;
+                            color: CS2Theme.text-secondary;
                             vertical-alignment: center;
                         }
 
                         Text {
                             text: Math.round(Math.clamp(root.progress, 0.0, 1.0) * 100) + "%";
-                            font-size: 16px;
-                            font-weight: 900;
-                            color: root.is-restore-mode ? CS2Theme.accent-t-amber : CS2Theme.accent-orange-bright;
+                            font-size: CS2Theme.font-size-section;
+                            font-weight: 800;
+                            color: root.is-restore-mode ? CS2Theme.status-warning : CS2Theme.accent-primary;
                             vertical-alignment: center;
                         }
                     }
 
                     Rectangle {
                         height: 10px;
-                        background: CS2Theme.bg-surface;
+                        background: CS2Theme.bg-canvas;
                         border-radius: 5px;
-                        border-width: 1px;
-                        border-color: CS2Theme.border;
+                        border-width: CS2Theme.border-thin;
+                        border-color: CS2Theme.border-subtle;
                         clip: true;
 
                         Rectangle {
@@ -172,34 +196,40 @@ export component AutoOptimizeDialog inherits Rectangle {
                             y: 0px;
                             height: 100%;
                             width: Math.clamp(root.progress, 0.0, 1.0) * parent.width;
-                            background: root.is-restore-mode ? CS2Theme.accent-t-gold : CS2Theme.accent-orange;
+                            background: root.is-restore-mode ? CS2Theme.status-warning : CS2Theme.accent-primary;
                             border-radius: 4px;
                             animate width { duration: 150ms; easing: ease-out; }
                         }
                     }
                 }
 
-                // Botão Cancelar (oculto durante restauração para evitar rollback parcial)
                 if !root.is-restore-mode : HorizontalLayout {
                     alignment: center;
-                    padding-top: 4px;
+                    padding-top: CS2Theme.space-4;
 
                     Rectangle {
-                        width: 120px;
-                        height: 34px;
-                        background: cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
-                        border-radius: CS2Theme.radius-sm;
-                        border-width: 1px;
-                        border-color: cancel-touch.has-hover ? CS2Theme.border-hover : CS2Theme.border;
+                        min-width: 130px;
+                        height: CS2Theme.button-height;
+                        background: cancel-touch.has-hover ? CS2Theme.bg-surface : CS2Theme.bg-canvas;
+                        border-radius: CS2Theme.radius-control;
+                        border-width: CS2Theme.border-thin;
+                        border-color: cancel-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
+                        animate background { duration: 100ms; }
+                        animate border-color { duration: 100ms; }
 
-                        Text {
-                            text: @tr("CANCELAR");
-                            font-size: 11px;
-                            font-weight: 800;
-                            letter-spacing: 0.5px;
-                            color: cancel-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
+                        HorizontalLayout {
+                            padding-left: CS2Theme.space-16;
+                            padding-right: CS2Theme.space-16;
+                            alignment: center;
+
+                            Text {
+                                text: @tr("CANCELAR");
+                                font-size: CS2Theme.font-size-meta;
+                                font-weight: 800;
+                                letter-spacing: 0.5px;
+                                color: cancel-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary;
+                                vertical-alignment: center;
+                            }
                         }
 
                         cancel-touch := TouchArea {
@@ -214,35 +244,34 @@ export component AutoOptimizeDialog inherits Rectangle {
 
                 if root.is-restore-mode : Text {
                     text: @tr("Aguarde enquanto o sistema retorna às configurações padrão do Windows...");
-                    font-size: 10px;
-                    color: CS2Theme.text-muted;
+                    font-size: CS2Theme.font-size-meta;
+                    color: CS2Theme.text-secondary;
                     horizontal-alignment: center;
                     wrap: word-wrap;
                 }
             }
 
-            // Estado Final de Sucesso (100%): Estático até interação
             if root.is-finished : VerticalLayout {
-                spacing: 14px;
+                spacing: CS2Theme.space-16;
                 alignment: center;
 
                 HorizontalLayout {
                     alignment: center;
-                    spacing: 14px;
+                    spacing: CS2Theme.space-16;
 
                     Rectangle {
                         width: 44px;
                         height: 44px;
                         border-radius: 22px;
-                        background: CS2Theme.status-success-soft;
-                        border-width: 2px;
+                        background: CS2Theme.status-success-tint;
+                        border-width: CS2Theme.border-thin;
                         border-color: CS2Theme.status-success;
 
                         Text {
                             text: "✓";
-                            font-size: 22px;
+                            font-size: 20px;
                             font-weight: 900;
-                            color: CS2Theme.status-success-bright;
+                            color: CS2Theme.status-success;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                         }
@@ -251,30 +280,36 @@ export component AutoOptimizeDialog inherits Rectangle {
                     VerticalLayout {
                         alignment: center;
                         spacing: 2px;
+                        horizontal-stretch: 1;
 
                         Text {
-                            text: root.is-restore-mode ? @tr("PADRÃO RESTAURADO COM SUCESSO!") : (root.is-launch-mode ? @tr("CS2 OTIMIZADO COM SUCESSO") : @tr("SISTEMA OTIMIZADO COM SUCESSO!"));
-                            font-size: 14px;
-                            font-weight: 900;
-                            letter-spacing: 0.5px;
-                            color: CS2Theme.status-success-bright;
+                            text: root.is-restore-mode
+                                ? @tr("PADRÃO RESTAURADO COM SUCESSO!")
+                                : (root.is-launch-mode ? @tr("CS2 OTIMIZADO COM SUCESSO") : @tr("SISTEMA OTIMIZADO COM SUCESSO!"));
+                            font-size: CS2Theme.font-size-body;
+                            font-weight: 800;
+                            letter-spacing: 0.4px;
+                            color: CS2Theme.status-success;
+                            wrap: word-wrap;
                         }
 
                         Text {
-                            text: root.is-restore-mode ? (root.stage-subtitle != "" ? root.stage-subtitle : @tr("Todas as otimizações foram revertidas para o padrão do Windows.")) : (root.is-launch-mode ? @tr("O jogo foi iniciado com todas as otimizações ativas.") : @tr("Perfil AutoDetect gerado e aplicado para o seu hardware."));
-                            font-size: 11px;
-                            color: CS2Theme.text-muted;
+                            text: root.is-restore-mode
+                                ? (root.stage-subtitle != "" ? root.stage-subtitle : @tr("Todas as otimizações foram revertidas para o padrão do Windows."))
+                                : (root.is-launch-mode ? @tr("O jogo foi iniciado com todas as otimizações ativas.") : @tr("Perfil AutoDetect gerado e aplicado para o seu hardware."));
+                            font-size: CS2Theme.font-size-meta;
+                            color: CS2Theme.text-secondary;
+                            wrap: word-wrap;
                         }
                     }
                 }
 
-                // Trilha de 100% em verde
                 Rectangle {
                     height: 8px;
-                    background: CS2Theme.bg-surface;
+                    background: CS2Theme.bg-canvas;
                     border-radius: 4px;
-                    border-width: 1px;
-                    border-color: CS2Theme.border;
+                    border-width: CS2Theme.border-thin;
+                    border-color: CS2Theme.border-subtle;
                     clip: true;
 
                     Rectangle {
@@ -287,21 +322,15 @@ export component AutoOptimizeDialog inherits Rectangle {
                     }
                 }
 
-                // Botão "JOGAR CS2" de Destaque (exibido apenas se NÃO for modo de inicialização nem restauração)
                 if !root.is-launch-mode && !root.is-restore-mode : HorizontalLayout {
                     alignment: center;
-                    padding-top: 6px;
+                    padding-top: CS2Theme.space-4;
 
                     TacticalButton {
+                        variant: "primary";
                         text: @tr("JOGAR CS2");
                         badge: @tr("INICIAR COM ALTA PERFORMANCE");
-                        background-color: CS2Theme.accent-orange;
-                        hover-color: #ff771a;
-                        custom-border-color: #c2410c;
-                        custom-border-hover-color: #ff851b;
-                        custom-border-width: 3px;
-                        button-width: 340px;
-                        text-color: #ffffff;
+                        button-width: 300px;
                         icon-src: @image-url("../assets/icons/play.svg");
                         clicked => {
                             root.play-cs2();
@@ -309,64 +338,69 @@ export component AutoOptimizeDialog inherits Rectangle {
                     }
                 }
 
-                // Indicativo tático no modo de inicialização
                 if root.is-launch-mode && !root.is-restore-mode : HorizontalLayout {
                     alignment: center;
-                    padding-top: 6px;
+                    padding-top: CS2Theme.space-4;
 
                     Rectangle {
-                        height: 32px;
-                        border-radius: CS2Theme.radius-xs;
-                        background: CS2Theme.bg-surface;
-                        border-width: 1px;
+                        height: 34px;
+                        border-radius: CS2Theme.radius-control;
+                        background: CS2Theme.status-success-tint;
+                        border-width: CS2Theme.border-thin;
                         border-color: CS2Theme.status-success;
 
                         HorizontalLayout {
-                            spacing: 8px;
+                            spacing: CS2Theme.space-8;
                             alignment: center;
-                            padding-left: 14px;
-                            padding-right: 14px;
+                            padding-left: CS2Theme.space-16;
+                            padding-right: CS2Theme.space-16;
 
-                            Rectangle {
-                                width: 6px;
-                                height: 6px;
-                                border-radius: 3px;
-                                background: CS2Theme.status-success;
-                                y: (parent.height - self.height) / 2;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 6px;
+                                    height: 6px;
+                                    border-radius: 3px;
+                                    background: CS2Theme.status-success;
+                                }
                             }
 
                             Text {
                                 text: @tr("PROCESSO ATIVO • BOM JOGO!");
-                                font-size: 11px;
+                                font-size: CS2Theme.font-size-meta;
                                 font-weight: 800;
-                                letter-spacing: 0.5px;
-                                color: CS2Theme.status-success-bright;
+                                letter-spacing: 0.4px;
+                                color: CS2Theme.status-success;
                                 vertical-alignment: center;
                             }
                         }
                     }
                 }
 
-                // Botão sólido de conclusão para o modo restauração
                 if root.is-restore-mode : HorizontalLayout {
                     alignment: center;
-                    padding-top: 6px;
+                    padding-top: CS2Theme.space-4;
 
                     Rectangle {
-                        width: 180px;
-                        height: 36px;
-                        background: done-touch.has-hover ? #059669 : CS2Theme.status-success;
-                        border-radius: CS2Theme.radius-xs;
+                        min-width: 180px;
+                        height: CS2Theme.button-height;
+                        background: done-touch.has-hover ? CS2Theme.accent-hover : CS2Theme.status-success;
+                        border-radius: CS2Theme.radius-control;
                         animate background { duration: 100ms; }
 
-                        Text {
-                            text: @tr("CONCLUÍDO");
-                            font-size: 10px;
-                            font-weight: 900;
-                            letter-spacing: 0.5px;
-                            color: #ffffff;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
+                        HorizontalLayout {
+                            padding-left: CS2Theme.space-16;
+                            padding-right: CS2Theme.space-16;
+                            alignment: center;
+
+                            Text {
+                                text: @tr("CONCLUÍDO");
+                                font-size: CS2Theme.font-size-meta;
+                                font-weight: 800;
+                                letter-spacing: 0.5px;
+                                color: CS2Theme.text-on-accent;
+                                vertical-alignment: center;
+                            }
                         }
 
                         done-touch := TouchArea {
@@ -380,15 +414,15 @@ export component AutoOptimizeDialog inherits Rectangle {
             }
         }
 
-        // Sub-diálogo interno de confirmação de cancelamento
+        // Sub-dialog for cancel confirmation
         if root.show-cancel-confirm : Rectangle {
             x: 0px;
             y: 0px;
             width: parent.width;
             height: parent.height;
-            background: rgba(11, 15, 23, 0.96);
-            border-radius: CS2Theme.radius-md;
-            border-width: 1px;
+            background: CS2Theme.bg-elevated;
+            border-radius: CS2Theme.radius-card;
+            border-width: CS2Theme.border-thin;
             border-color: CS2Theme.status-danger;
 
             TouchArea {
@@ -396,28 +430,29 @@ export component AutoOptimizeDialog inherits Rectangle {
             }
 
             VerticalLayout {
-                padding: 24px;
-                spacing: 16px;
+                padding: CS2Theme.space-24;
+                spacing: CS2Theme.space-16;
                 alignment: space-between;
 
-                // Cabeçalho de confirmação
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: CS2Theme.space-8;
                     alignment: center;
 
-                    Rectangle {
-                        width: 8px;
-                        height: 8px;
-                        border-radius: 4px;
-                        background: CS2Theme.status-danger;
-                        y: (parent.height - self.height) / 2;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: CS2Theme.status-danger;
+                        }
                     }
 
                     Text {
                         text: root.is-launch-mode ? @tr("CANCELAR INICIALIZAÇÃO?") : @tr("CANCELAR OTIMIZAÇÃO?");
-                        font-size: 13px;
-                        font-weight: 900;
-                        letter-spacing: 0.8px;
+                        font-size: CS2Theme.font-size-body;
+                        font-weight: 800;
+                        letter-spacing: 0.6px;
                         color: CS2Theme.status-danger;
                         vertical-alignment: center;
                     }
@@ -425,53 +460,62 @@ export component AutoOptimizeDialog inherits Rectangle {
 
                 Rectangle {
                     height: 1px;
-                    background: CS2Theme.border;
+                    background: CS2Theme.border-subtle;
                 }
 
                 VerticalLayout {
-                    spacing: 6px;
+                    spacing: CS2Theme.space-8;
                     alignment: center;
 
                     Text {
-                        text: root.is-launch-mode ? @tr("Deseja realmente cancelar a inicialização do Counter-Strike 2?") : @tr("Deseja realmente cancelar o processo de calibração automática?");
-                        font-size: 12px;
-                        font-weight: 700;
+                        text: root.is-launch-mode
+                            ? @tr("Deseja realmente cancelar a inicialização do Counter-Strike 2?")
+                            : @tr("Deseja realmente cancelar o processo de calibração automática?");
+                        font-size: CS2Theme.font-size-body;
+                        font-weight: 600;
                         color: CS2Theme.text-primary;
                         horizontal-alignment: center;
                         wrap: word-wrap;
                     }
 
                     Text {
-                        text: root.is-launch-mode ? @tr("As otimizações parciais aplicadas serão revertidas e o jogo não será iniciado.") : @tr("Os ajustes aplicados nesta sessão serão revertidos e o perfil não será salvo.");
-                        font-size: 11px;
-                        color: CS2Theme.text-dim;
+                        text: root.is-launch-mode
+                            ? @tr("As otimizações parciais aplicadas serão revertidas e o jogo não será iniciado.")
+                            : @tr("Os ajustes aplicados nesta sessão serão revertidos e o perfil não será salvo.");
+                        font-size: CS2Theme.font-size-meta;
+                        color: CS2Theme.text-secondary;
                         horizontal-alignment: center;
                         wrap: word-wrap;
                     }
                 }
 
-                // Botões de confirmação: NÃO (continua) vs SIM (cancela)
                 HorizontalLayout {
                     alignment: center;
-                    spacing: 14px;
+                    spacing: CS2Theme.space-16;
 
-                    // Botão NÃO, CONTINUAR
                     Rectangle {
-                        width: 140px;
-                        height: 36px;
-                        background: cont-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
-                        border-radius: CS2Theme.radius-sm;
-                        border-width: 1px;
-                        border-color: cont-touch.has-hover ? CS2Theme.border-hover : CS2Theme.border;
+                        min-width: 140px;
+                        height: CS2Theme.button-height;
+                        background: cont-touch.has-hover ? CS2Theme.bg-surface : CS2Theme.bg-canvas;
+                        border-radius: CS2Theme.radius-control;
+                        border-width: CS2Theme.border-thin;
+                        border-color: cont-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
+                        animate background { duration: 100ms; }
+                        animate border-color { duration: 100ms; }
 
-                        Text {
-                            text: @tr("NÃO, CONTINUAR");
-                            font-size: 11px;
-                            font-weight: 800;
-                            letter-spacing: 0.5px;
-                            color: cont-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
+                        HorizontalLayout {
+                            padding-left: CS2Theme.space-16;
+                            padding-right: CS2Theme.space-16;
+                            alignment: center;
+
+                            Text {
+                                text: @tr("NÃO, CONTINUAR");
+                                font-size: CS2Theme.font-size-meta;
+                                font-weight: 800;
+                                letter-spacing: 0.4px;
+                                color: cont-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary;
+                                vertical-alignment: center;
+                            }
                         }
 
                         cont-touch := TouchArea {
@@ -483,23 +527,28 @@ export component AutoOptimizeDialog inherits Rectangle {
                         }
                     }
 
-                    // Botão SIM, CANCELAR
                     Rectangle {
-                        width: 140px;
-                        height: 36px;
-                        background: abort-touch.has-hover ? #dc2626 : CS2Theme.status-danger;
-                        border-radius: CS2Theme.radius-sm;
-                        border-width: 1px;
-                        border-color: #991b1b;
+                        min-width: 140px;
+                        height: CS2Theme.button-height;
+                        background: abort-touch.has-hover ? CS2Theme.status-danger : CS2Theme.status-danger-tint;
+                        border-radius: CS2Theme.radius-control;
+                        border-width: CS2Theme.border-thin;
+                        border-color: CS2Theme.status-danger;
+                        animate background { duration: 100ms; }
 
-                        Text {
-                            text: @tr("SIM, CANCELAR");
-                            font-size: 11px;
-                            font-weight: 900;
-                            letter-spacing: 0.5px;
-                            color: #ffffff;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
+                        HorizontalLayout {
+                            padding-left: CS2Theme.space-16;
+                            padding-right: CS2Theme.space-16;
+                            alignment: center;
+
+                            Text {
+                                text: @tr("SIM, CANCELAR");
+                                font-size: CS2Theme.font-size-meta;
+                                font-weight: 800;
+                                letter-spacing: 0.4px;
+                                color: abort-touch.has-hover ? CS2Theme.text-on-accent : CS2Theme.status-danger;
+                                vertical-alignment: center;
+                            }
                         }
 
                         abort-touch := TouchArea {

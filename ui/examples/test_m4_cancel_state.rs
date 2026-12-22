@@ -360,11 +360,14 @@ fn main() {
         let dialog_src = fs::read_to_string("ui/components/auto_optimize_dialog.slint")
             .expect("Falha ao ler ui/components/auto_optimize_dialog.slint");
 
-        // 7.1 TouchArea bloqueador na raiz
+        // 7.1 TouchArea bloqueador na raiz responsiva
         check!(
-            "Root possui TouchArea bloqueador de 980x620",
-            dialog_src.contains("TouchArea") && dialog_src.contains("mouse-cursor: default;"),
-            "Bloqueador de cliques de fundo validado"
+            "Root possui dimensões responsivas 100% x 100% e TouchArea bloqueador",
+            dialog_src.contains("width: 100%;")
+                && dialog_src.contains("height: 100%;")
+                && dialog_src.contains("TouchArea")
+                && dialog_src.contains("mouse-cursor: default;"),
+            "Bloqueador de cliques de fundo responsivo validado"
         );
 
         // 7.2 Botão 'X' durante execução vs pós-conclusão
@@ -387,10 +390,11 @@ fn main() {
         );
 
         // 7.4 Sub-diálogo: TouchArea bloqueador e botões NÃO / SIM
+        let normalized_dialog_src = dialog_src.replace("\r\n", "\n");
         check!(
             "Sub-diálogo de confirmação possui TouchArea bloqueador próprio",
-            dialog_src.contains("if root.show-cancel-confirm : Rectangle")
-                && dialog_src.contains("TouchArea {\n                mouse-cursor: default;\n            }"),
+            normalized_dialog_src.contains("if root.show-cancel-confirm : Rectangle")
+                && normalized_dialog_src.contains("TouchArea {\n                mouse-cursor: default;\n            }"),
             "Sub-diálogo TouchArea bloqueador validado"
         );
 

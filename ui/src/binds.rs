@@ -1684,7 +1684,7 @@ mod tests {
 
         assert!(!ui.get_show_binds_view(), "Painel deve iniciar sem view de binds aberta");
 
-        crate::tray::setup_tray(&ui, &app_tray, settings_path.clone(), false);
+        crate::tray::setup_tray(&ui, &app_tray, settings_path.clone(), false, || {});
         let controller = wire_binds_view(&ui, dirs.clone(), settings_path.clone(), false);
 
         let binds = ui.global::<BindsState>();

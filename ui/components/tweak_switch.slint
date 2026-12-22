@@ -3,188 +3,58 @@ import { CS2Theme } from "../theme.slint";
 export component TweakSwitch inherits Rectangle {
     in property <string> label: @tr("Otimização");
     in property <string> info: @tr("CPU Affinity");
+    in property <bool> elide-text: false;
     in property <string> tooltip-text: "";
-    in property <length> tooltip-width: 215px;
-    in property <color> accent-color: CS2Theme.accent-orange;
-    in property <color> hover-color: #ff771a;
+    in property <length> tooltip-width: 240px;
+    in property <color> accent-color: CS2Theme.accent-primary;
+    in property <color> hover-color: CS2Theme.accent-hover;
     in-out property <bool> checked: false;
     in property <bool> enabled: true;
     in property <length> button-width: 0px;
-    in property <length> card-height: 50px;
+    in property <length> card-height: 54px;
     in property <bool> show-inline-tooltip: true;
     in property <bool> auto-toggle: true;
     in property <bool> status-badge-mode: false;
     in property <bool> awaiting-game: false;
     callback toggled(bool);
     callback blocked-click();
+    callback info-clicked();
     callback hover-changed(bool, length, length, length, length);
 
-    height: root.card-height;
+    property <bool> info-hovered: false;
+    property <bool> is-hovered: touch.has-hover || (root.tooltip-text != "" && root.info-hovered);
+
+    changed is-hovered => {
+        root.hover-changed(
+            self.is-hovered,
+            root.absolute-position.x,
+            root.absolute-position.y,
+            root.width,
+            root.height
+        );
+    }
+
+    height: root.elide-text ? root.card-height : max(root.card-height, content-layout.preferred-height);
     min-width: root.button-width > 0px ? root.button-width : 0px;
     max-width: root.button-width > 0px ? root.button-width : 10000px;
     horizontal-stretch: root.button-width > 0px ? 0 : 1;
     background: !root.enabled
         ? CS2Theme.bg-surface
         : (root.checked
-            ? (touch.has-hover ? root.hover-color : root.accent-color)
-            : (touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card));
-    border-radius: CS2Theme.radius-sm;
+            ? CS2Theme.bg-elevated
+            : (root.is-hovered ? CS2Theme.bg-elevated : CS2Theme.bg-surface));
+    border-radius: CS2Theme.radius-card;
+    border-width: CS2Theme.border-thin;
+    border-color: !root.enabled
+        ? CS2Theme.border-subtle
+        : (root.checked
+            ? (root.is-hovered ? root.hover-color : root.accent-color)
+            : (root.is-hovered ? CS2Theme.chart-secondary : CS2Theme.border-subtle));
     animate background { duration: 120ms; }
-
-    HorizontalLayout {
-        opacity: root.enabled ? 1.0 : 0.65;
-        animate opacity { duration: 150ms; }
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 8px;
-        alignment: space-between;
-
-        VerticalLayout {
-            alignment: center;
-            spacing: 2px;
-            horizontal-stretch: 1;
-
-            Text {
-                text: root.label;
-                font-size: 11px;
-                font-weight: 800;
-                overflow: elide;
-                color: root.checked ? #ffffff : CS2Theme.text-muted;
-            }
-
-            Text {
-                text: root.info;
-                font-size: 9px;
-                overflow: elide;
-                color: root.checked ? rgba(255, 255, 255, 0.85) : CS2Theme.text-dim;
-            }
-        }
-
-        // Pílula Indicadora de Estado (Modo Padrão ON/OFF)
-        if !root.status-badge-mode : Rectangle {
-            width: 44px;
-            height: 22px;
-            background: root.checked ? #ffffff : CS2Theme.bg-surface;
-            border-radius: CS2Theme.radius-xs;
-            y: (parent.height - self.height) / 2;
-            animate background { duration: 120ms; }
-
-            HorizontalLayout {
-                spacing: 4px;
-                alignment: center;
-
-                Rectangle {
-                    width: 5px;
-                    height: 5px;
-                    border-radius: 2.5px;
-                    background: root.checked ? root.accent-color : CS2Theme.text-dim;
-                    y: (parent.height - self.height) / 2;
-                }
-
-                Text {
-                    text: root.checked ? @tr("ON") : @tr("OFF");
-                    font-size: 8px;
-                    font-weight: 900;
-                    letter-spacing: 0.5px;
-                    color: root.checked ? #0b0f17 : CS2Theme.text-dim;
-                    vertical-alignment: center;
-                }
-            }
-        }
-
-        // Selo Indicador de Estado (Modo Otimizações: Aplicado / Aguardando CS2 / Desativado)
-        if root.status-badge-mode : Rectangle {
-            property <bool> is-awaiting: root.checked && root.awaiting-game;
-            property <bool> is-applied: root.checked && !root.awaiting-game;
-
-            min-width: 78px;
-            height: 22px;
-            background: is-applied ? #065f46 : (is-awaiting ? #0f172a : CS2Theme.bg-surface);
-            border-radius: CS2Theme.radius-xs;
-            border-width: root.checked ? 1px : 0px;
-            border-color: is-applied ? #34d399 : (is-awaiting ? CS2Theme.accent-t-amber : transparent);
-            y: (parent.height - self.height) / 2;
-            animate background { duration: 120ms; }
-            animate border-color { duration: 120ms; }
-
-            HorizontalLayout {
-                padding-left: is-awaiting ? 7px : 8px;
-                padding-right: is-awaiting ? 7px : 8px;
-                spacing: is-awaiting ? 4px : 5px;
-                alignment: center;
-
-                Rectangle {
-                    width: 5.5px;
-                    height: 5.5px;
-                    border-radius: 2.75px;
-                    background: is-applied ? #6ee7b7 : (is-awaiting ? CS2Theme.accent-t-amber : CS2Theme.text-dim);
-                    y: (parent.height - self.height) / 2;
-                    animate background { duration: 120ms; }
-                }
-
-                Text {
-                    text: is-applied ? @tr("Aplicado") : (is-awaiting ? @tr("Aguardando CS2") : @tr("Desativado"));
-                    font-size: is-awaiting ? 8px : 8.5px;
-                    font-weight: root.checked ? 900 : 800;
-                    letter-spacing: is-awaiting ? 0.3px : 0.4px;
-                    color: root.checked ? #ffffff : CS2Theme.text-muted;
-                    vertical-alignment: center;
-                }
-            }
-        }
-    }
-
-    // Balão informativo flutuante (Tooltip) com fundo sólido e dimensionamento adaptativo
-    if root.show-inline-tooltip && touch.has-hover : Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: - self.height - 8px;
-        width: clamp(inline-tooltip-content.preferred-width + 2px, 160px, max(root.tooltip-width, 280px));
-        height: inline-tooltip-content.preferred-height;
-        background: #0f172a;
-        border-width: 1px;
-        border-color: root.accent-color;
-        border-radius: CS2Theme.radius-sm;
-        drop-shadow-color: rgba(0, 0, 0, 0.65);
-        drop-shadow-blur: 14px;
-        drop-shadow-offset-y: 6px;
-        z: 100;
-
-        inline-tooltip-content := VerticalLayout {
-            padding-left: 12px;
-            padding-right: 12px;
-            padding-top: 8px;
-            padding-bottom: 8px;
-            spacing: 4px;
-
-            Text {
-                text: root.label;
-                font-size: 10px;
-                font-weight: 800;
-                color: root.accent-color;
-                wrap: word-wrap;
-            }
-
-            Text {
-                text: root.tooltip-text != "" ? root.tooltip-text : root.info;
-                font-size: 9px;
-                font-weight: 600;
-                color: #f8fafc;
-                wrap: word-wrap;
-            }
-        }
-    }
+    animate border-color { duration: 120ms; }
 
     touch := TouchArea {
         mouse-cursor: root.enabled ? pointer : default;
-        changed has-hover => {
-            root.hover-changed(
-                self.has-hover,
-                root.absolute-position.x,
-                root.absolute-position.y,
-                root.width,
-                root.height
-            );
-        }
         clicked => {
             if root.enabled {
                 if root.auto-toggle {
@@ -198,6 +68,207 @@ export component TweakSwitch inherits Rectangle {
             }
         }
     }
+
+    content-layout := HorizontalLayout {
+        width: parent.width;
+        opacity: root.enabled ? 1.0 : 0.65;
+        animate opacity { duration: 150ms; }
+        padding-left: CS2Theme.space-16;
+        padding-right: CS2Theme.space-8;
+        padding-top: CS2Theme.space-8;
+        padding-bottom: CS2Theme.space-8;
+        spacing: CS2Theme.space-8;
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
+
+            Text {
+                text: root.label;
+                font-size: CS2Theme.font-size-body;
+                font-weight: 700;
+                wrap: root.elide-text ? no-wrap : word-wrap;
+                overflow: root.elide-text ? elide : clip;
+                min-width: 0px;
+                color: root.checked ? CS2Theme.text-primary : CS2Theme.text-secondary;
+            }
+
+            Text {
+                text: root.info;
+                font-size: CS2Theme.font-size-meta;
+                font-weight: 500;
+                wrap: root.elide-text ? no-wrap : word-wrap;
+                overflow: root.elide-text ? elide : clip;
+                min-width: 0px;
+                color: root.checked ? CS2Theme.text-secondary : CS2Theme.text-muted;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: CS2Theme.space-8;
+            alignment: end;
+            horizontal-stretch: 0;
+
+            if root.tooltip-text != "" : VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: CS2Theme.radius-control;
+                    background: info-touch.has-hover ? CS2Theme.bg-surface : transparent;
+                    border-width: CS2Theme.border-thin;
+                    border-color: info-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
+                    animate background { duration: 100ms; }
+                    animate border-color { duration: 100ms; }
+
+                    Image {
+                        source: @image-url("../assets/icons/info.svg");
+                        width: 14px;
+                        height: 14px;
+                        colorize: info-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+
+                    info-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        changed has-hover => {
+                            root.info-hovered = self.has-hover;
+                        }
+                        clicked => {
+                            root.info-clicked();
+                        }
+                    }
+                }
+            }
+
+            // Standard ON/OFF pill
+            if !root.status-badge-mode : VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 50px;
+                    height: 26px;
+                    background: root.checked ? root.accent-color : CS2Theme.bg-canvas;
+                    border-radius: CS2Theme.radius-control;
+                    border-width: root.checked ? 0px : CS2Theme.border-thin;
+                    border-color: CS2Theme.border-subtle;
+                    animate background { duration: 120ms; }
+
+                    HorizontalLayout {
+                        spacing: CS2Theme.space-4;
+                        alignment: center;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 5px;
+                                height: 5px;
+                                border-radius: 2.5px;
+                                background: root.checked ? CS2Theme.text-on-accent : CS2Theme.text-muted;
+                            }
+                        }
+
+                        Text {
+                            text: root.checked ? @tr("ON") : @tr("OFF");
+                            font-size: 10px;
+                            font-weight: 800;
+                            letter-spacing: 0.4px;
+                            color: root.checked ? CS2Theme.text-on-accent : CS2Theme.text-muted;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Status Badge Mode (Aplicado / Aguardando CS2 / Desativado)
+            if root.status-badge-mode : VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    property <bool> is-awaiting: root.checked && root.awaiting-game;
+                    property <bool> is-applied: root.checked && !root.awaiting-game;
+
+                    height: 26px;
+                    background: is-applied
+                        ? CS2Theme.status-success-tint
+                        : (is-awaiting ? CS2Theme.status-warning-tint : CS2Theme.bg-canvas);
+                    border-radius: CS2Theme.radius-control;
+                    border-width: CS2Theme.border-thin;
+                    border-color: is-applied
+                        ? CS2Theme.status-success
+                        : (is-awaiting ? CS2Theme.status-warning : CS2Theme.border-subtle);
+                    animate background { duration: 120ms; }
+                    animate border-color { duration: 120ms; }
+
+                    HorizontalLayout {
+                        padding-left: CS2Theme.space-8;
+                        padding-right: CS2Theme.space-8;
+                        spacing: CS2Theme.space-4;
+                        alignment: center;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 6px;
+                                height: 6px;
+                                border-radius: 3px;
+                                background: is-applied
+                                    ? CS2Theme.status-success
+                                    : (is-awaiting ? CS2Theme.status-warning : CS2Theme.text-muted);
+                                animate background { duration: 120ms; }
+                            }
+                        }
+
+                        Text {
+                            text: is-applied ? @tr("Aplicado") : (is-awaiting ? @tr("Aguardando CS2") : @tr("Desativado"));
+                            font-size: 10px;
+                            font-weight: 700;
+                            color: is-applied
+                                ? CS2Theme.status-success
+                                : (is-awaiting ? CS2Theme.status-warning : CS2Theme.text-muted);
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Inline Tooltip
+    if root.show-inline-tooltip && root.is-hovered : Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: - self.height - 8px;
+        width: clamp(inline-tooltip-content.preferred-width + 2px, 180px, max(root.tooltip-width, 280px));
+        height: inline-tooltip-content.preferred-height;
+        background: CS2Theme.bg-elevated;
+        border-width: CS2Theme.border-thin;
+        border-color: root.accent-color;
+        border-radius: CS2Theme.radius-control;
+        z: 100;
+
+        inline-tooltip-content := VerticalLayout {
+            padding: CS2Theme.space-8;
+            spacing: CS2Theme.space-4;
+
+            Text {
+                text: root.label;
+                font-size: CS2Theme.font-size-meta;
+                font-weight: 700;
+                color: root.accent-color;
+                wrap: word-wrap;
+            }
+
+            Text {
+                text: root.tooltip-text != "" ? root.tooltip-text : root.info;
+                font-size: CS2Theme.font-size-meta;
+                font-weight: 500;
+                color: CS2Theme.text-primary;
+                wrap: word-wrap;
+            }
+        }
+    }
 }
 
 export component MasterToggleSwitch inherits Rectangle {
@@ -208,31 +279,27 @@ export component MasterToggleSwitch inherits Rectangle {
     callback toggled(bool);
     callback blocked-click();
 
-    height: 50px;
+    height: 54px;
     min-width: root.button-width;
     max-width: root.button-width;
     horizontal-stretch: 0;
 
-    // Alternância de cor conforme o status
     property <color> active-color: CS2Theme.status-success;
-    property <color> active-hover: #059669;
-    property <color> inactive-color: CS2Theme.accent-orange;
-    property <color> inactive-hover: #ff771a;
+    property <color> inactive-color: CS2Theme.accent-primary;
 
-    background: !root.enabled
-        ? root.inactive-color
-        : (root.all-active
-            ? (touch.has-hover ? root.active-hover : root.active-color)
-            : (touch.has-hover ? root.inactive-hover : root.inactive-color));
-    border-radius: CS2Theme.radius-sm;
+    background: CS2Theme.bg-elevated;
+    border-radius: CS2Theme.radius-card;
+    border-width: CS2Theme.border-thin;
+    border-color: root.all-active ? root.active-color : (touch.has-hover ? CS2Theme.accent-hover : root.inactive-color);
     animate background { duration: 150ms; }
+    animate border-color { duration: 150ms; }
 
     HorizontalLayout {
         opacity: root.enabled ? 1.0 : 0.65;
         animate opacity { duration: 150ms; }
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 8px;
+        padding-left: CS2Theme.space-16;
+        padding-right: CS2Theme.space-8;
+        spacing: CS2Theme.space-8;
         alignment: space-between;
 
         VerticalLayout {
@@ -242,88 +309,82 @@ export component MasterToggleSwitch inherits Rectangle {
 
             Text {
                 text: root.all-active ? @tr("Desativar Tudo") : @tr("Ativar Tudo");
-                font-size: 11px;
-                font-weight: 900;
-                overflow: elide;
-                color: #ffffff;
+                font-size: CS2Theme.font-size-body;
+                font-weight: 800;
+                wrap: word-wrap;
+                color: CS2Theme.text-primary;
             }
 
             Text {
                 text: root.all-active ? @tr("14 Módulos On") : @tr("Padrão Windows");
-                font-size: 9px;
-                overflow: elide;
-                color: rgba(255, 255, 255, 0.9);
+                font-size: CS2Theme.font-size-meta;
+                wrap: word-wrap;
+                color: CS2Theme.text-secondary;
             }
         }
 
-        // Pílula Indicadora de Estado Mestre
         Rectangle {
-            width: 44px;
-            height: 22px;
-            background: #ffffff;
-            border-radius: CS2Theme.radius-xs;
+            width: 50px;
+            height: 26px;
+            background: root.all-active ? root.active-color : root.inactive-color;
+            border-radius: CS2Theme.radius-control;
             y: (parent.height - self.height) / 2;
             animate background { duration: 150ms; }
 
             HorizontalLayout {
-                spacing: 4px;
+                spacing: CS2Theme.space-4;
                 alignment: center;
 
-                Rectangle {
-                    width: 5px;
-                    height: 5px;
-                    border-radius: 2.5px;
-                    background: root.all-active ? root.active-color : root.inactive-color;
-                    y: (parent.height - self.height) / 2;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 5px;
+                        height: 5px;
+                        border-radius: 2.5px;
+                        background: CS2Theme.text-on-accent;
+                    }
                 }
 
                 Text {
                     text: root.all-active ? @tr("ALL") : @tr("OFF");
-                    font-size: 8px;
-                    font-weight: 900;
-                    letter-spacing: 0.5px;
-                    color: #0b0f17;
+                    font-size: 10px;
+                    font-weight: 800;
+                    letter-spacing: 0.4px;
+                    color: CS2Theme.text-on-accent;
                     vertical-alignment: center;
                 }
             }
         }
     }
 
-    // Balão informativo flutuante (Tooltip) com fundo sólido e dimensionamento adaptativo
     if touch.has-hover : Rectangle {
         x: (parent.width - self.width) / 2;
         y: - self.height - 8px;
-        width: clamp(master-tooltip-content.preferred-width + 2px, 160px, max(root.tooltip-width, 280px));
+        width: clamp(master-tooltip-content.preferred-width + 2px, 180px, max(root.tooltip-width, 280px));
         height: master-tooltip-content.preferred-height;
-        background: #0f172a;
-        border-width: 1px;
+        background: CS2Theme.bg-elevated;
+        border-width: CS2Theme.border-thin;
         border-color: root.all-active ? root.active-color : root.inactive-color;
-        border-radius: CS2Theme.radius-sm;
-        drop-shadow-color: rgba(0, 0, 0, 0.65);
-        drop-shadow-blur: 14px;
-        drop-shadow-offset-y: 6px;
+        border-radius: CS2Theme.radius-control;
         z: 100;
 
         master-tooltip-content := VerticalLayout {
-            padding-left: 12px;
-            padding-right: 12px;
-            padding-top: 8px;
-            padding-bottom: 8px;
-            spacing: 4px;
+            padding: CS2Theme.space-8;
+            spacing: CS2Theme.space-4;
 
             Text {
                 text: root.all-active ? @tr("Desativar Todas as Otimizações") : @tr("Ativar Todas as Otimizações");
-                font-size: 10px;
-                font-weight: 800;
+                font-size: CS2Theme.font-size-meta;
+                font-weight: 700;
                 color: root.all-active ? root.active-color : root.inactive-color;
                 wrap: word-wrap;
             }
 
             Text {
                 text: root.all-active ? @tr("Clique para desativar todas as 14 otimizações e restaurar o padrão de fábrica do Windows.") : @tr("Clique para ativar simultaneamente todos os 14 ajustes de alta performance e baixa latência.");
-                font-size: 9px;
-                font-weight: 600;
-                color: #f8fafc;
+                font-size: CS2Theme.font-size-meta;
+                font-weight: 500;
+                color: CS2Theme.text-primary;
                 wrap: word-wrap;
             }
         }

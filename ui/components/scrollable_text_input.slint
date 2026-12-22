@@ -4,13 +4,13 @@ export component ScrollableTextInput inherits Rectangle {
     in-out property <string> text: "";
     in property <string> placeholder-text: "";
     in property <float> placeholder-opacity: 1.0;
-    in property <length> font-size: 12px;
+    in property <length> font-size: CS2Theme.font-size-body;
     in property <int> font-weight: 600;
-    in property <length> placeholder-font-size: 11px;
+    in property <length> placeholder-font-size: CS2Theme.font-size-meta;
     in property <color> text-color: CS2Theme.text-primary;
     in property <color> placeholder-color: CS2Theme.text-muted;
-    in property <color> accent-color: CS2Theme.accent-ct-blue;
-    in property <color> accent-hover-color: CS2Theme.accent-ct-cyan;
+    in property <color> accent-color: CS2Theme.accent-primary;
+    in property <color> accent-hover-color: CS2Theme.accent-hover;
     in property <bool> read-only: false;
     out property <bool> has-focus: text-input.has-focus;
     out property <bool> has-hover: wheel-touch.has-hover;
@@ -131,7 +131,7 @@ export component ScrollableTextInput inherits Rectangle {
             width: parent.width;
             height: 4px;
             border-radius: 2px;
-            background: rgba(36, 51, 74, 0.72);
+            background: CS2Theme.border-subtle;
 
             hscroll-thumb := Rectangle {
                 property <length> thumb-w: max(28px, parent.width * (scroll.width / max(1px, scroll.content-width)));

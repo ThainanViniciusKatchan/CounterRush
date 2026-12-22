@@ -1,25 +1,15 @@
-### ChangeLog 0.24.9
+### ChangeLog 0.28.0
 
-##### Mudanças:
+##### Adicionado / Aprimorado:
 
-- Agora ao apertar o botão de salvar bind, todas as binds selecionadas para aquela vinculação e a tecla selecioanda serão desselecionados para evitar vinculação acidental.
+- Reconstrução visual completa da interface em Slint alinhada ao `DESIGN.md` (nova paleta escura tática, `TopBar` de sistema com status real do CS2/hardware/perfil ativo, `Sidebar` responsiva expansível/compacta e hierarquia unificada em cartões e botões).
+- Redimensionamento fluido da janela principal (`1100×700` mínimo, `1440×900` recomendado) e adaptação responsiva em todas as abas (`Painel`, `Otimizações`, `Configurar`, `Ranking CS`), `BindsView`, `CrosshairView`, `CrosshairWindow` e todos os modais.
+- Nova suíte automatizada de verificação headless de layout, alinhamento, contenção, ausência de corte de texto, conformidade estrita de tokens de cor e dimensões em `pt_BR`, `en_US` e `ru_RU` (`ui/tests/layout_verification.rs`).
 
-- Removidas bordas e fundos com baixa opacidade dos novos botões e mensagens de confirmação/alerta, padronizando todos em cores sólidas no mesmo estilo visual dos demais botões.
+### ChangeLog 0.27.1
 
-##### Novo:
+##### Corrigido:
 
-- Adicionada nova opção para somar comandos ao criar uma bind em uma tecla já associadam, ela soma o novo comando ao já associado.
+- Corrigido erro na (Otimização de Energia da CPU no Windows), onde em alguns casos ao suspender, hibernar ou com baixo uso de CPU o Windows apresentada **BSOD** (*Blue Screen of Death*, ou **Tela Azul da Morte**)
 
-- Adicionado novo botão restaurar binds para o padrão do game, ele remove todas as binds criadas, mantendo somente o essencial.
-
-- Adicionado novo botão a lista de binds, ele permite excluir um arquivo criado por meio do software.
-
-##### Correção:
-
-- Agora, ao criar uma bind, todas as teclas e comandos utilizados por padrão no game são vinculados, para envitar falta de comandos básicos.
-
-### ChangeLog 0.24.5
-
-##### Correção:
-
-- Corrigido erro na atualização automática do software onde não é possível instalar a nova versão.
+- Corrigo erro ao compartilhar o projeto com amigos, agora o link do repositório ofícial é copiado para a área de transferência.

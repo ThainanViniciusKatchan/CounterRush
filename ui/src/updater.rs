@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use counterrush_core::{
-    default_update_staging_dir, DownloadedUpdate, GameMonitorService, SingleInstanceGuard,
-    UpdateCheckResult, UpdateError, UpdateInfo, UpdateService,
+    default_update_staging_dir, CpuEppSessionController, DownloadedUpdate, GameMonitorService,
+    SingleInstanceGuard, UpdateCheckResult, UpdateError, UpdateInfo, UpdateService,
 };
 use slint::ComponentHandle;
 
@@ -79,6 +79,7 @@ pub struct UpdaterController {
     active_lang: Arc<AtomicU8>,
     single_instance_guard: Arc<Mutex<Option<SingleInstanceGuard>>>,
     game_monitor: Arc<GameMonitorService>,
+    epp_controller: Arc<CpuEppSessionController>,
     current_version: String,
 }
 
@@ -350,9 +351,11 @@ impl UpdaterController {
             let service = UpdateService::default();
             let guard_ref = Arc::clone(&ctrl.single_instance_guard);
             let monitor_ref = Arc::clone(&ctrl.game_monitor);
+            let epp_ref = Arc::clone(&ctrl.epp_controller);
 
             let res = service.apply_and_restart(&downloaded, || {
                 monitor_ref.stop();
+                epp_ref.shutdown();
                 if let Ok(mut guard) = guard_ref.lock() {
                     let _ = guard.take();
                 }
@@ -439,6 +442,7 @@ pub fn wire_updater(
     active_lang: Arc<AtomicU8>,
     single_instance_guard: Arc<Mutex<Option<SingleInstanceGuard>>>,
     game_monitor: Arc<GameMonitorService>,
+    epp_controller: Arc<CpuEppSessionController>,
 ) -> UpdaterController {
     let controller = UpdaterController {
         ui: main_window.as_weak(),
@@ -447,6 +451,7 @@ pub fn wire_updater(
         active_lang,
         single_instance_guard,
         game_monitor,
+        epp_controller,
         current_version: env!("CARGO_PKG_VERSION").to_string(),
     };
 

@@ -11,28 +11,31 @@ export component UpdateActionButton inherits Rectangle {
     property <color> text-fg: root.update-state == 1
         ? CS2Theme.text-muted
         : (root.update-state == 0
-            ? (touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted)
-            : #ffffff);
+            ? (touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary)
+            : ((root.update-state == 2 || root.update-state == 4)
+                ? CS2Theme.text-on-accent
+                : (root.update-state == 5 ? CS2Theme.status-danger : CS2Theme.text-primary)));
 
-    height: root.compact ? 28px : 32px;
-    border-radius: CS2Theme.radius-xs;
+    width: btn-layout.preferred-width;
+    height: root.compact ? 36px : CS2Theme.button-height;
+    border-radius: CS2Theme.radius-control;
     clip: true;
     opacity: root.update-state == 1 ? 0.72 : 1.0;
-    border-width: (root.update-state == 2 || root.update-state == 4) ? 0px : 1px;
+    border-width: (root.update-state == 2 || root.update-state == 4) ? 0px : CS2Theme.border-thin;
     border-color: root.update-state == 3
-        ? CS2Theme.accent-ct-cyan
+        ? CS2Theme.accent-primary
         : (root.update-state == 5
             ? CS2Theme.status-danger
-            : (root.update-state == 0 && touch.has-hover ? CS2Theme.border-hover : CS2Theme.border));
+            : (root.update-state == 0 && touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle));
     background: root.update-state == 2
-        ? (touch.has-hover ? #0369a1 : #0284c7)
+        ? (touch.has-hover ? CS2Theme.accent-hover : CS2Theme.accent-primary)
         : (root.update-state == 3
-            ? CS2Theme.bg-main
+            ? CS2Theme.bg-surface
             : (root.update-state == 4
-                ? (touch.has-hover ? #059669 : #047857)
+                ? CS2Theme.status-success
                 : (root.update-state == 5
-                    ? (touch.has-hover ? #991b1b : #7f1d1d)
-                    : (root.update-state == 0 && touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card))));
+                    ? CS2Theme.status-danger-tint
+                    : (root.update-state == 0 && touch.has-hover ? CS2Theme.bg-surface : CS2Theme.bg-elevated))));
 
     animate background { duration: 120ms; }
     animate border-color { duration: 120ms; }
@@ -45,14 +48,14 @@ export component UpdateActionButton inherits Rectangle {
         width: root.download-progress >= 0.0
             ? Math.clamp(root.download-progress, 0.0, 1.0) * parent.width
             : parent.width * 0.45;
-        background: rgba(0, 163, 255, 0.36);
+        background: CS2Theme.accent-hover-tint;
         animate width { duration: 150ms; easing: ease-out; }
     }
 
-    HorizontalLayout {
-        padding-left: root.compact ? 11px : 14px;
-        padding-right: root.compact ? 11px : 14px;
-        spacing: 6px;
+    btn-layout := HorizontalLayout {
+        padding-left: CS2Theme.space-16;
+        padding-right: CS2Theme.space-16;
+        spacing: CS2Theme.space-8;
         alignment: center;
 
         VerticalLayout {
@@ -61,8 +64,8 @@ export component UpdateActionButton inherits Rectangle {
                 source: (root.update-state == 2 || root.update-state == 3)
                     ? @image-url("../assets/icons/download.svg")
                     : @image-url("../assets/icons/refresh.svg");
-                width: 12px;
-                height: 12px;
+                width: 14px;
+                height: 14px;
                 colorize: root.text-fg;
             }
         }
@@ -81,9 +84,9 @@ export component UpdateActionButton inherits Rectangle {
                             : (root.update-state == 5
                                 ? @tr("TENTAR NOVAMENTE")
                                 : @tr("VERIFICAR ATUALIZAÇÕES")))));
-            font-size: root.compact ? 9.5px : 10px;
-            font-weight: 900;
-            letter-spacing: 0.5px;
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 800;
+            letter-spacing: 0.4px;
             color: root.text-fg;
             vertical-alignment: center;
         }

@@ -206,27 +206,30 @@ fn main() {
             .expect("Falha ao ler ui/main.slint");
 
         check!(
-            "AutoOptimizeDialog define largura exata de 980px",
-            dialog_src.contains("width: 980px;"),
-            "width: 980px validado"
+            "AutoOptimizeDialog define largura responsiva 100%",
+            dialog_src.contains("width: 100%;"),
+            "width: 100% validado"
         );
 
         check!(
-            "AutoOptimizeDialog define altura exata de 620px",
-            dialog_src.contains("height: 620px;"),
-            "height: 620px validado"
+            "AutoOptimizeDialog define altura responsiva 100%",
+            dialog_src.contains("height: 100%;"),
+            "height: 100% validado"
         );
 
+        let normalized_dialog_src = dialog_src.replace("\r\n", "\n");
         check!(
             "AutoOptimizeDialog possui TouchArea bloqueador na raiz",
-            dialog_src.contains("TouchArea {\n        mouse-cursor: default;\n    }"),
-            "TouchArea cobrindo 980x620 validado"
+            normalized_dialog_src.contains("TouchArea {\n        mouse-cursor: default;\n    }"),
+            "TouchArea cobrindo 100% validado"
         );
 
         check!(
-            "Card centralizado com 540px x 330px",
-            dialog_src.contains("width: 540px;") && dialog_src.contains("height: 330px;"),
-            "Dimensões do card tático validadas"
+            "Card centralizado responsivo com 560px max e bordas DESIGN.md",
+            dialog_src.contains("width: min(560px, parent.width - 48px);")
+                && dialog_src.contains("border-radius: CS2Theme.radius-card;")
+                && dialog_src.contains("border-width: CS2Theme.border-thin;"),
+            "Dimensões e bordas DESIGN.md do card tático validadas"
         );
 
         check!(

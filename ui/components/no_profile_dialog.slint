@@ -4,72 +4,73 @@ export component NoProfileDialog inherits Rectangle {
     callback create-profile();
     callback close();
 
-    width: 980px;
-    height: 620px;
-    background: rgba(11, 15, 23, 0.88);
+    width: 100%;
+    height: 100%;
+    background: CS2Theme.backdrop-scrim;
 
-    // Bloqueador de cliques de fundo para não interagir com a janela principal
     TouchArea {
         mouse-cursor: default;
     }
 
-    // Card Centralizado Compacto
     Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        width: 460px;
-        height: 190px;
-        background: CS2Theme.bg-card;
-        border-radius: CS2Theme.radius-md;
-        border-width: 1px;
-        border-color: CS2Theme.accent-orange;
+        width: min(480px, parent.width - 48px);
+        height: min(max(196px, modal-body.preferred-height), parent.height - 48px);
+        background: CS2Theme.bg-elevated;
+        border-radius: CS2Theme.radius-card;
+        border-width: CS2Theme.border-thin;
+        border-color: CS2Theme.status-warning;
         clip: true;
 
-        VerticalLayout {
-            padding: 20px;
-            spacing: 14px;
+        modal-body := VerticalLayout {
+            padding: CS2Theme.space-24;
+            spacing: CS2Theme.space-16;
             alignment: space-between;
 
-            // Cabeçalho com Título Tático e Botão Fechar
             HorizontalLayout {
                 alignment: space-between;
+                spacing: CS2Theme.space-8;
 
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: CS2Theme.space-8;
                     alignment: start;
 
-                    Rectangle {
-                        width: 8px;
-                        height: 8px;
-                        border-radius: 4px;
-                        background: CS2Theme.accent-orange;
-                        y: (parent.height - self.height) / 2;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: CS2Theme.status-warning;
+                        }
                     }
 
                     Text {
                         text: @tr("AVISO DE PERFIL");
-                        font-size: 13px;
-                        font-weight: 900;
-                        letter-spacing: 0.8px;
-                        color: CS2Theme.accent-orange;
+                        font-size: CS2Theme.font-size-body;
+                        font-weight: 800;
+                        letter-spacing: 0.6px;
+                        color: CS2Theme.status-warning;
                         vertical-alignment: center;
                     }
                 }
 
-                // Botão Fechar (✕)
                 Rectangle {
-                    width: 24px;
-                    height: 24px;
-                    border-radius: CS2Theme.radius-xs;
-                    background: close-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
-                    border-width: 1px;
-                    border-color: close-touch.has-hover ? CS2Theme.border-hover : CS2Theme.border;
+                    width: 32px;
+                    height: 32px;
+                    border-radius: CS2Theme.radius-control;
+                    background: close-touch.has-hover ? CS2Theme.bg-surface : CS2Theme.bg-canvas;
+                    border-width: CS2Theme.border-thin;
+                    border-color: close-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
+                    animate background { duration: 100ms; }
+                    animate border-color { duration: 100ms; }
 
                     Text {
                         text: "X";
-                        font-size: 11px;
+                        font-size: CS2Theme.font-size-meta;
                         font-weight: 800;
-                        color: close-touch.has-hover ? #ffffff : CS2Theme.text-dim;
+                        color: close-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
@@ -85,50 +86,55 @@ export component NoProfileDialog inherits Rectangle {
 
             Rectangle {
                 height: 1px;
-                background: CS2Theme.border;
+                background: CS2Theme.border-subtle;
             }
 
-            // Mensagem de Aviso Exigida
             VerticalLayout {
-                spacing: 4px;
+                spacing: CS2Theme.space-4;
 
                 Text {
                     text: @tr("Nenhum Perfil de Otimização encontrado, Deseja criar um?");
-                    font-size: 12px;
-                    font-weight: 700;
+                    font-size: CS2Theme.font-size-body;
+                    font-weight: 600;
                     color: CS2Theme.text-primary;
                     wrap: word-wrap;
                 }
 
                 Text {
                     text: @tr("Configure ajustes de desempenho antes de inicializar o jogo com alta performance.");
-                    font-size: 10px;
-                    color: CS2Theme.text-dim;
+                    font-size: CS2Theme.font-size-meta;
+                    color: CS2Theme.text-secondary;
+                    wrap: word-wrap;
                 }
             }
 
-            // Rodapé com os botões Sair e Criar Perfil
             HorizontalLayout {
                 alignment: end;
-                spacing: 12px;
+                spacing: CS2Theme.space-16;
 
-                // Botão Sair (Secundário)
                 Rectangle {
-                    width: 100px;
-                    height: 34px;
-                    background: exit-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
-                    border-radius: CS2Theme.radius-sm;
-                    border-width: 1px;
-                    border-color: exit-touch.has-hover ? CS2Theme.border-hover : CS2Theme.border;
+                    min-width: 110px;
+                    height: CS2Theme.button-height;
+                    background: exit-touch.has-hover ? CS2Theme.bg-surface : CS2Theme.bg-canvas;
+                    border-radius: CS2Theme.radius-control;
+                    border-width: CS2Theme.border-thin;
+                    border-color: exit-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
+                    animate background { duration: 100ms; }
+                    animate border-color { duration: 100ms; }
 
-                    Text {
-                        text: @tr("Sair");
-                        font-size: 11px;
-                        font-weight: 800;
-                        letter-spacing: 0.5px;
-                        color: exit-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+                    HorizontalLayout {
+                        padding-left: CS2Theme.space-16;
+                        padding-right: CS2Theme.space-16;
+                        alignment: center;
+
+                        Text {
+                            text: @tr("Sair");
+                            font-size: CS2Theme.font-size-meta;
+                            font-weight: 800;
+                            letter-spacing: 0.4px;
+                            color: exit-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary;
+                            vertical-alignment: center;
+                        }
                     }
 
                     exit-touch := TouchArea {
@@ -139,23 +145,26 @@ export component NoProfileDialog inherits Rectangle {
                     }
                 }
 
-                // Botão Criar Perfil (Primário)
                 Rectangle {
-                    width: 130px;
-                    height: 34px;
-                    background: create-touch.has-hover ? CS2Theme.accent-orange-bright : CS2Theme.accent-orange;
-                    border-radius: CS2Theme.radius-sm;
-                    border-width: 1px;
-                    border-color: #c2410c;
+                    min-width: 130px;
+                    height: CS2Theme.button-height;
+                    background: create-touch.has-hover ? CS2Theme.accent-hover : CS2Theme.accent-primary;
+                    border-radius: CS2Theme.radius-control;
+                    animate background { duration: 100ms; }
 
-                    Text {
-                        text: @tr("Criar Perfil");
-                        font-size: 11px;
-                        font-weight: 900;
-                        letter-spacing: 0.5px;
-                        color: #ffffff;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+                    HorizontalLayout {
+                        padding-left: CS2Theme.space-16;
+                        padding-right: CS2Theme.space-16;
+                        alignment: center;
+
+                        Text {
+                            text: @tr("Criar Perfil");
+                            font-size: CS2Theme.font-size-meta;
+                            font-weight: 800;
+                            letter-spacing: 0.4px;
+                            color: CS2Theme.text-on-accent;
+                            vertical-alignment: center;
+                        }
                     }
 
                     create-touch := TouchArea {

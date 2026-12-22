@@ -7,19 +7,17 @@ export component BindCommandCard inherits Rectangle {
     in property <bool> featured: false;
     callback toggled(bool);
 
-    height: max(50px, card-layout.preferred-height);
+    height: max(56px, card-layout.preferred-height);
     background: root.checked
-        ? (root.featured
-            ? (card-touch.has-hover ? #ff771a : CS2Theme.accent-orange)
-            : (card-touch.has-hover ? #0284c7 : CS2Theme.accent-ct-blue))
+        ? CS2Theme.bg-elevated
+        : (card-touch.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-surface);
+    border-radius: CS2Theme.radius-card;
+    border-width: CS2Theme.border-thin;
+    border-color: root.checked
+        ? (root.featured ? CS2Theme.status-warning : CS2Theme.accent-primary)
         : (root.featured
-            ? (card-touch.has-hover ? #1e293b : CS2Theme.bg-surface-elevated)
-            : (card-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card));
-    border-radius: CS2Theme.radius-sm;
-    border-width: root.featured ? 1.5px : 0px;
-    border-color: root.featured
-        ? (root.checked ? CS2Theme.accent-t-amber : CS2Theme.accent-t-gold)
-        : transparent;
+            ? CS2Theme.status-warning
+            : (card-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle));
     clip: true;
     animate background { duration: 120ms; }
     animate border-color { duration: 120ms; }
@@ -29,71 +27,77 @@ export component BindCommandCard inherits Rectangle {
         y: 0px;
         width: 4px;
         height: parent.height;
-        background: root.checked ? #ffffff : CS2Theme.accent-t-amber;
+        background: CS2Theme.status-warning;
     }
 
     card-layout := HorizontalLayout {
         width: parent.width;
-        padding-left: root.featured ? 16px : 14px;
-        padding-right: 14px;
-        padding-top: 10px;
-        padding-bottom: 10px;
-        spacing: 12px;
+        padding-left: root.featured ? CS2Theme.space-16 : CS2Theme.space-16;
+        padding-right: CS2Theme.space-16;
+        padding-top: CS2Theme.space-8;
+        padding-bottom: CS2Theme.space-8;
+        spacing: CS2Theme.space-16;
 
         VerticalLayout {
-            width: max(120px, root.width - 84px);
-            spacing: 4px;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
+            spacing: CS2Theme.space-4;
 
             Text {
-                width: parent.width;
                 text: root.command-title;
-                font-size: 12px;
-                font-weight: 800;
-                color: root.checked ? #ffffff : (root.featured ? CS2Theme.accent-t-amber : CS2Theme.text-primary);
+                font-size: CS2Theme.font-size-body;
+                font-weight: 700;
+                color: root.checked
+                    ? (root.featured ? CS2Theme.status-warning : CS2Theme.accent-primary)
+                    : (root.featured ? CS2Theme.status-warning : CS2Theme.text-primary);
                 wrap: word-wrap;
             }
 
             Text {
-                width: parent.width;
                 text: root.description;
-                font-size: 12px;
-                font-weight: 400;
-                color: root.checked ? rgba(255, 255, 255, 0.92) : CS2Theme.text-muted;
+                font-size: CS2Theme.font-size-meta;
+                font-weight: 500;
+                color: root.checked ? CS2Theme.text-primary : CS2Theme.text-secondary;
                 wrap: word-wrap;
             }
         }
 
         VerticalLayout {
             alignment: center;
-            width: 44px;
+            horizontal-stretch: 0;
 
             Rectangle {
-                width: 44px;
-                height: 22px;
-                background: root.checked ? #ffffff : CS2Theme.bg-surface;
-                border-radius: CS2Theme.radius-xs;
+                width: 52px;
+                height: 26px;
+                background: root.checked
+                    ? (root.featured ? CS2Theme.status-warning : CS2Theme.accent-primary)
+                    : CS2Theme.bg-canvas;
+                border-radius: CS2Theme.radius-control;
+                border-width: root.checked ? 0px : CS2Theme.border-thin;
+                border-color: CS2Theme.border-subtle;
                 animate background { duration: 120ms; }
 
                 HorizontalLayout {
-                    spacing: 4px;
+                    spacing: CS2Theme.space-4;
                     alignment: center;
 
-                    Rectangle {
-                        width: 5px;
-                        height: 5px;
-                        border-radius: 2.5px;
-                        background: root.checked
-                            ? (root.featured ? CS2Theme.accent-orange : CS2Theme.accent-ct-blue)
-                            : (root.featured ? CS2Theme.accent-t-amber : CS2Theme.text-dim);
-                        y: (parent.height - self.height) / 2;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 5px;
+                            height: 5px;
+                            border-radius: 2.5px;
+                            background: root.checked ? CS2Theme.text-on-accent : CS2Theme.text-muted;
+                        }
                     }
 
                     Text {
                         text: root.checked ? @tr("ON") : @tr("OFF");
-                        font-size: 8px;
-                        font-weight: 900;
-                        letter-spacing: 0.5px;
-                        color: root.checked ? #0b0f17 : CS2Theme.text-dim;
+                        font-size: 10px;
+                        font-weight: 800;
+                        letter-spacing: 0.4px;
+                        color: root.checked ? CS2Theme.text-on-accent : CS2Theme.text-muted;
                         vertical-alignment: center;
                     }
                 }

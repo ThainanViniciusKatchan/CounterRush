@@ -615,8 +615,8 @@ msgstr "O recurso '{}' estará disponível em uma atualização futura do Counte
 msgid "Entendido"
 msgstr "Entendido"
 
-msgid "Link oficial do CounterRush copiado para a área de transferência!"
-msgstr "Link oficial do CounterRush copiado para a área de transferência!"
+msgid "Link para compartilhamento copiado com sucesso."
+msgstr "Link para compartilhamento copiado com sucesso."
 
 msgid "Configurar"
 msgstr "Configurar"
@@ -986,20 +986,20 @@ msgstr "EXCLUIR ARQUIVO"
 msgid "Energia CPU"
 msgstr "Energia CPU"
 
-msgid "EPP 0% & C-States"
-msgstr "EPP 0% & C-States"
+msgid "EPP 0% em Jogo"
+msgstr "EPP 0% em Jogo"
 
-msgid "Energia da CPU (EPP 0% & C-States)"
-msgstr "Energia da CPU (EPP 0% & C-States)"
+msgid "Energia da CPU (EPP 0% em Jogo)"
+msgstr "Energia da CPU (EPP 0% em Jogo)"
 
-msgid "Energia da CPU: Define EPP em 0% e desativa sono profundo (C-States) apenas na tomada (AC), preservando a bateria."
-msgstr "Energia da CPU: Define EPP em 0% e desativa sono profundo (C-States) apenas na tomada (AC), preservando a bateria."
+msgid "Energia da CPU: Define EPP em 0% na tomada (AC) somente enquanto o CS2 estiver aberto e reverte automaticamente ao sair do jogo."
+msgstr "Energia da CPU: Define EPP em 0% na tomada (AC) somente enquanto o CS2 estiver aberto e reverte automaticamente ao sair do jogo."
 
-msgid "Energia da CPU: EPP = 0% e sono profundo desativado (AC)."
-msgstr "Energia da CPU: EPP = 0% e sono profundo desativado (AC)."
+msgid "Energia da CPU: EPP = 0% (AC) será aplicado automaticamente durante o CS2."
+msgstr "Energia da CPU: EPP = 0% (AC) será aplicado automaticamente durante o CS2."
 
-msgid "Energia da CPU restaurada ao padrão anterior."
-msgstr "Energia da CPU restaurada ao padrão anterior."
+msgid "Energia da CPU desativada e restaurada ao padrão anterior."
+msgstr "Energia da CPU desativada e restaurada ao padrão anterior."
 
 msgid "NOVA OTIMIZAÇÃO DISPONÍVEL"
 msgstr "NOVA OTIMIZAÇÃO DISPONÍVEL"
@@ -1027,3 +1027,32 @@ msgstr "Nova otimização disponível:"
 
 msgid "Atualiza automaticamente as otimizações do computador para incluir as novidades desta versão."
 msgstr "Atualiza automaticamente as otimizações do computador para incluir as novidades desta versão."
+
+msgid "Link Copiado!"
+msgstr "Link Copiado!"
+msgid "CS2 Ativo"
+msgstr "CS2 Ativo"
+
+msgid "CS2 Offline"
+msgstr "CS2 Offline"
+
+msgid "Editor de Binds"
+msgstr "Editor de Binds"
+
+msgid "Editor de Mira"
+msgstr "Editor de Mira"
+
+msgid "MÓDULOS ATIVOS"
+msgstr "MÓDULOS ATIVOS"
+
+msgid "NAVEGAÇÃO"
+msgstr "NAVEGAÇÃO"
+
+msgid "Selecione o arquivo .cfg (1) para restaurar suas binds ao padrão oficial do CS2."
+msgstr "Selecione o arquivo .cfg (1) para restaurar suas binds ao padrão oficial do CS2."
+
+msgid "Sem perfil"
+msgstr "Sem perfil"
+
+msgid "SISTEMA PRONTO"
+msgstr "SISTEMA PRONTO"

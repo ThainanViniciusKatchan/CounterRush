@@ -9,6 +9,37 @@ mod i18n;
 mod tray;
 mod updater;
 
+fn compact_hardware_label(raw: &str) -> String {
+    raw.replace("(R)", "")
+        .replace("(TM)", "")
+        .replace("NVIDIA GeForce ", "")
+        .replace("AMD Radeon ", "")
+        .replace("AMD ", "")
+        .replace("Intel Core ", "")
+        .replace(" 16-Core Processor", "")
+        .replace(" 12-Core Processor", "")
+        .replace(" 8-Core Processor", "")
+        .replace(" 6-Core Processor", "")
+        .replace(" 4-Core Processor", "")
+        .replace(" Processor", "")
+        .replace(" CPU", "")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn format_hardware_summary(hw: &counterrush_core::windows_api::HardwareInfo) -> String {
+    let cpu = compact_hardware_label(&hw.cpu.model);
+    let gpu = compact_hardware_label(&hw.gpu.model);
+    let ram_gb = hw.ram.total_gb.round() as u64;
+    match (cpu.is_empty(), gpu.is_empty()) {
+        (false, false) => format!("{cpu} · {ram_gb}GB · {gpu}"),
+        (false, true) => format!("{cpu} · {ram_gb}GB"),
+        (true, false) => format!("{gpu} · {ram_gb}GB"),
+        (true, true) => format!("{ram_gb}GB RAM"),
+    }
+}
+
 fn scan_cfg_files() -> Vec<slint::SharedString> {
     counterrush_core::list_cfg_files()
         .into_iter()
@@ -126,13 +157,14 @@ struct InGameRuntimeState {
     priority: bool,
     timer: bool,
     ram: bool,
+    cpu_power: bool,
     cs2_seen_running: bool,
     applied_at: Option<std::time::Instant>,
 }
 
 impl InGameRuntimeState {
     fn any_applied(&self) -> bool {
-        self.cpu || self.priority || self.timer || self.ram
+        self.cpu || self.priority || self.timer || self.ram || self.cpu_power
     }
 
     fn apply_to_ui(&self, ui: &MainWindow) {
@@ -148,6 +180,9 @@ impl InGameRuntimeState {
         if ui.get_ram_tweak_applied() != self.ram {
             ui.set_ram_tweak_applied(self.ram);
         }
+        if ui.get_cpu_power_tweak_applied() != self.cpu_power {
+            ui.set_cpu_power_tweak_applied(self.cpu_power);
+        }
     }
 
     fn clear(&mut self) {
@@ -155,6 +190,7 @@ impl InGameRuntimeState {
         self.priority = false;
         self.timer = false;
         self.ram = false;
+        self.cpu_power = false;
         self.cs2_seen_running = false;
         self.applied_at = None;
     }
@@ -246,7 +282,6 @@ fn permanent_kind_from_tweak_name(name: &str) -> Option<counterrush_core::Perman
         "msi" => Some(PermanentTweakKind::EnableMsi),
         "power_saving" => Some(PermanentTweakKind::DisablePowerSaving),
         "render_queue" => Some(PermanentTweakKind::ApplyRenderQueue),
-        "cpu_power" => Some(PermanentTweakKind::OptimizeCpuPower),
         _ => None,
     }
 }
@@ -267,7 +302,6 @@ fn set_single_permanent_in_ui(
         PermanentTweakKind::EnableMsi => ui.set_msi_tweak_active(active),
         PermanentTweakKind::DisablePowerSaving => ui.set_power_saving_tweak_active(active),
         PermanentTweakKind::ApplyRenderQueue => ui.set_render_queue_tweak_active(active),
-        PermanentTweakKind::OptimizeCpuPower => ui.set_cpu_power_tweak_active(active),
     }
 }
 
@@ -292,6 +326,7 @@ fn spawn_command_worker(
     config_path: std::sync::Arc<std::sync::RwLock<std::path::PathBuf>>,
     applied_cache: AppliedSystemCache,
     in_game_cache: InGameAppliedCache,
+    epp_controller: std::sync::Arc<counterrush_core::CpuEppSessionController>,
     active_lang: std::sync::Arc<std::sync::atomic::AtomicU8>,
 ) -> std::sync::mpsc::Sender<Command> {
     let (sender, receiver) = std::sync::mpsc::channel::<Command>();
@@ -303,6 +338,7 @@ fn spawn_command_worker(
                 &config_path,
                 &applied_cache,
                 &in_game_cache,
+                &epp_controller,
                 &active_lang,
             );
         }
@@ -316,15 +352,23 @@ fn execute_command(
     config_path: &std::sync::Arc<std::sync::RwLock<std::path::PathBuf>>,
     applied_cache: &AppliedSystemCache,
     in_game_cache: &InGameAppliedCache,
+    epp_controller: &std::sync::Arc<counterrush_core::CpuEppSessionController>,
     active_lang: &std::sync::Arc<std::sync::atomic::AtomicU8>,
 ) {
     let lang = i18n::UiLanguage::load_atomic(active_lang);
     match command {
-        Command::TweakToggled { name, active } => {
-            apply_tweak(ui, config_path, applied_cache, in_game_cache, name, active, lang)
-        }
+        Command::TweakToggled { name, active } => apply_tweak(
+            ui,
+            config_path,
+            applied_cache,
+            in_game_cache,
+            epp_controller,
+            name,
+            active,
+            lang,
+        ),
         Command::BulkTweaksAction { action } => {
-            apply_bulk_action(ui, config_path, in_game_cache, action)
+            apply_bulk_action(ui, config_path, in_game_cache, epp_controller, action)
         }
         Command::PresetSelected { name } => select_preset(ui, config_path, applied_cache, name, lang),
         Command::CreateProfile {
@@ -342,11 +386,13 @@ fn execute_command(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn apply_tweak(
     ui: &slint::Weak<MainWindow>,
     config_path: &std::sync::Arc<std::sync::RwLock<std::path::PathBuf>>,
     applied_cache: &AppliedSystemCache,
     in_game_cache: &InGameAppliedCache,
+    epp_controller: &std::sync::Arc<counterrush_core::CpuEppSessionController>,
     tweak_name: String,
     active: bool,
     lang: i18n::UiLanguage,
@@ -358,6 +404,37 @@ fn apply_tweak(
     }
 
     if !active {
+        if tweak_name == "cpu_power" {
+            epp_controller.stop_watcher();
+            let had_session = epp_controller.has_pending_rollback();
+            let reverted = match epp_controller.end_session() {
+                Ok(v) => v,
+                Err(err) => {
+                    let err_msg = i18n::tweak_rollback_failed(lang, &tweak_name, &err);
+                    post_ui(ui, move |ui| {
+                        ui.set_cpu_power_tweak_active(true);
+                        ui.set_status_message(err_msg.into());
+                    });
+                    return;
+                }
+            };
+            update_in_game_applied(ui, in_game_cache, |state| {
+                state.cpu_power = false;
+            });
+            let mut config =
+                counterrush_core::config::CustomOptimizationConfig::load_from_file(&target_path)
+                    .unwrap_or_default();
+            config.optimize_cpu_power = false;
+            let _ = config.save_to_file(&target_path);
+
+            let msg = if had_session && reverted {
+                i18n::tweak_reverted_message(lang, &tweak_name)
+            } else {
+                i18n::tweak_toggled_message(lang, &tweak_name, false)
+            };
+            post_ui(ui, move |ui| ui.set_status_message(msg.into()));
+            return;
+        }
         if matches!(
             tweak_name.as_str(),
             "cpu_core_0" | "process_priority" | "timer_resolution" | "empty_standby"
@@ -436,6 +513,7 @@ fn apply_bulk_action(
     ui: &slint::Weak<MainWindow>,
     config_path: &std::sync::Arc<std::sync::RwLock<std::path::PathBuf>>,
     in_game_cache: &InGameAppliedCache,
+    epp_controller: &std::sync::Arc<counterrush_core::CpuEppSessionController>,
     action: String,
 ) {
     let target_path = config_path.read().map(|p| p.clone()).unwrap_or_default();
@@ -466,10 +544,14 @@ fn apply_bulk_action(
         }
         .apply_to_config(&mut config),
         "deactivate_all" => {
+            epp_controller.stop_watcher();
+            let _ = epp_controller.end_session();
             Tweaks::default().apply_to_config(&mut config);
             clear_in_game_applied(ui, in_game_cache);
         }
         "reset_defaults" => {
+            epp_controller.stop_watcher();
+            let _ = epp_controller.end_session();
             config = Default::default();
             clear_in_game_applied(ui, in_game_cache);
         }
@@ -490,7 +572,6 @@ enum AppliedSessionTweak {
     Msi,
     PowerSaving,
     RenderQueue,
-    CpuPower,
 }
 
 impl AppliedSessionTweak {
@@ -507,7 +588,6 @@ impl AppliedSessionTweak {
             Self::Msi => Some(PermanentTweakKind::EnableMsi),
             Self::PowerSaving => Some(PermanentTweakKind::DisablePowerSaving),
             Self::RenderQueue => Some(PermanentTweakKind::ApplyRenderQueue),
-            Self::CpuPower => Some(PermanentTweakKind::OptimizeCpuPower),
         }
     }
 }
@@ -529,7 +609,6 @@ fn rollback_applied_tweaks(
             AppliedSessionTweak::Msi => core.rollback_all_msi().is_ok(),
             AppliedSessionTweak::PowerSaving => core.rollback_all_power_saving().is_ok(),
             AppliedSessionTweak::RenderQueue => core.rollback_render_queue().is_ok(),
-            AppliedSessionTweak::CpuPower => core.rollback_cpu_power_optimization().is_ok(),
         };
         if reverted_ok {
             if let Some(kind) = tweak.permanent_kind() {
@@ -765,20 +844,12 @@ fn run_auto_optimize_flow(
             apply_fn: |c| c.disable_all_power_saving().is_ok(),
         },
         AutoTweakStep {
-            progress: 0.91,
+            progress: 0.94,
             tweak_id: "apply_render_queue",
             permanent_kind: Some(counterrush_core::PermanentTweakKind::ApplyRenderQueue),
             enabled_in_config: config.apply_render_queue,
             session_tweak: Some(AppliedSessionTweak::RenderQueue),
             apply_fn: |c| c.apply_render_queue().is_ok(),
-        },
-        AutoTweakStep {
-            progress: 0.97,
-            tweak_id: "optimize_cpu_power",
-            permanent_kind: Some(counterrush_core::PermanentTweakKind::OptimizeCpuPower),
-            enabled_in_config: config.optimize_cpu_power,
-            session_tweak: Some(AppliedSessionTweak::CpuPower),
-            apply_fn: |c| c.apply_cpu_power_optimization().is_ok(),
         },
     ];
 
@@ -1083,18 +1154,10 @@ fn execute_configured_tweaks_with_modal(
         ConfiguredTweakStep {
             tweak_id: "apply_render_queue",
             enabled_in_config: config.apply_render_queue,
-            progress: 0.85,
+            progress: 0.92,
             permanent_kind: Some(counterrush_core::PermanentTweakKind::ApplyRenderQueue),
             session_tweak: Some(AppliedSessionTweak::RenderQueue),
             apply_fn: |c| c.apply_render_queue().is_ok(),
-        },
-        ConfiguredTweakStep {
-            tweak_id: "optimize_cpu_power",
-            enabled_in_config: config.optimize_cpu_power,
-            progress: 0.92,
-            permanent_kind: Some(counterrush_core::PermanentTweakKind::OptimizeCpuPower),
-            session_tweak: Some(AppliedSessionTweak::CpuPower),
-            apply_fn: |c| c.apply_cpu_power_optimization().is_ok(),
         },
     ];
 
@@ -1171,11 +1234,13 @@ fn execute_configured_tweaks_with_modal(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_steam_auto_optimize_flow(
     ui: &slint::Weak<MainWindow>,
     config_path: &std::sync::Arc<std::sync::RwLock<std::path::PathBuf>>,
     applied_cache: &AppliedSystemCache,
     in_game_cache: &InGameAppliedCache,
+    epp_controller: &std::sync::Arc<counterrush_core::CpuEppSessionController>,
     pid: u32,
     token: &std::sync::Arc<std::sync::atomic::AtomicBool>,
     monitor_weak: &std::sync::Weak<counterrush_core::GameMonitorService>,
@@ -1275,11 +1340,15 @@ fn run_steam_auto_optimize_flow(
         || counterrush_core::windows_api::is_cs2_process_running_win32().unwrap_or(false);
     let mut priority_applied = false;
     let mut cpu_applied = false;
-    if config.cs2_priority || config.cs2_affinity {
+    let mut cpu_power_applied = false;
+    if config.cs2_priority || config.cs2_affinity || config.optimize_cpu_power {
         let lang = i18n::UiLanguage::load_atomic(active_lang);
         update_auto_optimize_ui(ui, 0.96, i18n::steam_auto_applying_process(lang));
         if is_running {
             use counterrush_core::tweaks::Tweak;
+            if config.optimize_cpu_power && epp_controller.begin_session(Some(pid)).is_ok() {
+                cpu_power_applied = true;
+            }
             if config.cs2_priority && counterrush_core::tweaks::Cs2PriorityTweak.apply().is_ok() {
                 priority_applied = true;
             }
@@ -1294,6 +1363,7 @@ fn run_steam_auto_optimize_flow(
         state.priority = priority_applied;
         state.timer = exec_res.timer_applied;
         state.ram = exec_res.ram_applied;
+        state.cpu_power = cpu_power_applied;
         state.cs2_seen_running = is_running;
         state.applied_at = Some(std::time::Instant::now());
     });
@@ -1340,11 +1410,13 @@ fn run_steam_auto_optimize_flow(
     });
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_launch_flow(
     ui: &slint::Weak<MainWindow>,
     config_path: &std::sync::Arc<std::sync::RwLock<std::path::PathBuf>>,
     applied_cache: &AppliedSystemCache,
     in_game_cache: &InGameAppliedCache,
+    epp_controller: &std::sync::Arc<counterrush_core::CpuEppSessionController>,
     fallback_path: std::path::PathBuf,
     token: std::sync::Arc<std::sync::atomic::AtomicBool>,
     active_lang: std::sync::Arc<std::sync::atomic::AtomicU8>,
@@ -1519,9 +1591,24 @@ fn run_launch_flow(
         state.priority = false;
         state.timer = timer_applied;
         state.ram = ram_applied;
+        state.cpu_power = epp_controller.has_pending_rollback();
         state.cs2_seen_running = false;
         state.applied_at = Some(std::time::Instant::now());
     });
+
+    if config.optimize_cpu_power {
+        let epp_ui = ui.clone();
+        let epp_in_game = std::sync::Arc::clone(in_game_cache);
+        epp_controller.start_launched_session_watcher(move |applied| {
+            update_in_game_applied(&epp_ui, &epp_in_game, |state| {
+                state.cpu_power = applied;
+                if applied {
+                    state.cs2_seen_running = true;
+                    state.applied_at = Some(std::time::Instant::now());
+                }
+            });
+        });
+    }
 
     let _ = counterrush_core::windows_api::wait_for_process("cs2", std::time::Duration::from_millis(500));
     let mut priority_applied = false;
@@ -1856,6 +1943,12 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     };
 
+    let epp_controller = std::sync::Arc::new(counterrush_core::CpuEppSessionController::new());
+    let startup_epp_recovery = epp_controller.recover_on_startup();
+    if let Err(ref err) = startup_epp_recovery {
+        eprintln!("Aviso: falha no crash recovery de EPP na inicialização: {err}");
+    }
+
     if std::env::var("LANG").is_err() && std::env::var("LC_ALL").is_err() {
         std::env::set_var("LANG", "pt_BR.UTF-8");
         std::env::set_var("LANGUAGE", "pt_BR");
@@ -1916,11 +2009,18 @@ fn main() -> Result<(), slint::PlatformError> {
     main_window.set_optimize_on_steam_launch(effective_steam_auto);
 
     main_window.set_minimize_to_tray(app_settings.minimize_to_tray);
+    let game_monitor = std::sync::Arc::new(counterrush_core::GameMonitorService::new());
+    let tray_exit_monitor = std::sync::Arc::clone(&game_monitor);
+    let tray_exit_epp = std::sync::Arc::clone(&epp_controller);
     let _minimize_to_tray_flag = tray::setup_tray(
         &main_window,
         &app_tray,
         settings_path.clone(),
         app_settings.minimize_to_tray,
+        move || {
+            tray_exit_monitor.stop();
+            tray_exit_epp.shutdown();
+        },
     );
 
     let target_lang = i18n::UiLanguage::from_code(&app_settings.language).code();
@@ -2027,21 +2127,50 @@ fn main() -> Result<(), slint::PlatformError> {
         std::sync::Arc::new(std::sync::RwLock::new(std::collections::HashSet::new()));
     let in_game_applied_cache: InGameAppliedCache =
         std::sync::Arc::new(std::sync::Mutex::new(InGameRuntimeState::default()));
+    if matches!(
+        startup_epp_recovery,
+        Ok(counterrush_core::CpuEppRecoveryOutcome::KeptActiveGameRunning { .. })
+    ) {
+        update_in_game_applied(&main_window.as_weak(), &in_game_applied_cache, |state| {
+            state.cpu_power = true;
+            state.cs2_seen_running = true;
+        });
+        let attach_ui = main_window.as_weak();
+        let attach_in_game = std::sync::Arc::clone(&in_game_applied_cache);
+        epp_controller.attach_running_session_watcher(move |applied| {
+            update_in_game_applied(&attach_ui, &attach_in_game, |state| {
+                state.cpu_power = applied;
+            });
+        });
+    }
     let auto_optimize_cancel_token =
         std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let auto_optimize_running =
         std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
 
-    // Consulta assíncrona do estado real no Windows para sincronizar otimizações já aplicadas
+    // Consulta assíncrona do estado real no Windows para sincronizar otimizações já aplicadas e resumo de hardware
     let init_ui = main_window.as_weak();
     let init_cfg_path = active_config_path.clone();
     let init_cache = applied_system_cache.clone();
     std::thread::spawn(move || {
+        let initial_cs2_running =
+            counterrush_core::windows_api::is_cs2_process_running_win32().unwrap_or(false);
+        post_ui(&init_ui, move |ui| {
+            if ui.get_cs2_process_running() != initial_cs2_running {
+                ui.set_cs2_process_running(initial_cs2_running);
+            }
+        });
+
         let core = counterrush_core::OptimizerCore::default();
         let hardware = match core.get_or_detect_hardware(None) {
             Ok((_, hw, _, _)) => hw,
             Err(_) => return,
         };
+        let hw_summary = format_hardware_summary(&hardware);
+        post_ui(&init_ui, move |ui| {
+            ui.set_hardware_summary(hw_summary.into());
+        });
+
         let statuses = counterrush_core::SystemTweakStatuses::query_for_hardware(&hardware);
         let mut applied_kinds = Vec::new();
         if let Ok(mut guard) = init_cache.write() {
@@ -2075,11 +2204,11 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     });
 
-    let game_monitor = std::sync::Arc::new(counterrush_core::GameMonitorService::new());
     let monitor_ui = main_window.as_weak();
     let monitor_cfg_path = std::sync::Arc::clone(&active_config_path);
     let monitor_cache = std::sync::Arc::clone(&applied_system_cache);
     let monitor_in_game_cache = std::sync::Arc::clone(&in_game_applied_cache);
+    let monitor_epp = std::sync::Arc::clone(&epp_controller);
     let monitor_cancel_token = std::sync::Arc::clone(&auto_optimize_cancel_token);
     let monitor_weak = std::sync::Arc::downgrade(&game_monitor);
     let monitor_lang = std::sync::Arc::clone(&active_lang);
@@ -2089,6 +2218,7 @@ fn main() -> Result<(), slint::PlatformError> {
             &monitor_cfg_path,
             &monitor_cache,
             &monitor_in_game_cache,
+            &monitor_epp,
             pid,
             &monitor_cancel_token,
             &monitor_weak,
@@ -2098,7 +2228,9 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let monitor_ui_exit = main_window.as_weak();
     let monitor_exit_in_game = std::sync::Arc::clone(&in_game_applied_cache);
+    let monitor_exit_epp = std::sync::Arc::clone(&epp_controller);
     game_monitor.set_on_exit(move |pid| {
+        let _ = monitor_exit_epp.end_session();
         clear_in_game_applied(&monitor_ui_exit, &monitor_exit_in_game);
         let ui_weak = monitor_ui_exit.clone();
         let _ = slint::invoke_from_event_loop(move || {
@@ -2117,10 +2249,12 @@ fn main() -> Result<(), slint::PlatformError> {
     let sync_window_handle = main_window.as_weak();
     let sync_config_ref = active_config_path.clone();
     let sync_in_game_ref = std::sync::Arc::clone(&in_game_applied_cache);
+    let sync_epp_ref = std::sync::Arc::clone(&epp_controller);
     std::thread::spawn(move || {
         let mut last_modified = None;
         let mut tracked_path = std::path::PathBuf::new();
         let mut loop_count = 0usize;
+        let mut last_cs2_running: Option<bool> = None;
         let mut last_preset_names: Vec<String> = initial_presets.iter().map(|p| p.name.to_string()).collect();
         let mut last_cfg_names: Vec<String> = initial_cfg_files.iter().map(|c| c.to_string()).collect();
 
@@ -2130,12 +2264,20 @@ fn main() -> Result<(), slint::PlatformError> {
             // Monitora criação/remoção de arquivos nas pastas config/optimzations e config/cfg
             loop_count += 1;
             if loop_count % 3 == 0 {
+                let cs2_running =
+                    counterrush_core::windows_api::is_cs2_process_running_win32().unwrap_or(false);
+                if last_cs2_running != Some(cs2_running) {
+                    last_cs2_running = Some(cs2_running);
+                    post_ui(&sync_window_handle, move |ui| {
+                        if ui.get_cs2_process_running() != cs2_running {
+                            ui.set_cs2_process_running(cs2_running);
+                        }
+                    });
+                }
+
                 let runtime_snapshot = sync_in_game_ref.lock().map(|g| *g).ok();
                 if let Some(state) = runtime_snapshot {
                     if state.any_applied() {
-                        let cs2_running =
-                            counterrush_core::windows_api::is_cs2_process_running_win32()
-                                .unwrap_or(false);
                         if cs2_running {
                             if !state.cs2_seen_running {
                                 if let Ok(mut guard) = sync_in_game_ref.lock() {
@@ -2148,6 +2290,9 @@ fn main() -> Result<(), slint::PlatformError> {
                                 .map(|t| t.elapsed() >= std::time::Duration::from_secs(45))
                                 .unwrap_or(true);
                             if state.cs2_seen_running || launch_grace_elapsed {
+                                if sync_epp_ref.has_pending_rollback() {
+                                    let _ = sync_epp_ref.end_session();
+                                }
                                 let expected_applied_at = state.applied_at;
                                 let handle = sync_window_handle.clone();
                                 let cache_ref = std::sync::Arc::clone(&sync_in_game_ref);
@@ -2340,6 +2485,7 @@ fn main() -> Result<(), slint::PlatformError> {
         active_config_path.clone(),
         applied_system_cache.clone(),
         in_game_applied_cache.clone(),
+        epp_controller.clone(),
         active_lang.clone(),
     );
 
@@ -2348,6 +2494,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let launch_config_ref = active_config_path.clone();
     let launch_cache_ref = applied_system_cache.clone();
     let launch_in_game_ref = in_game_applied_cache.clone();
+    let launch_epp_ref = epp_controller.clone();
     let fallback_path = resolved_path.clone();
     let launch_cancel_token = auto_optimize_cancel_token.clone();
     let launch_lang = active_lang.clone();
@@ -2378,6 +2525,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let target_cfg_path = launch_config_ref.clone();
         let cache_for_thread = launch_cache_ref.clone();
         let in_game_for_thread = launch_in_game_ref.clone();
+        let epp_for_thread = launch_epp_ref.clone();
         let fallback_cfg = fallback_path.clone();
         let token = launch_cancel_token.clone();
         let lang_ref = launch_lang.clone();
@@ -2387,6 +2535,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 &target_cfg_path,
                 &cache_for_thread,
                 &in_game_for_thread,
+                &epp_for_thread,
                 fallback_cfg,
                 token,
                 lang_ref,
@@ -2469,6 +2618,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let restore_cfg_path = active_config_path.clone();
     let restore_cache = applied_system_cache.clone();
     let restore_in_game_cache = in_game_applied_cache.clone();
+    let restore_epp = epp_controller.clone();
     let restore_lang = active_lang.clone();
     let restoring_guard = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     main_window.on_restore_defaults_clicked(move || {
@@ -2479,6 +2629,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let cfg_path_ref = restore_cfg_path.clone();
         let cache_ref = restore_cache.clone();
         let in_game_ref = restore_in_game_cache.clone();
+        let epp_ref = restore_epp.clone();
         let lang_ref = restore_lang.clone();
         let guard_flag = restoring_guard.clone();
 
@@ -2502,11 +2653,13 @@ fn main() -> Result<(), slint::PlatformError> {
             let core = counterrush_core::OptimizerCore::default();
             let mut reverted_count = 0usize;
             let mut failed_kinds = Vec::new();
+            let mut extra_failed_count = 0usize;
+            let mut cpu_power_failed = false;
             let step_pause = std::time::Duration::from_millis(120);
 
             let total_permanents = counterrush_core::PermanentTweakKind::ALL.len().max(1) as f32;
             for (idx, &kind) in counterrush_core::PermanentTweakKind::ALL.iter().enumerate() {
-                let progress = 0.10 + (idx as f32) * (0.78 / total_permanents);
+                let progress = 0.10 + (idx as f32) * (0.74 / total_permanents);
                 let lang_step = i18n::UiLanguage::load_atomic(&lang_ref);
                 update_auto_optimize_ui(
                     &ui_weak,
@@ -2557,6 +2710,53 @@ fn main() -> Result<(), slint::PlatformError> {
                 }
                 std::thread::sleep(step_pause);
             }
+
+            let lang_epp = i18n::UiLanguage::load_atomic(&lang_ref);
+            update_auto_optimize_ui(
+                &ui_weak,
+                0.86,
+                i18n::restore_step_label(
+                    lang_epp,
+                    "optimize_cpu_power",
+                    i18n::RestoreStepStatusKind::Checking,
+                ),
+            );
+            let epp_needs_reset = epp_ref.has_pending_rollback()
+                || epp_ref.legacy_snapshot_path().exists()
+                || core
+                    .get_cpu_power_status()
+                    .map(|s| s.is_epp_optimized() || s.has_legacy_idle_lock())
+                    .unwrap_or(false);
+            if epp_needs_reset {
+                update_auto_optimize_ui(
+                    &ui_weak,
+                    0.86,
+                    i18n::restore_step_label(
+                        lang_epp,
+                        "optimize_cpu_power",
+                        i18n::RestoreStepStatusKind::Reverting,
+                    ),
+                );
+                match epp_ref.reset_defaults() {
+                    Ok(true) => reverted_count += 1,
+                    Ok(false) => {}
+                    Err(_) => {
+                        cpu_power_failed = true;
+                        extra_failed_count += 1;
+                    }
+                }
+            } else {
+                update_auto_optimize_ui(
+                    &ui_weak,
+                    0.86,
+                    i18n::restore_step_label(
+                        lang_epp,
+                        "optimize_cpu_power",
+                        i18n::RestoreStepStatusKind::AlreadyDefault,
+                    ),
+                );
+            }
+            std::thread::sleep(step_pause);
 
             let lang_timer = i18n::UiLanguage::load_atomic(&lang_ref);
             update_auto_optimize_ui(
@@ -2617,6 +2817,9 @@ fn main() -> Result<(), slint::PlatformError> {
                 for &kind in &failed_kinds {
                     kind.set_enabled_in(&mut final_cfg, true);
                 }
+                if cpu_power_failed {
+                    final_cfg.optimize_cpu_power = true;
+                }
                 let _ = final_cfg.save_to_file(&target_path);
                 Tweaks::from_config(&final_cfg)
             } else {
@@ -2625,8 +2828,11 @@ fn main() -> Result<(), slint::PlatformError> {
             std::thread::sleep(step_pause);
 
             let lang_done = i18n::UiLanguage::load_atomic(&lang_ref);
-            let done_msg =
-                i18n::restore_defaults_done(lang_done, reverted_count, failed_kinds.len());
+            let done_msg = i18n::restore_defaults_done(
+                lang_done,
+                reverted_count,
+                failed_kinds.len() + extra_failed_count,
+            );
             let modal_sub = done_msg.clone();
             let modal_step = done_msg.clone();
 
@@ -2775,7 +2981,10 @@ fn main() -> Result<(), slint::PlatformError> {
         active_lang.clone(),
         single_instance_guard.clone(),
         game_monitor.clone(),
+        epp_controller.clone(),
     );
+
+    let share_toast_timer = std::rc::Rc::new(slint::Timer::default());
 
     // Callback para seleção dinâmica de idioma na aba de Configurações
     let window_handle = main_window.as_weak();
@@ -2784,6 +2993,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let binds_ctrl_for_lang = binds_controller.clone();
     let updater_ctrl_for_lang = updater_controller.clone();
     let pending_new_for_lang = pending_new_optimizations.clone();
+    let share_timer_for_lang = std::rc::Rc::clone(&share_toast_timer);
     main_window.on_language_selected(move |code| {
         let ui = match window_handle.upgrade() {
             Some(ui) => ui,
@@ -2796,6 +3006,9 @@ fn main() -> Result<(), slint::PlatformError> {
         if let Err(e) = slint::select_bundled_translation(target_code) {
             eprintln!("Erro ao alternar idioma para '{target_code}': {e:?}");
         }
+        share_timer_for_lang.stop();
+        ui.set_share_toast_visible(false);
+        ui.set_share_link_copied(false);
         ui.set_active_language(target_code.into());
         binds_ctrl_for_lang.refresh_for_language(&ui, lang_enum);
         updater_ctrl_for_lang.refresh_for_language(&ui, lang_enum);
@@ -2815,22 +3028,41 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_status_message(i18n::language_changed_status(lang_enum, target_code).into());
     });
 
-    // Callback para compartilhamento do projeto (cópia para o clipboard do Windows)
+    // Callback para compartilhamento do projeto (cópia do link do repositório para o clipboard do Windows)
     let window_handle = main_window.as_weak();
+    let share_timer = std::rc::Rc::clone(&share_toast_timer);
     main_window.on_share_project_clicked(move || {
         let ui = match window_handle.upgrade() {
             Some(ui) => ui,
             None => return,
         };
         let lang = i18n::UiLanguage::from_code(ui.get_active_language().as_str());
-        let share_text = i18n::share_project_text(lang);
-        if let Err(e) = counterrush_core::set_clipboard(share_text) {
-            eprintln!("Erro ao copiar link para o clipboard: {e}");
-            let err_prefix = i18n::clipboard_err_prefix(lang);
-            ui.set_status_message(format!("{err_prefix}: {e}").into());
-        } else {
-            ui.set_status_message(i18n::clipboard_copied_ok(lang).into());
-        }
+        let (feedback_msg, is_error, duration_ms) = match counterrush_core::set_clipboard(i18n::REPOSITORY_URL) {
+            Ok(()) => (i18n::clipboard_copied_ok(lang).to_string(), false, 3500u64),
+            Err(e) => {
+                eprintln!("Erro ao copiar link para o clipboard: {e}");
+                let err_prefix = i18n::clipboard_err_prefix(lang);
+                (format!("{err_prefix}: {e}"), true, 4500u64)
+            }
+        };
+
+        ui.set_status_message(feedback_msg.as_str().into());
+        ui.set_share_toast_message(feedback_msg.as_str().into());
+        ui.set_share_toast_is_error(is_error);
+        ui.set_share_toast_visible(true);
+        ui.set_share_link_copied(!is_error);
+
+        let hide_handle = window_handle.clone();
+        share_timer.start(
+            slint::TimerMode::SingleShot,
+            std::time::Duration::from_millis(duration_ms),
+            move || {
+                if let Some(ui) = hide_handle.upgrade() {
+                    ui.set_share_toast_visible(false);
+                    ui.set_share_link_copied(false);
+                }
+            },
+        );
     });
 
     // Callback para abertura de links externos no navegador padrão
@@ -2968,6 +3200,8 @@ fn main() -> Result<(), slint::PlatformError> {
 
     main_window.show()?;
     slint::run_event_loop_until_quit()?;
+    game_monitor.stop();
+    epp_controller.shutdown();
     Ok(())
 }
 
@@ -2988,6 +3222,7 @@ mod in_game_state_tests {
 
         state.cpu = true;
         state.priority = true;
+        state.cpu_power = true;
         state.cs2_seen_running = true;
         state.applied_at = Some(std::time::Instant::now());
         assert!(state.any_applied());

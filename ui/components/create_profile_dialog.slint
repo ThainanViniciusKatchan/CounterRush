@@ -35,16 +35,16 @@ component ProfileGridSwitchSlot inherits Rectangle {
     callback hover-changed(bool, int, string, string, bool, length, length, length, length);
 
     width: root.slot-width;
-    height: 50px;
+    height: max(56px, switch-inner.preferred-height);
 
-    TweakSwitch {
+    switch-inner := TweakSwitch {
         width: parent.width;
         button-width: parent.width;
         label: root.label;
         info: root.info;
         checked: root.checked;
-        accent-color: CS2Theme.accent-ct-blue;
-        hover-color: #0284c7;
+        accent-color: CS2Theme.accent-primary;
+        hover-color: CS2Theme.accent-hover;
         show-inline-tooltip: false;
         auto-toggle: false;
         toggled(new-val) => {
@@ -196,28 +196,25 @@ export component CreateProfileDialog inherits Rectangle {
         });
     }
 
-    width: 980px;
-    height: 620px;
-    background: rgba(11, 15, 23, 0.88);
+    width: 100%;
+    height: 100%;
+    background: CS2Theme.backdrop-scrim;
 
     // Bloqueador de cliques de fundo para não vazar eventos à MainWindow
     TouchArea {
         mouse-cursor: default;
     }
 
-    // Card Centralizado do Diálogo (alinhado ao padrão visual da página de Binds)
+    // Card Centralizado do Diálogo
     dialog-card := Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        width: 840px;
-        height: 564px;
-        background: CS2Theme.bg-main;
-        border-radius: CS2Theme.radius-md;
-        border-width: 1px;
-        border-color: CS2Theme.accent-ct-cyan;
-        drop-shadow-color: rgba(0, 0, 0, 0.55);
-        drop-shadow-blur: 18px;
-        drop-shadow-offset-y: 8px;
+        width: min(880px, parent.width - 48px);
+        height: min(650px, parent.height - 48px);
+        background: CS2Theme.bg-surface;
+        border-radius: CS2Theme.radius-card;
+        border-width: CS2Theme.border-thin;
+        border-color: CS2Theme.border-subtle;
         clip: true;
 
         VerticalLayout {
@@ -231,19 +228,19 @@ export component CreateProfileDialog inherits Rectangle {
                 background: CS2Theme.bg-surface;
 
                 VerticalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    padding-top: 12px;
-                    padding-bottom: 12px;
-                    spacing: 10px;
+                    padding-left: CS2Theme.space-16;
+                    padding-right: CS2Theme.space-16;
+                    padding-top: CS2Theme.space-16;
+                    padding-bottom: CS2Theme.space-16;
+                    spacing: CS2Theme.space-8;
 
                     // Título Tático e Botão Fechar vetorial (Path)
                     HorizontalLayout {
                         alignment: space-between;
-                        spacing: 12px;
+                        spacing: CS2Theme.space-16;
 
                         HorizontalLayout {
-                            spacing: 10px;
+                            spacing: CS2Theme.space-8;
                             horizontal-stretch: 1;
 
                             VerticalLayout {
@@ -253,7 +250,7 @@ export component CreateProfileDialog inherits Rectangle {
                                     source: @image-url("../assets/icons/cfg.svg");
                                     width: 16px;
                                     height: 16px;
-                                    colorize: CS2Theme.accent-ct-cyan;
+                                    colorize: CS2Theme.accent-primary;
                                 }
                             }
 
@@ -263,29 +260,32 @@ export component CreateProfileDialog inherits Rectangle {
 
                                 Text {
                                     text: @tr("NOVO PERFIL DE OTIMIZAÇÃO");
-                                    font-size: 13px;
-                                    font-weight: 900;
-                                    letter-spacing: 0.7px;
+                                    font-size: CS2Theme.font-size-body;
+                                    font-weight: 800;
+                                    letter-spacing: 0.6px;
                                     color: CS2Theme.text-primary;
                                 }
 
                                 Text {
                                     text: @tr("Grave um perfil .json customizado e ative-o imediatamente no CounterRush");
-                                    font-size: 10.5px;
-                                    color: CS2Theme.text-muted;
-                                    overflow: elide;
+                                    font-size: CS2Theme.font-size-meta;
+                                    color: CS2Theme.text-secondary;
+                                    wrap: word-wrap;
                                 }
                             }
                         }
 
                         // Botão Fechar (X vetorial sem glifo Unicode)
                         Rectangle {
-                            width: 28px;
-                            height: 28px;
+                            width: 32px;
+                            height: 32px;
                             y: (parent.height - self.height) / 2;
-                            border-radius: CS2Theme.radius-sm;
-                            background: close-touch.has-hover ? CS2Theme.status-danger : CS2Theme.bg-card;
+                            border-radius: CS2Theme.radius-control;
+                            background: close-touch.has-hover ? CS2Theme.status-danger-tint : CS2Theme.bg-elevated;
+                            border-width: CS2Theme.border-thin;
+                            border-color: close-touch.has-hover ? CS2Theme.status-danger : CS2Theme.border-subtle;
                             animate background { duration: 100ms; }
+                            animate border-color { duration: 100ms; }
 
                             Path {
                                 width: 10px;
@@ -294,7 +294,7 @@ export component CreateProfileDialog inherits Rectangle {
                                 y: (parent.height - self.height) / 2;
                                 viewbox-width: 10;
                                 viewbox-height: 10;
-                                stroke: close-touch.has-hover ? #ffffff : CS2Theme.text-muted;
+                                stroke: close-touch.has-hover ? CS2Theme.status-danger : CS2Theme.text-secondary;
                                 stroke-width: 1.8px;
                                 commands: "M 1.5 1.5 L 8.5 8.5 M 8.5 1.5 L 1.5 8.5";
                             }
@@ -309,44 +309,46 @@ export component CreateProfileDialog inherits Rectangle {
                         }
                     }
 
-                    // Inputs lado a lado (sem borda em repouso, destaque ciano no foco)
+                    // Inputs lado a lado
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: CS2Theme.space-16;
 
                         // Campo 1: Nome do Perfil (.json)
                         VerticalLayout {
-                            spacing: 4px;
+                            spacing: CS2Theme.space-4;
                             horizontal-stretch: 1;
                             min-width: 0px;
                             preferred-width: 0px;
 
                             HorizontalLayout {
-                                height: 16px;
+                                height: 20px;
                                 alignment: space-between;
 
                                 Text {
                                     text: @tr("NOME DO PERFIL (.JSON)");
-                                    font-size: 10px;
-                                    font-weight: 800;
-                                    letter-spacing: 0.6px;
-                                    color: name-input.has-focus ? CS2Theme.text-cyan : CS2Theme.text-muted;
+                                    font-size: CS2Theme.font-size-meta;
+                                    font-weight: 700;
+                                    letter-spacing: 0.5px;
+                                    color: name-input.has-focus ? CS2Theme.accent-primary : CS2Theme.text-secondary;
                                     vertical-alignment: center;
                                 }
 
                                 Rectangle {
-                                    height: 16px;
-                                    border-radius: CS2Theme.radius-xs;
-                                    background: CS2Theme.accent-t-soft;
+                                    height: 20px;
+                                    border-radius: CS2Theme.radius-control;
+                                    background: CS2Theme.status-warning-tint;
+                                    border-width: CS2Theme.border-thin;
+                                    border-color: CS2Theme.status-warning;
 
                                     HorizontalLayout {
-                                        padding-left: 6px;
-                                        padding-right: 6px;
+                                        padding-left: CS2Theme.space-8;
+                                        padding-right: CS2Theme.space-8;
                                         Text {
                                             text: @tr("NOVO ARQUIVO");
-                                            font-size: 8px;
-                                            font-weight: 900;
-                                            letter-spacing: 0.5px;
-                                            color: CS2Theme.text-gold;
+                                            font-size: 9px;
+                                            font-weight: 800;
+                                            letter-spacing: 0.4px;
+                                            color: CS2Theme.status-warning;
                                             vertical-alignment: center;
                                         }
                                     }
@@ -354,23 +356,23 @@ export component CreateProfileDialog inherits Rectangle {
                             }
 
                             Rectangle {
-                                height: 36px;
+                                height: CS2Theme.button-height;
                                 min-width: 0px;
                                 preferred-width: 0px;
                                 clip: true;
                                 background: name-input.has-focus
-                                    ? CS2Theme.bg-main
-                                    : (name-input.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card);
-                                border-radius: CS2Theme.radius-sm;
-                                border-width: 1.5px;
-                                border-color: name-input.has-focus ? CS2Theme.accent-ct-cyan : transparent;
+                                    ? CS2Theme.bg-canvas
+                                    : (name-input.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-canvas);
+                                border-radius: CS2Theme.radius-control;
+                                border-width: CS2Theme.border-thin;
+                                border-color: name-input.has-focus ? CS2Theme.accent-primary : (name-input.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle);
                                 animate background { duration: 120ms; }
                                 animate border-color { duration: 120ms; }
 
                                 HorizontalLayout {
-                                    padding-left: 10px;
-                                    padding-right: 6px;
-                                    spacing: 8px;
+                                    padding-left: CS2Theme.space-8;
+                                    padding-right: CS2Theme.space-8;
+                                    spacing: CS2Theme.space-8;
 
                                     VerticalLayout {
                                         alignment: center;
@@ -379,7 +381,7 @@ export component CreateProfileDialog inherits Rectangle {
                                             source: @image-url("../assets/icons/cfg.svg");
                                             width: 14px;
                                             height: 14px;
-                                            colorize: name-input.has-focus ? CS2Theme.accent-ct-cyan : CS2Theme.text-dim;
+                                            colorize: name-input.has-focus ? CS2Theme.accent-primary : CS2Theme.text-muted;
                                         }
                                     }
 
@@ -387,9 +389,9 @@ export component CreateProfileDialog inherits Rectangle {
                                         text <=> root.profile-name;
                                         placeholder-text: @tr("Ex: competitivo_ultra");
                                         placeholder-opacity: 0.78;
-                                        font-size: 12px;
-                                        font-weight: 700;
-                                        placeholder-font-size: 11px;
+                                        font-size: CS2Theme.font-size-body;
+                                        font-weight: 600;
+                                        placeholder-font-size: CS2Theme.font-size-meta;
                                         text-color: CS2Theme.text-primary;
                                         placeholder-color: CS2Theme.text-muted;
                                         focused => {
@@ -401,12 +403,12 @@ export component CreateProfileDialog inherits Rectangle {
                                     }
 
                                     if root.profile-name != "" : Rectangle {
-                                        width: 22px;
-                                        height: 22px;
+                                        width: 32px;
+                                        height: 32px;
                                         horizontal-stretch: 0;
                                         y: (parent.height - self.height) / 2;
-                                        border-radius: CS2Theme.radius-xs;
-                                        background: clear-name-touch.has-hover ? CS2Theme.bg-card-selected : transparent;
+                                        border-radius: CS2Theme.radius-control;
+                                        background: clear-name-touch.has-hover ? CS2Theme.bg-elevated : transparent;
 
                                         Path {
                                             width: 8px;
@@ -434,42 +436,42 @@ export component CreateProfileDialog inherits Rectangle {
 
                         // Campo 2: Argumentos Steam (Launch Args)
                         VerticalLayout {
-                            spacing: 4px;
+                            spacing: CS2Theme.space-4;
                             horizontal-stretch: 1;
                             min-width: 0px;
                             preferred-width: 0px;
 
                             HorizontalLayout {
-                                height: 16px;
+                                height: 20px;
 
                                 Text {
                                     text: @tr("ARGUMENTOS STEAM (LAUNCH ARGS)");
-                                    font-size: 10px;
-                                    font-weight: 800;
-                                    letter-spacing: 0.6px;
-                                    color: args-input.has-focus ? CS2Theme.text-cyan : CS2Theme.text-muted;
+                                    font-size: CS2Theme.font-size-meta;
+                                    font-weight: 700;
+                                    letter-spacing: 0.5px;
+                                    color: args-input.has-focus ? CS2Theme.accent-primary : CS2Theme.text-secondary;
                                     vertical-alignment: center;
                                 }
                             }
 
                             Rectangle {
-                                height: 36px;
+                                height: CS2Theme.button-height;
                                 min-width: 0px;
                                 preferred-width: 0px;
                                 clip: true;
                                 background: args-input.has-focus
-                                    ? CS2Theme.bg-main
-                                    : (args-input.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card);
-                                border-radius: CS2Theme.radius-sm;
-                                border-width: 1.5px;
-                                border-color: args-input.has-focus ? CS2Theme.accent-ct-cyan : transparent;
+                                    ? CS2Theme.bg-canvas
+                                    : (args-input.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-canvas);
+                                border-radius: CS2Theme.radius-control;
+                                border-width: CS2Theme.border-thin;
+                                border-color: args-input.has-focus ? CS2Theme.accent-primary : (args-input.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle);
                                 animate background { duration: 120ms; }
                                 animate border-color { duration: 120ms; }
 
                                 HorizontalLayout {
-                                    padding-left: 10px;
-                                    padding-right: 6px;
-                                    spacing: 8px;
+                                    padding-left: CS2Theme.space-8;
+                                    padding-right: CS2Theme.space-8;
+                                    spacing: CS2Theme.space-8;
 
                                     VerticalLayout {
                                         alignment: center;
@@ -479,7 +481,7 @@ export component CreateProfileDialog inherits Rectangle {
                                             height: 11px;
                                             viewbox-width: 14;
                                             viewbox-height: 12;
-                                            stroke: args-input.has-focus ? CS2Theme.accent-ct-cyan : CS2Theme.text-dim;
+                                            stroke: args-input.has-focus ? CS2Theme.accent-primary : CS2Theme.text-muted;
                                             stroke-width: 1.7px;
                                             commands: "M 1.5 2 L 6 6 L 1.5 10 M 7.5 10 L 12.5 10";
                                         }
@@ -489,9 +491,9 @@ export component CreateProfileDialog inherits Rectangle {
                                         text <=> root.launch-args;
                                         placeholder-text: @tr("Ex: -novid -high +fps_max 0");
                                         placeholder-opacity: 0.78;
-                                        font-size: 12px;
+                                        font-size: CS2Theme.font-size-body;
                                         font-weight: 600;
-                                        placeholder-font-size: 11px;
+                                        placeholder-font-size: CS2Theme.font-size-meta;
                                         text-color: CS2Theme.text-primary;
                                         placeholder-color: CS2Theme.text-muted;
                                         focused => {
@@ -503,12 +505,12 @@ export component CreateProfileDialog inherits Rectangle {
                                     }
 
                                     if root.launch-args != "" : Rectangle {
-                                        width: 22px;
-                                        height: 22px;
+                                        width: 32px;
+                                        height: 32px;
                                         horizontal-stretch: 0;
                                         y: (parent.height - self.height) / 2;
-                                        border-radius: CS2Theme.radius-xs;
-                                        background: clear-args-touch.has-hover ? CS2Theme.bg-card-selected : transparent;
+                                        border-radius: CS2Theme.radius-control;
+                                        background: clear-args-touch.has-hover ? CS2Theme.bg-elevated : transparent;
 
                                         Path {
                                             width: 8px;
@@ -539,7 +541,7 @@ export component CreateProfileDialog inherits Rectangle {
 
             Rectangle {
                 height: 1px;
-                background: CS2Theme.border;
+                background: CS2Theme.border-subtle;
             }
 
             // =================================================================
@@ -549,42 +551,42 @@ export component CreateProfileDialog inherits Rectangle {
                 background: CS2Theme.bg-surface;
 
                 HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    padding-top: 8px;
-                    padding-bottom: 8px;
-                    spacing: 10px;
+                    padding-left: CS2Theme.space-16;
+                    padding-right: CS2Theme.space-16;
+                    padding-top: CS2Theme.space-8;
+                    padding-bottom: CS2Theme.space-8;
+                    spacing: CS2Theme.space-8;
                     alignment: space-between;
 
                     // Título + contador de selecionados
                     HorizontalLayout {
-                        spacing: 8px;
+                        spacing: CS2Theme.space-8;
 
                         Text {
                             text: @tr("SELEÇÃO DOS 14 MÓDULOS DE OTIMIZAÇÃO");
-                            font-size: 10px;
-                            font-weight: 800;
-                            letter-spacing: 0.6px;
-                            color: CS2Theme.text-muted;
+                            font-size: CS2Theme.font-size-meta;
+                            font-weight: 700;
+                            letter-spacing: 0.4px;
+                            color: CS2Theme.text-secondary;
                             vertical-alignment: center;
                         }
 
                         Rectangle {
-                            height: 18px;
+                            height: 22px;
                             y: (parent.height - self.height) / 2;
-                            border-radius: CS2Theme.radius-xs;
-                            background: CS2Theme.accent-ct-soft;
-                            border-width: 1px;
-                            border-color: CS2Theme.accent-ct-blue;
+                            border-radius: CS2Theme.radius-control;
+                            background: CS2Theme.accent-tint;
+                            border-width: CS2Theme.border-thin;
+                            border-color: CS2Theme.accent-primary;
 
                             HorizontalLayout {
-                                padding-left: 6px;
-                                padding-right: 6px;
+                                padding-left: CS2Theme.space-8;
+                                padding-right: CS2Theme.space-8;
                                 Text {
                                     text: root.selected-count + "/14";
-                                    font-size: 9px;
-                                    font-weight: 900;
-                                    color: CS2Theme.text-cyan;
+                                    font-size: 10px;
+                                    font-weight: 800;
+                                    color: CS2Theme.accent-primary;
                                     vertical-alignment: center;
                                 }
                             }
@@ -593,24 +595,27 @@ export component CreateProfileDialog inherits Rectangle {
 
                     // Ações Rápidas + Alternador Lista/Grade
                     HorizontalLayout {
-                        spacing: 8px;
+                        spacing: CS2Theme.space-8;
                         alignment: end;
 
                         Rectangle {
-                            height: 32px;
-                            border-radius: CS2Theme.radius-sm;
-                            background: check-all-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card;
+                            height: 36px;
+                            border-radius: CS2Theme.radius-control;
+                            background: check-all-touch.has-hover ? CS2Theme.bg-canvas : CS2Theme.bg-elevated;
+                            border-width: CS2Theme.border-thin;
+                            border-color: check-all-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
                             animate background { duration: 100ms; }
+                            animate border-color { duration: 100ms; }
 
                             HorizontalLayout {
-                                padding-left: 10px;
-                                padding-right: 10px;
+                                padding-left: CS2Theme.space-8;
+                                padding-right: CS2Theme.space-8;
                                 Text {
                                     text: @tr("MARCAR TODOS");
-                                    font-size: 10px;
-                                    font-weight: 800;
-                                    letter-spacing: 0.4px;
-                                    color: check-all-touch.has-hover ? CS2Theme.text-cyan : CS2Theme.text-muted;
+                                    font-size: CS2Theme.font-size-meta;
+                                    font-weight: 700;
+                                    letter-spacing: 0.3px;
+                                    color: check-all-touch.has-hover ? CS2Theme.accent-primary : CS2Theme.text-secondary;
                                     vertical-alignment: center;
                                 }
                             }
@@ -624,20 +629,23 @@ export component CreateProfileDialog inherits Rectangle {
                         }
 
                         Rectangle {
-                            height: 32px;
-                            border-radius: CS2Theme.radius-sm;
-                            background: uncheck-all-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card;
+                            height: 36px;
+                            border-radius: CS2Theme.radius-control;
+                            background: uncheck-all-touch.has-hover ? CS2Theme.bg-canvas : CS2Theme.bg-elevated;
+                            border-width: CS2Theme.border-thin;
+                            border-color: uncheck-all-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
                             animate background { duration: 100ms; }
+                            animate border-color { duration: 100ms; }
 
                             HorizontalLayout {
-                                padding-left: 10px;
-                                padding-right: 10px;
+                                padding-left: CS2Theme.space-8;
+                                padding-right: CS2Theme.space-8;
                                 Text {
                                     text: @tr("DESMARCAR TODOS");
-                                    font-size: 10px;
-                                    font-weight: 800;
-                                    letter-spacing: 0.4px;
-                                    color: uncheck-all-touch.has-hover ? CS2Theme.text-cyan : CS2Theme.text-muted;
+                                    font-size: CS2Theme.font-size-meta;
+                                    font-weight: 700;
+                                    letter-spacing: 0.3px;
+                                    color: uncheck-all-touch.has-hover ? CS2Theme.accent-primary : CS2Theme.text-secondary;
                                     vertical-alignment: center;
                                 }
                             }
@@ -650,29 +658,33 @@ export component CreateProfileDialog inherits Rectangle {
                             }
                         }
 
-                        // Alternador Lista / Grade (mesmo componente visual da página de Binds)
+                        // Alternador Lista / Grade
                         Rectangle {
                             horizontal-stretch: 0;
-                            height: 32px;
-                            background: CS2Theme.bg-main;
-                            border-radius: CS2Theme.radius-sm;
+                            height: 40px;
+                            background: CS2Theme.bg-canvas;
+                            border-radius: CS2Theme.radius-control;
+                            border-width: CS2Theme.border-thin;
+                            border-color: CS2Theme.border-subtle;
 
                             HorizontalLayout {
-                                padding: 3px;
-                                spacing: 3px;
+                                padding: 4px;
+                                spacing: 4px;
 
                                 Rectangle {
-                                    height: 26px;
-                                    border-radius: CS2Theme.radius-xs;
+                                    height: 32px;
+                                    border-radius: CS2Theme.radius-control;
                                     background: !root.is-grid-view
-                                        ? CS2Theme.accent-ct-soft
-                                        : (list-mode-touch.has-hover ? CS2Theme.bg-card : transparent);
+                                        ? CS2Theme.accent-tint
+                                        : (list-mode-touch.has-hover ? CS2Theme.bg-elevated : transparent);
+                                    border-width: !root.is-grid-view ? CS2Theme.border-thin : 0px;
+                                    border-color: CS2Theme.accent-primary;
                                     animate background { duration: 100ms; }
 
                                     HorizontalLayout {
-                                        padding-left: 10px;
-                                        padding-right: 10px;
-                                        spacing: 6px;
+                                        padding-left: CS2Theme.space-8;
+                                        padding-right: CS2Theme.space-8;
+                                        spacing: CS2Theme.space-4;
 
                                         VerticalLayout {
                                             alignment: center;
@@ -681,7 +693,7 @@ export component CreateProfileDialog inherits Rectangle {
                                                 height: 10px;
                                                 viewbox-width: 14;
                                                 viewbox-height: 12;
-                                                stroke: !root.is-grid-view ? CS2Theme.accent-ct-cyan : CS2Theme.text-muted;
+                                                stroke: !root.is-grid-view ? CS2Theme.accent-primary : CS2Theme.text-muted;
                                                 stroke-width: 1.7px;
                                                 commands: "M 1 2 L 13 2 M 1 6 L 13 6 M 1 10 L 13 10";
                                             }
@@ -689,9 +701,9 @@ export component CreateProfileDialog inherits Rectangle {
 
                                         Text {
                                             text: @tr("Lista");
-                                            font-size: 11px;
-                                            font-weight: !root.is-grid-view ? 800 : 600;
-                                            color: !root.is-grid-view ? #ffffff : CS2Theme.text-muted;
+                                            font-size: CS2Theme.font-size-meta;
+                                            font-weight: !root.is-grid-view ? 700 : 500;
+                                            color: !root.is-grid-view ? CS2Theme.text-primary : CS2Theme.text-secondary;
                                             vertical-alignment: center;
                                         }
                                     }
@@ -710,17 +722,19 @@ export component CreateProfileDialog inherits Rectangle {
                                 }
 
                                 Rectangle {
-                                    height: 26px;
-                                    border-radius: CS2Theme.radius-xs;
+                                    height: 32px;
+                                    border-radius: CS2Theme.radius-control;
                                     background: root.is-grid-view
-                                        ? CS2Theme.accent-ct-soft
-                                        : (grid-mode-touch.has-hover ? CS2Theme.bg-card : transparent);
+                                        ? CS2Theme.accent-tint
+                                        : (grid-mode-touch.has-hover ? CS2Theme.bg-elevated : transparent);
+                                    border-width: root.is-grid-view ? CS2Theme.border-thin : 0px;
+                                    border-color: CS2Theme.accent-primary;
                                     animate background { duration: 100ms; }
 
                                     HorizontalLayout {
-                                        padding-left: 10px;
-                                        padding-right: 10px;
-                                        spacing: 6px;
+                                        padding-left: CS2Theme.space-8;
+                                        padding-right: CS2Theme.space-8;
+                                        spacing: CS2Theme.space-4;
 
                                         VerticalLayout {
                                             alignment: center;
@@ -729,18 +743,18 @@ export component CreateProfileDialog inherits Rectangle {
                                                 height: 11px;
                                                 viewbox-width: 12;
                                                 viewbox-height: 12;
-                                                stroke: root.is-grid-view ? CS2Theme.accent-ct-cyan : CS2Theme.text-muted;
+                                                stroke: root.is-grid-view ? CS2Theme.accent-primary : CS2Theme.text-muted;
                                                 stroke-width: 1.4px;
-                                                fill: root.is-grid-view ? CS2Theme.accent-ct-cyan : transparent;
+                                                fill: root.is-grid-view ? CS2Theme.accent-primary : transparent;
                                                 commands: "M 1 1 L 4.5 1 L 4.5 4.5 L 1 4.5 Z M 7.5 1 L 11 1 L 11 4.5 L 7.5 4.5 Z M 1 7.5 L 4.5 7.5 L 4.5 11 L 1 11 Z M 7.5 7.5 L 11 7.5 L 11 11 L 7.5 11 Z";
                                             }
                                         }
 
                                         Text {
                                             text: @tr("Grade");
-                                            font-size: 11px;
-                                            font-weight: root.is-grid-view ? 800 : 600;
-                                            color: root.is-grid-view ? #ffffff : CS2Theme.text-muted;
+                                            font-size: CS2Theme.font-size-meta;
+                                            font-weight: root.is-grid-view ? 700 : 500;
+                                            color: root.is-grid-view ? CS2Theme.text-primary : CS2Theme.text-secondary;
                                             vertical-alignment: center;
                                         }
                                     }
@@ -765,7 +779,7 @@ export component CreateProfileDialog inherits Rectangle {
 
             Rectangle {
                 height: 1px;
-                background: CS2Theme.border;
+                background: CS2Theme.border-subtle;
             }
 
             // =================================================================
@@ -870,8 +884,8 @@ export component CreateProfileDialog inherits Rectangle {
                             toggled(val) => { root.apply-render-queue = val; }
                         }
                         BindCommandCard {
-                            command-title: @tr("Energia da CPU (EPP 0% & C-States)");
-                            description: @tr("Energia da CPU: Define EPP em 0% e desativa sono profundo (C-States) apenas na tomada (AC), preservando a bateria.");
+                            command-title: @tr("Energia da CPU (EPP 0% em Jogo)");
+                            description: @tr("Energia da CPU: Define EPP em 0% na tomada (AC) somente enquanto o CS2 estiver aberto e reverte automaticamente ao sair do jogo.");
                             checked: root.optimize-cpu-power;
                             toggled(val) => { root.optimize-cpu-power = val; }
                         }
@@ -1116,9 +1130,9 @@ export component CreateProfileDialog inherits Rectangle {
                             ProfileGridSwitchSlot {
                                 module-id: 13;
                                 label: @tr("Energia CPU");
-                                info: @tr("EPP 0% & C-States");
-                                full-title: @tr("Energia da CPU (EPP 0% & C-States)");
-                                description: @tr("Energia da CPU: Define EPP em 0% e desativa sono profundo (C-States) apenas na tomada (AC), preservando a bateria.");
+                                info: @tr("EPP 0% em Jogo");
+                                full-title: @tr("Energia da CPU (EPP 0% em Jogo)");
+                                description: @tr("Energia da CPU: Define EPP em 0% na tomada (AC) somente enquanto o CS2 estiver aberto e reverte automaticamente ao sair do jogo.");
                                 checked: root.optimize-cpu-power;
                                 slot-width: grid-container.col-width;
                                 toggled(new-val) => {
@@ -1139,7 +1153,7 @@ export component CreateProfileDialog inherits Rectangle {
 
             Rectangle {
                 height: 1px;
-                background: CS2Theme.border;
+                background: CS2Theme.border-subtle;
             }
 
             // =================================================================
@@ -1149,24 +1163,28 @@ export component CreateProfileDialog inherits Rectangle {
                 background: CS2Theme.bg-surface;
 
                 HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    padding-top: 12px;
-                    padding-bottom: 12px;
-                    spacing: 12px;
+                    padding-left: CS2Theme.space-16;
+                    padding-right: CS2Theme.space-16;
+                    padding-top: CS2Theme.space-16;
+                    padding-bottom: CS2Theme.space-16;
+                    spacing: CS2Theme.space-16;
                     alignment: space-between;
 
-                    // Faixa de status/erro estilo Binds
+                    // Faixa de status/erro
                     Rectangle {
                         horizontal-stretch: 1;
-                        height: 36px;
-                        border-radius: CS2Theme.radius-sm;
-                        background: CS2Theme.bg-main;
+                        height: max(CS2Theme.button-height, error-row.preferred-height);
+                        border-radius: CS2Theme.radius-control;
+                        background: CS2Theme.bg-canvas;
+                        border-width: CS2Theme.border-thin;
+                        border-color: root.error-message != "" ? CS2Theme.status-danger : CS2Theme.border-subtle;
 
-                        HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            spacing: 8px;
+                        error-row := HorizontalLayout {
+                            padding-left: CS2Theme.space-8;
+                            padding-right: CS2Theme.space-8;
+                            padding-top: CS2Theme.space-4;
+                            padding-bottom: CS2Theme.space-4;
+                            spacing: CS2Theme.space-8;
 
                             VerticalLayout {
                                 alignment: center;
@@ -1175,33 +1193,33 @@ export component CreateProfileDialog inherits Rectangle {
                                     width: 6px;
                                     height: 6px;
                                     border-radius: 3px;
-                                    background: root.error-message != "" ? CS2Theme.status-danger : CS2Theme.accent-ct-cyan;
+                                    background: root.error-message != "" ? CS2Theme.status-danger : CS2Theme.accent-primary;
                                 }
                             }
 
                             if root.error-message != "" : Text {
                                 text: root.error-message;
-                                font-size: 11px;
+                                font-size: CS2Theme.font-size-meta;
                                 font-weight: 700;
                                 color: CS2Theme.status-danger;
                                 vertical-alignment: center;
-                                overflow: elide;
+                                wrap: word-wrap;
                                 horizontal-stretch: 1;
                             }
 
                             if root.error-message == "" : Text {
                                 text: root.selected-count + "/14";
-                                font-size: 11px;
+                                font-size: CS2Theme.font-size-meta;
                                 font-weight: 800;
-                                color: CS2Theme.text-cyan;
+                                color: CS2Theme.accent-primary;
                                 vertical-alignment: center;
                             }
 
                             if root.error-message == "" : Text {
                                 text: @tr("SELEÇÃO DOS 14 MÓDULOS DE OTIMIZAÇÃO");
-                                font-size: 10px;
+                                font-size: CS2Theme.font-size-meta;
                                 font-weight: 600;
-                                color: CS2Theme.text-muted;
+                                color: CS2Theme.text-secondary;
                                 vertical-alignment: center;
                                 overflow: elide;
                                 horizontal-stretch: 1;
@@ -1211,28 +1229,30 @@ export component CreateProfileDialog inherits Rectangle {
 
                     // Botões Cancelar e Criar/Ativar
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: CS2Theme.space-8;
                         alignment: end;
                         horizontal-stretch: 0;
 
-                        // Botão Cancelar (sem borda em repouso, mesmo estilo de Binds)
                         Rectangle {
-                            height: 36px;
-                            min-width: 104px;
-                            border-radius: CS2Theme.radius-sm;
-                            background: cancel-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card;
+                            height: CS2Theme.button-height;
+                            min-width: 110px;
+                            border-radius: CS2Theme.radius-control;
+                            background: cancel-touch.has-hover ? CS2Theme.bg-canvas : CS2Theme.bg-elevated;
+                            border-width: CS2Theme.border-thin;
+                            border-color: cancel-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
                             animate background { duration: 100ms; }
+                            animate border-color { duration: 100ms; }
 
                             HorizontalLayout {
-                                padding-left: 14px;
-                                padding-right: 14px;
+                                padding-left: CS2Theme.space-16;
+                                padding-right: CS2Theme.space-16;
                                 alignment: center;
                                 Text {
                                     text: @tr("CANCELAR");
-                                    font-size: 11px;
+                                    font-size: CS2Theme.font-size-meta;
                                     font-weight: 800;
-                                    letter-spacing: 0.6px;
-                                    color: cancel-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
+                                    letter-spacing: 0.4px;
+                                    color: cancel-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary;
                                     vertical-alignment: center;
                                 }
                             }
@@ -1246,51 +1266,53 @@ export component CreateProfileDialog inherits Rectangle {
                             }
                         }
 
-                        // CTA Primário (mesmo design do botão SALVAR BIND)
+                        // CTA Primário
                         Rectangle {
-                            height: 36px;
-                            background: confirm-touch.has-hover ? CS2Theme.accent-orange-bright : CS2Theme.accent-orange;
-                            border-radius: CS2Theme.radius-sm;
+                            height: CS2Theme.button-height;
+                            background: confirm-touch.has-hover ? CS2Theme.accent-hover : CS2Theme.accent-primary;
+                            border-radius: CS2Theme.radius-control;
                             animate background { duration: 100ms; }
 
                             HorizontalLayout {
-                                padding-left: 14px;
-                                padding-right: 14px;
-                                spacing: 7px;
+                                padding-left: CS2Theme.space-16;
+                                padding-right: CS2Theme.space-16;
+                                spacing: CS2Theme.space-8;
                                 alignment: center;
 
-                                Image {
-                                    source: @image-url("../assets/icons/save.svg");
-                                    width: 14px;
-                                    height: 14px;
-                                    colorize: #ffffff;
-                                    y: (parent.height - self.height) / 2;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Image {
+                                        source: @image-url("../assets/icons/save.svg");
+                                        width: 14px;
+                                        height: 14px;
+                                        colorize: CS2Theme.text-on-accent;
+                                    }
                                 }
 
                                 Text {
                                     text: @tr("CRIAR E ATIVAR PERFIL");
-                                    font-size: 11px;
-                                    font-weight: 900;
-                                    letter-spacing: 0.6px;
-                                    color: #ffffff;
+                                    font-size: CS2Theme.font-size-meta;
+                                    font-weight: 800;
+                                    letter-spacing: 0.4px;
+                                    color: CS2Theme.text-on-accent;
                                     vertical-alignment: center;
                                 }
 
                                 if root.selected-count > 0 : Rectangle {
-                                    height: 18px;
-                                    min-width: 18px;
+                                    height: 20px;
+                                    min-width: 20px;
                                     y: (parent.height - self.height) / 2;
-                                    border-radius: CS2Theme.radius-xs;
-                                    background: rgba(0, 0, 0, 0.28);
+                                    border-radius: CS2Theme.radius-control;
+                                    background: CS2Theme.bg-canvas;
 
                                     HorizontalLayout {
-                                        padding-left: 5px;
-                                        padding-right: 5px;
+                                        padding-left: 6px;
+                                        padding-right: 6px;
                                         Text {
                                             text: root.selected-count;
                                             font-size: 10px;
-                                            font-weight: 900;
-                                            color: #ffffff;
+                                            font-weight: 800;
+                                            color: CS2Theme.accent-primary;
                                             vertical-alignment: center;
                                             horizontal-alignment: center;
                                         }
@@ -1327,34 +1349,28 @@ export component CreateProfileDialog inherits Rectangle {
         height: tooltip-content.preferred-height;
         x: clamp(local-anchor-x + (root.tooltip-anchor-w - self.width) / 2, card-left-x, card-right-x);
         y: above-y >= scroll-top-y ? above-y : clamp(below-y, dialog-card.y + 12px, max(dialog-card.y + 12px, dialog-card.y + dialog-card.height - self.height - 12px));
-        background: #0f172a;
-        border-width: 1px;
-        border-color: root.tooltip-checked ? CS2Theme.accent-ct-cyan : CS2Theme.accent-ct-blue;
-        border-radius: CS2Theme.radius-xs;
-        drop-shadow-color: rgba(0, 0, 0, 0.55);
-        drop-shadow-blur: 14px;
-        drop-shadow-offset-y: 6px;
+        background: CS2Theme.bg-elevated;
+        border-width: CS2Theme.border-thin;
+        border-color: root.tooltip-checked ? CS2Theme.accent-hover : CS2Theme.accent-primary;
+        border-radius: CS2Theme.radius-control;
 
         tooltip-content := VerticalLayout {
-            padding-left: 12px;
-            padding-right: 12px;
-            padding-top: 8px;
-            padding-bottom: 8px;
-            spacing: 4px;
+            padding: CS2Theme.space-8;
+            spacing: CS2Theme.space-4;
 
             Text {
                 text: root.tooltip-title;
-                font-size: 11px;
-                font-weight: 800;
-                color: CS2Theme.accent-ct-cyan;
+                font-size: CS2Theme.font-size-meta;
+                font-weight: 700;
+                color: CS2Theme.accent-primary;
                 wrap: word-wrap;
             }
 
             Text {
                 text: root.tooltip-description;
-                font-size: 11px;
+                font-size: CS2Theme.font-size-meta;
                 font-weight: 500;
-                color: #f8fafc;
+                color: CS2Theme.text-primary;
                 wrap: word-wrap;
             }
         }

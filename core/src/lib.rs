@@ -61,6 +61,14 @@ pub use config;
 pub use windows_api;
 pub use tweaks;
 
+pub use tweaks::{CpuEppRecoveryOutcome, CpuEppRollbackSnapshot};
+
+pub mod cpu_epp;
+pub use cpu_epp::{
+    resolve_cpu_epp_rollback_path, resolve_legacy_cpu_power_snapshot_path, CpuEppLifecycleState,
+    CpuEppSessionController,
+};
+
 pub mod steam_monitor;
 pub use steam_monitor::{
     GameMonitorService, MonitorState, ProcessQuery, SteamLogDetector, SteamRegistryDetector,
@@ -154,11 +162,10 @@ pub enum PermanentTweakKind {
     EnableMsi,
     DisablePowerSaving,
     ApplyRenderQueue,
-    OptimizeCpuPower,
 }
 
 impl PermanentTweakKind {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 9] = [
         Self::DisableGpuAcceleration,
         Self::ApplyDpiOptimization,
         Self::DisableMemoryCompression,
@@ -168,7 +175,6 @@ impl PermanentTweakKind {
         Self::EnableMsi,
         Self::DisablePowerSaving,
         Self::ApplyRenderQueue,
-        Self::OptimizeCpuPower,
     ];
 
     pub fn id(self) -> &'static str {
@@ -182,7 +188,6 @@ impl PermanentTweakKind {
             Self::EnableMsi => "enable_msi",
             Self::DisablePowerSaving => "disable_power_saving",
             Self::ApplyRenderQueue => "apply_render_queue",
-            Self::OptimizeCpuPower => "optimize_cpu_power",
         }
     }
 
@@ -197,7 +202,6 @@ impl PermanentTweakKind {
             Self::EnableMsi => "Ativação do Modo MSI",
             Self::DisablePowerSaving => "Desativação de Economia de Energia PCIe e USB",
             Self::ApplyRenderQueue => "Fila de Quadros Renderizados (Render Queue)",
-            Self::OptimizeCpuPower => "Otimização de Energia da CPU (EPP & C-States)",
         }
     }
 
@@ -216,9 +220,6 @@ impl PermanentTweakKind {
                 "Desativação de Economia de Energia PCIe e USB [requer Administrador]"
             }
             Self::ApplyRenderQueue => "Fila de Quadros Renderizados [requer Administrador]",
-            Self::OptimizeCpuPower => {
-                "Otimização de Energia da CPU (EPP & C-States) [requer Administrador]"
-            }
         }
     }
 
@@ -233,7 +234,6 @@ impl PermanentTweakKind {
             Self::EnableMsi => cfg.enable_msi,
             Self::DisablePowerSaving => cfg.disable_power_saving,
             Self::ApplyRenderQueue => cfg.apply_render_queue,
-            Self::OptimizeCpuPower => cfg.optimize_cpu_power,
         }
     }
 
@@ -248,7 +248,6 @@ impl PermanentTweakKind {
             Self::EnableMsi => cfg.enable_msi = enabled,
             Self::DisablePowerSaving => cfg.disable_power_saving = enabled,
             Self::ApplyRenderQueue => cfg.apply_render_queue = enabled,
-            Self::OptimizeCpuPower => cfg.optimize_cpu_power = enabled,
         }
     }
 }
@@ -414,7 +413,7 @@ impl SystemTweakStatuses {
             disable_power_saving: is_applied(tweaks::PcieUsbPowerSavingTweak.status()),
             apply_render_queue: render_queue_supported
                 && is_applied(tweaks::RenderQueueTweak.status()),
-            optimize_cpu_power: is_applied(tweaks::CpuPowerTweak.status()),
+            optimize_cpu_power: false,
         }
     }
 
@@ -429,7 +428,6 @@ impl SystemTweakStatuses {
             PermanentTweakKind::EnableMsi => self.enable_msi,
             PermanentTweakKind::DisablePowerSaving => self.disable_power_saving,
             PermanentTweakKind::ApplyRenderQueue => self.apply_render_queue,
-            PermanentTweakKind::OptimizeCpuPower => self.optimize_cpu_power,
         }
     }
 }
@@ -793,13 +791,36 @@ impl OptimizerCore {
     }
 
     pub fn apply_cpu_power_optimization(&self) -> Result<(), CoreError> {
-        tweaks::apply_cpu_power_optimization()?;
-        Ok(())
+        self.begin_cpu_epp_session(None)
     }
 
     pub fn rollback_cpu_power_optimization(&self) -> Result<(), CoreError> {
-        tweaks::rollback_cpu_power_optimization()?;
+        self.end_cpu_epp_session()?;
         Ok(())
+    }
+
+    pub fn begin_cpu_epp_session(&self, pid: Option<u32>) -> Result<(), CoreError> {
+        let rollback_path = resolve_cpu_epp_rollback_path();
+        tweaks::apply_cpu_epp_session_with_path(&rollback_path, pid)?;
+        Ok(())
+    }
+
+    pub fn end_cpu_epp_session(&self) -> Result<bool, CoreError> {
+        let rollback_path = resolve_cpu_epp_rollback_path();
+        let reverted = tweaks::rollback_cpu_epp_session_with_path(&rollback_path)?;
+        Ok(reverted)
+    }
+
+    pub fn recover_cpu_epp_on_startup(&self) -> Result<tweaks::CpuEppRecoveryOutcome, CoreError> {
+        CpuEppSessionController::new().recover_on_startup()
+    }
+
+    pub fn reset_cpu_power_defaults(&self) -> Result<bool, CoreError> {
+        CpuEppSessionController::new().reset_defaults()
+    }
+
+    pub fn has_pending_cpu_epp_rollback(&self) -> bool {
+        tweaks::has_pending_cpu_epp_rollback_at(&resolve_cpu_epp_rollback_path())
     }
 
     pub fn get_cpu_power_status(&self) -> Result<tweaks::CpuPowerStatus, CoreError> {
@@ -1047,10 +1068,10 @@ impl OptimizerCore {
             ),
             (
                 "optimize_cpu_power",
-                "Otimização de Energia da CPU (EPP & C-States)",
-                "Compatível: Define EPP = 0% e desativa sono profundo (C-states pesados) apenas na tomada (AC), reduzindo latência de subida de clock sem afetar a bateria.",
+                "Otimização de Energia da CPU (EPP em Jogo)",
+                "Compatível: Define EPP = 0% apenas na tomada (AC) enquanto o cs2.exe estiver em execução, com rollback automático ao sair do jogo e recuperação em caso de reinicialização.",
+                true,
                 false,
-                statuses.optimize_cpu_power,
             ),
         ];
 
@@ -1146,7 +1167,6 @@ impl OptimizerCore {
                 is_applied(tweaks::PcieUsbPowerSavingTweak.status())
             }
             PermanentTweakKind::ApplyRenderQueue => is_applied(tweaks::RenderQueueTweak.status()),
-            PermanentTweakKind::OptimizeCpuPower => is_applied(tweaks::CpuPowerTweak.status()),
         }
     }
 
@@ -1161,7 +1181,6 @@ impl OptimizerCore {
             PermanentTweakKind::EnableMsi => self.enable_all_msi(),
             PermanentTweakKind::DisablePowerSaving => self.disable_all_power_saving(),
             PermanentTweakKind::ApplyRenderQueue => self.apply_render_queue(),
-            PermanentTweakKind::OptimizeCpuPower => self.apply_cpu_power_optimization(),
         }
     }
 
@@ -1176,7 +1195,6 @@ impl OptimizerCore {
             PermanentTweakKind::EnableMsi => self.rollback_all_msi(),
             PermanentTweakKind::DisablePowerSaving => self.rollback_all_power_saving(),
             PermanentTweakKind::ApplyRenderQueue => self.rollback_render_queue(),
-            PermanentTweakKind::OptimizeCpuPower => self.rollback_cpu_power_optimization(),
         }
     }
 
@@ -1274,7 +1292,6 @@ impl OptimizerCore {
             PermanentTweakKind::EnableMsi,
             PermanentTweakKind::DisablePowerSaving,
             PermanentTweakKind::ApplyRenderQueue,
-            PermanentTweakKind::OptimizeCpuPower,
         ];
         for kind in post_timer_permanents {
             match self.check_and_apply_permanent_tweak(&mut cfg, kind) {
@@ -1302,6 +1319,21 @@ impl OptimizerCore {
         let process_found = windows_api::wait_for_process("cs2", timeout).is_ok();
 
         if process_found {
+            if cfg.optimize_cpu_power {
+                let cs2_pid = windows_api::get_process_id_by_name("cs2.exe")
+                    .ok()
+                    .flatten();
+                if self.begin_cpu_epp_session(cs2_pid).is_ok() {
+                    report
+                        .applied_tweaks
+                        .push("Otimização de Energia da CPU (EPP em Jogo)");
+                } else {
+                    report
+                        .skipped_tweaks
+                        .push("Otimização de Energia da CPU (EPP em Jogo) [requer Administrador]");
+                }
+            }
+
             if cfg.cs2_priority {
                 if tweaks::Cs2PriorityTweak.apply().is_ok() {
                     report.applied_tweaks.push("Prioridade em Tempo Real do CS2");
@@ -1424,7 +1456,6 @@ impl OptimizerCore {
             PermanentTweakKind::EnableMsi,
             PermanentTweakKind::DisablePowerSaving,
             PermanentTweakKind::ApplyRenderQueue,
-            PermanentTweakKind::OptimizeCpuPower,
         ];
         for kind in post_timer_permanents {
             match self.check_and_apply_permanent_tweak(&mut cfg, kind) {
@@ -1469,6 +1500,26 @@ impl OptimizerCore {
         };
 
         if is_running {
+            if cfg.optimize_cpu_power {
+                let effective_pid = pid.or_else(|| {
+                    windows_api::get_process_id_by_name("cs2.exe")
+                        .ok()
+                        .flatten()
+                });
+                let res = self.begin_cpu_epp_session(effective_pid);
+                results.push(TweakExecutionResult {
+                    id: "optimize_cpu_power".into(),
+                    name: "Otimização de Energia da CPU (EPP em Jogo)".into(),
+                    success: res.is_ok(),
+                    message: if res.is_ok() {
+                        "EPP = 0% (AC) aplicado com snapshot de rollback para a sessão do CS2."
+                            .into()
+                    } else {
+                        "Falha ao aplicar EPP de sessão da CPU.".into()
+                    },
+                });
+            }
+
             if cfg.cs2_priority {
                 let res = tweaks::Cs2PriorityTweak.apply();
                 results.push(TweakExecutionResult {
@@ -2252,6 +2303,8 @@ mod tests {
         assert!(report.needs_optimization("apply_timer_resolution"));
         assert!(!report.is_already_applied("disable_hpet"));
         assert!(report.needs_optimization("disable_hpet"));
+        assert!(!report.is_already_applied("optimize_cpu_power"));
+        assert!(report.needs_optimization("optimize_cpu_power"));
         assert!(report.already_optimized_tweaks.contains(&"apply_dpi_optimization".to_string()));
         assert!(report.already_optimized_tweaks.contains(&"apply_mmcss".to_string()));
         assert!(report.pending_tweaks.contains(&"disable_hpet".to_string()));
@@ -2280,7 +2333,6 @@ mod tests {
         let statuses_igpu = SystemTweakStatuses {
             apply_render_queue: true,
             disable_game_bar: true,
-            optimize_cpu_power: true,
             ..Default::default()
         };
         let (cfg_igpu, report_igpu) = core
@@ -2298,8 +2350,8 @@ mod tests {
         assert!(!report_igpu.blocked_tweaks.is_empty());
         assert!(report_igpu.is_already_applied("disable_game_bar"));
         assert!(!report_igpu.needs_optimization("disable_game_bar"));
-        assert!(report_igpu.is_already_applied("optimize_cpu_power"));
-        assert!(!report_igpu.needs_optimization("optimize_cpu_power"));
+        assert!(!report_igpu.is_already_applied("optimize_cpu_power"));
+        assert!(report_igpu.needs_optimization("optimize_cpu_power"));
     }
 
     #[test]
@@ -2360,8 +2412,6 @@ mod tests {
             matches!(tweaks::PcieUsbPowerSavingTweak.status(), Ok(tweaks::TweakStatus::Applied));
         let expected_render_queue_applied = expected_render_queue_flag
             && matches!(tweaks::RenderQueueTweak.status(), Ok(tweaks::TweakStatus::Applied));
-        let expected_cpu_power_applied =
-            matches!(tweaks::CpuPowerTweak.status(), Ok(tweaks::TweakStatus::Applied));
 
         // Otimizações executadas na inicialização nunca rodam testes de status e seguem regras fixas
         assert_eq!(config.empty_standby_list, true);
@@ -2414,7 +2464,7 @@ mod tests {
         assert_eq!(report.is_already_applied("enable_msi"), expected_msi_applied);
         assert_eq!(report.is_already_applied("disable_power_saving"), expected_power_saving_applied);
         assert_eq!(report.is_already_applied("apply_render_queue"), expected_render_queue_applied);
-        assert_eq!(report.is_already_applied("optimize_cpu_power"), expected_cpu_power_applied);
+        assert!(!report.is_already_applied("optimize_cpu_power"));
 
         assert_eq!(report.evaluations.len(), 14);
         for eval in &report.evaluations {
@@ -2502,7 +2552,6 @@ mod tests {
         statuses.enable_msi = true;
         statuses.disable_power_saving = true;
         statuses.apply_render_queue = true;
-        statuses.optimize_cpu_power = true;
         for kind in PermanentTweakKind::ALL {
             assert!(statuses.is_permanent_applied(kind));
         }

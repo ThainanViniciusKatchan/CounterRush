@@ -128,11 +128,15 @@ pub use render_queue::{
 
 pub mod cpu_power;
 pub use cpu_power::{
-    apply_cpu_power_optimization, apply_cpu_power_with_snapshot_path,
-    default_cpu_power_snapshot_path, get_cpu_power_status, rollback_cpu_power_optimization,
-    rollback_cpu_power_with_snapshot_path, CpuPowerSnapshot, CpuPowerStatus, CpuPowerTweak,
-    PowerBackend, Win32PowerBackend, DEFAULT_IDLEDEMOTE_AC, DEFAULT_IDLEPROMOTE_AC,
-    DEFAULT_PERFEPP1_AC, DEFAULT_PERFEPP_AC, IDLEDEMOTE_GUID, IDLEPROMOTE_GUID, PERFEPP1_GUID,
-    PERFEPP_GUID, SUB_PROCESSOR_GUID, TARGET_IDLEDEMOTE_AC, TARGET_IDLEPROMOTE_AC,
-    TARGET_PERFEPP1_AC, TARGET_PERFEPP_AC,
+    apply_cpu_epp_session, apply_cpu_epp_session_with_path, apply_cpu_power_optimization,
+    apply_cpu_power_with_snapshot_path, default_cpu_epp_rollback_path,
+    default_cpu_power_snapshot_path, get_cpu_power_status, has_pending_cpu_epp_rollback,
+    has_pending_cpu_epp_rollback_at, legacy_cpu_power_snapshot_path,
+    recover_cpu_epp_on_startup_with_paths, reset_cpu_power_to_defaults_with_paths,
+    rollback_cpu_epp_session, rollback_cpu_epp_session_with_path, rollback_cpu_power_optimization,
+    rollback_cpu_power_with_snapshot_path, CpuEppRecoveryOutcome, CpuEppRollbackSnapshot,
+    CpuPowerStatus, CpuPowerTweak, PowerBackend, Win32PowerBackend, DEFAULT_IDLEDEMOTE_AC,
+    DEFAULT_IDLEPROMOTE_AC, DEFAULT_PERFEPP1_AC, DEFAULT_PERFEPP_AC, IDLEDEMOTE_GUID,
+    IDLEPROMOTE_GUID, PERFEPP1_GUID, PERFEPP_GUID, SUB_PROCESSOR_GUID, TARGET_PERFEPP1_AC,
+    TARGET_PERFEPP_AC,
 };

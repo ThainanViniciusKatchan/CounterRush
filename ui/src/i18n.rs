@@ -131,7 +131,7 @@ fn tweak_display_name(lang: UiLanguage, tweak_name: &str) -> &str {
         (UiLanguage::EnUs, "msi") => "MSI Interrupt Mode",
         (UiLanguage::EnUs, "power_saving") => "PCIe/USB Power Saving",
         (UiLanguage::EnUs, "render_queue") => "Render Queue",
-        (UiLanguage::EnUs, "cpu_power") => "CPU Power (EPP & C-States)",
+        (UiLanguage::EnUs, "cpu_power") => "CPU Power (EPP 0% In-Game)",
 
         (UiLanguage::RuRu, "cpu_core_0") => "Привязка ЦП (Ядро 0)",
         (UiLanguage::RuRu, "timer_resolution") => "Разрешение таймера (0.5 мс)",
@@ -146,7 +146,7 @@ fn tweak_display_name(lang: UiLanguage, tweak_name: &str) -> &str {
         (UiLanguage::RuRu, "msi") => "Режим прерываний MSI",
         (UiLanguage::RuRu, "power_saving") => "Энергосбережение PCIe/USB",
         (UiLanguage::RuRu, "render_queue") => "Очередь рендеринга",
-        (UiLanguage::RuRu, "cpu_power") => "Питание ЦП (EPP и C-States)",
+        (UiLanguage::RuRu, "cpu_power") => "Питание ЦП (EPP 0% в игре)",
 
         (_, "cpu_core_0") => "Afinidade de CPU (Núcleo 0)",
         (_, "timer_resolution") => "Temporizador (0.5ms)",
@@ -161,7 +161,7 @@ fn tweak_display_name(lang: UiLanguage, tweak_name: &str) -> &str {
         (_, "msi") => "Modo de Interrupção MSI",
         (_, "power_saving") => "Economia de Energia PCIe/USB",
         (_, "render_queue") => "Fila de Renderização",
-        (_, "cpu_power") => "Energia da CPU (EPP & C-States)",
+        (_, "cpu_power") => "Energia da CPU (EPP 0% em Jogo)",
         (_, other) => other,
     }
 }
@@ -305,13 +305,13 @@ pub fn restore_step_label(
             "Fila de renderização já está no padrão."
         }
         (UiLanguage::PtBr, "optimize_cpu_power", RestoreStepStatusKind::Checking) => {
-            "Verificando energia da CPU (EPP e C-States)..."
+            "Verificando energia da CPU (EPP em Jogo)..."
         }
         (UiLanguage::PtBr, "optimize_cpu_power", RestoreStepStatusKind::Reverting) => {
-            "Restaurando energia da CPU (EPP e C-States)..."
+            "Restaurando energia da CPU (EPP)..."
         }
         (UiLanguage::PtBr, "optimize_cpu_power", RestoreStepStatusKind::AlreadyDefault) => {
-            "Energia da CPU (EPP e C-States) já está no padrão."
+            "Energia da CPU (EPP) já está no padrão."
         }
         (UiLanguage::PtBr, "apply_timer_resolution", RestoreStepStatusKind::Checking) => {
             "Verificando resolução do temporizador (0.5ms)..."
@@ -409,13 +409,13 @@ pub fn restore_step_label(
             "Render Queue is already at default."
         }
         (UiLanguage::EnUs, "optimize_cpu_power", RestoreStepStatusKind::Checking) => {
-            "Checking CPU power settings (EPP & C-States)..."
+            "Checking CPU power settings (EPP In-Game)..."
         }
         (UiLanguage::EnUs, "optimize_cpu_power", RestoreStepStatusKind::Reverting) => {
-            "Restoring CPU power settings (EPP & C-States)..."
+            "Restoring CPU power settings (EPP)..."
         }
         (UiLanguage::EnUs, "optimize_cpu_power", RestoreStepStatusKind::AlreadyDefault) => {
-            "CPU power settings (EPP & C-States) are already at default."
+            "CPU power settings (EPP) are already at default."
         }
         (UiLanguage::EnUs, "apply_timer_resolution", RestoreStepStatusKind::Checking) => {
             "Checking timer resolution (0.5ms)..."
@@ -513,13 +513,13 @@ pub fn restore_step_label(
             "Очередь рендеринга уже в исходном состоянии."
         }
         (UiLanguage::RuRu, "optimize_cpu_power", RestoreStepStatusKind::Checking) => {
-            "Проверка параметров питания ЦП (EPP и C-States)..."
+            "Проверка параметров питания ЦП (EPP в игре)..."
         }
         (UiLanguage::RuRu, "optimize_cpu_power", RestoreStepStatusKind::Reverting) => {
-            "Восстановление параметров питания ЦП (EPP и C-States)..."
+            "Восстановление параметров питания ЦП (EPP)..."
         }
         (UiLanguage::RuRu, "optimize_cpu_power", RestoreStepStatusKind::AlreadyDefault) => {
-            "Параметры питания ЦП (EPP и C-States) уже в исходном состоянии."
+            "Параметры питания ЦП (EPP) уже в исходном состоянии."
         }
         (UiLanguage::RuRu, "apply_timer_resolution", RestoreStepStatusKind::Checking) => {
             "Проверка разрешения таймера (0.5 мс)..."
@@ -737,13 +737,13 @@ pub fn auto_optimize_step_label(
             "Fila de renderização não aplicável ao adaptador atual."
         }
         (UiLanguage::PtBr, "optimize_cpu_power", AutoStepStatusKind::Applying) => {
-            "Otimizando energia da CPU (EPP = 0% e C-States em AC)..."
+            "Configurando energia da CPU (EPP = 0% em AC durante o jogo)..."
         }
         (UiLanguage::PtBr, "optimize_cpu_power", AutoStepStatusKind::Already) => {
-            "Energia da CPU (EPP e C-States) já otimizada — preservada."
+            "Energia da CPU (EPP em Jogo) já configurada — preservada."
         }
         (UiLanguage::PtBr, "optimize_cpu_power", AutoStepStatusKind::Skipped) => {
-            "Energia da CPU (EPP e C-States) mantida."
+            "Energia da CPU (EPP em Jogo) mantida."
         }
 
         // EN-US
@@ -845,13 +845,13 @@ pub fn auto_optimize_step_label(
             "Render Queue not applicable to current adapter."
         }
         (UiLanguage::EnUs, "optimize_cpu_power", AutoStepStatusKind::Applying) => {
-            "Optimizing CPU power (EPP = 0% & C-States on AC)..."
+            "Configuring CPU power (EPP = 0% on AC while in-game)..."
         }
         (UiLanguage::EnUs, "optimize_cpu_power", AutoStepStatusKind::Already) => {
-            "CPU power (EPP & C-States) already optimized — preserved."
+            "CPU power (EPP In-Game) already configured — preserved."
         }
         (UiLanguage::EnUs, "optimize_cpu_power", AutoStepStatusKind::Skipped) => {
-            "CPU power (EPP & C-States) kept."
+            "CPU power (EPP In-Game) kept."
         }
 
         // RU-RU
@@ -955,13 +955,13 @@ pub fn auto_optimize_step_label(
             "Очередь рендеринга не применима к текущему адаптеру."
         }
         (UiLanguage::RuRu, "optimize_cpu_power", AutoStepStatusKind::Applying) => {
-            "Оптимизация питания ЦП (EPP = 0% и C-States от сети)..."
+            "Настройка питания ЦП (EPP = 0% от сети во время игры)..."
         }
         (UiLanguage::RuRu, "optimize_cpu_power", AutoStepStatusKind::Already) => {
-            "Питание ЦП (EPP и C-States) уже оптимизировано — сохранено."
+            "Питание ЦП (EPP в игре) уже настроено — сохранено."
         }
         (UiLanguage::RuRu, "optimize_cpu_power", AutoStepStatusKind::Skipped) => {
-            "Питание ЦП (EPP и C-States) сохранено."
+            "Питание ЦП (EPP в игре) сохранено."
         }
 
         _ => "",
@@ -1386,13 +1386,7 @@ pub fn language_changed_status(lang: UiLanguage, code: &str) -> String {
     }
 }
 
-pub fn share_project_text(lang: UiLanguage) -> &'static str {
-    match lang {
-        UiLanguage::EnUs => "CounterRush - Performance and Latency Optimizer for Counter-Strike 2: https://github.com/ThainanViniciusKatchan/CounterRush",
-        UiLanguage::RuRu => "CounterRush — оптимизатор производительности и задержки для Counter-Strike 2: https://github.com/ThainanViniciusKatchan/CounterRush",
-        UiLanguage::PtBr => "CounterRush - Otimizador de Desempenho e Latência para Counter-Strike 2: https://github.com/ThainanViniciusKatchan/CounterRush",
-    }
-}
+pub const REPOSITORY_URL: &str = "https://github.com/ThainanViniciusKatchan/CounterRush";
 
 pub fn clipboard_err_prefix(lang: UiLanguage) -> &'static str {
     match lang {
@@ -1404,9 +1398,9 @@ pub fn clipboard_err_prefix(lang: UiLanguage) -> &'static str {
 
 pub fn clipboard_copied_ok(lang: UiLanguage) -> &'static str {
     match lang {
-        UiLanguage::EnUs => "Official CounterRush link copied to clipboard!",
-        UiLanguage::RuRu => "Официальная ссылка CounterRush скопирована в буфер обмена!",
-        UiLanguage::PtBr => "Link oficial do CounterRush copiado para a área de transferência!",
+        UiLanguage::EnUs => "Share link copied successfully.",
+        UiLanguage::RuRu => "Ссылка для обмена успешно скопирована.",
+        UiLanguage::PtBr => "Link para compartilhamento copiado com sucesso.",
     }
 }
 
@@ -2335,7 +2329,7 @@ pub fn optimization_catalog_display_name(lang: UiLanguage, opt_id: &str) -> &str
         (UiLanguage::EnUs, "enable_msi") => "MSI Interrupt Mode",
         (UiLanguage::EnUs, "disable_power_saving") => "Disable PCIe/USB Power Saving",
         (UiLanguage::EnUs, "apply_render_queue") => "Render Queue",
-        (UiLanguage::EnUs, "optimize_cpu_power") => "CPU Power (EPP 0% & C-States)",
+        (UiLanguage::EnUs, "optimize_cpu_power") => "CPU Power (EPP 0% In-Game)",
 
         (UiLanguage::RuRu, "empty_standby_list") => "Очистка ОЗУ (Standby)",
         (UiLanguage::RuRu, "cs2_priority") => "Высокий приоритет CS2",
@@ -2350,7 +2344,7 @@ pub fn optimization_catalog_display_name(lang: UiLanguage, opt_id: &str) -> &str
         (UiLanguage::RuRu, "enable_msi") => "Режим прерываний MSI",
         (UiLanguage::RuRu, "disable_power_saving") => "Откл. энергосбережения PCIe/USB",
         (UiLanguage::RuRu, "apply_render_queue") => "Очередь рендеринга",
-        (UiLanguage::RuRu, "optimize_cpu_power") => "Питание ЦП (EPP 0% и C-States)",
+        (UiLanguage::RuRu, "optimize_cpu_power") => "Питание ЦП (EPP 0% в игре)",
 
         (_, "empty_standby_list") => "Limpeza de RAM (Standby)",
         (_, "cs2_priority") => "Prioridade Alta no CS2",
@@ -2365,7 +2359,7 @@ pub fn optimization_catalog_display_name(lang: UiLanguage, opt_id: &str) -> &str
         (_, "enable_msi") => "Modo de Interrupção MSI",
         (_, "disable_power_saving") => "Desativar Economia de Energia PCIe/USB",
         (_, "apply_render_queue") => "Fila de Renderização",
-        (_, "optimize_cpu_power") => "Energia da CPU (EPP 0% & C-States)",
+        (_, "optimize_cpu_power") => "Energia da CPU (EPP 0% em Jogo)",
         (_, other) => other,
     }
 }
@@ -2375,4 +2369,29 @@ pub fn format_new_optimizations_summary(lang: UiLanguage, ids: &[String]) -> Str
         .map(|id| optimization_catalog_display_name(lang, id))
         .collect::<Vec<_>>()
         .join(" • ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_repository_url_and_share_copied_messages() {
+        assert_eq!(
+            REPOSITORY_URL,
+            "https://github.com/ThainanViniciusKatchan/CounterRush"
+        );
+        assert_eq!(
+            clipboard_copied_ok(UiLanguage::PtBr),
+            "Link para compartilhamento copiado com sucesso."
+        );
+        assert_eq!(
+            clipboard_copied_ok(UiLanguage::EnUs),
+            "Share link copied successfully."
+        );
+        assert_eq!(
+            clipboard_copied_ok(UiLanguage::RuRu),
+            "Ссылка для обмена успешно скопирована."
+        );
+    }
 }

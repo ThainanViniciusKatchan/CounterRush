@@ -68,6 +68,8 @@ impl Default for AppSettings {
 }
 
 fn write_file_atomically(path: &Path, content: &str) -> Result<(), ConfigError> {
+    use std::io::Write;
+
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() && !parent.exists() {
             std::fs::create_dir_all(parent)?;
@@ -78,7 +80,12 @@ fn write_file_atomically(path: &Path, content: &str) -> Result<(), ConfigError> 
     let temp_path = path.with_extension(format!("tmp.{}.{}", std::process::id(), id));
 
     let res = (|| -> Result<(), std::io::Error> {
-        std::fs::write(&temp_path, content)?;
+        {
+            let mut file = std::fs::File::create(&temp_path)?;
+            file.write_all(content.as_bytes())?;
+            file.flush()?;
+            file.sync_all()?;
+        }
         #[cfg(target_os = "windows")]
         {
             if let Err(_) = std::fs::rename(&temp_path, path) {
@@ -102,6 +109,69 @@ fn write_file_atomically(path: &Path, content: &str) -> Result<(), ConfigError> 
         return Err(e.into());
     }
     Ok(())
+}
+
+pub const DEFAULT_CPU_EPP_AC: u32 = 50;
+
+fn default_original_perfepp_ac() -> u32 {
+    DEFAULT_CPU_EPP_AC
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CpuEppRollbackSnapshot {
+    pub active_scheme_guid: String,
+    #[serde(default = "default_original_perfepp_ac")]
+    pub original_perfepp_ac: u32,
+    pub original_perfepp1_ac: Option<u32>,
+    pub applied_at: u64,
+    pub pid: Option<u32>,
+}
+
+impl Default for CpuEppRollbackSnapshot {
+    fn default() -> Self {
+        Self {
+            active_scheme_guid: String::new(),
+            original_perfepp_ac: DEFAULT_CPU_EPP_AC,
+            original_perfepp1_ac: None,
+            applied_at: 0,
+            pid: None,
+        }
+    }
+}
+
+impl CpuEppRollbackSnapshot {
+    pub fn load_from_file<P: AsRef<Path>>(path: P) -> Result<Self, ConfigError> {
+        let content = std::fs::read_to_string(path.as_ref())?;
+        let trimmed = content.trim_start_matches('\u{feff}').trim();
+        if trimmed.is_empty() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "Snapshot de rollback de EPP está vazio",
+            )
+            .into());
+        }
+        let snapshot = serde_json::from_str(trimmed)?;
+        Ok(snapshot)
+    }
+
+    pub fn save_to_file<P: AsRef<Path>>(&self, path: P) -> Result<(), ConfigError> {
+        let json = serde_json::to_string_pretty(self)?;
+        write_file_atomically(path.as_ref(), &json)
+    }
+
+    pub fn save_if_absent<P: AsRef<Path>>(&self, path: P) -> Result<bool, ConfigError> {
+        let path = path.as_ref();
+        if path.exists() {
+            if let Ok(existing) = Self::load_from_file(path) {
+                if !existing.active_scheme_guid.trim().is_empty() {
+                    return Ok(false);
+                }
+            }
+        }
+        self.save_to_file(path)?;
+        Ok(true)
+    }
 }
 
 impl AppSettings {
@@ -637,5 +707,76 @@ mod tests {
 
         let final_loaded = AppSettings::load_from_file(&*path).expect("Arquivo final deve ser válido");
         assert!(!final_loaded.language.is_empty());
+    }
+
+    #[test]
+    fn test_cpu_epp_rollback_snapshot_roundtrip_and_defaults() {
+        let temp_dir = tempfile::tempdir().expect("Falha ao criar tempdir");
+        let path = temp_dir.path().join("cpu_epp_rollback.json");
+
+        let snap = CpuEppRollbackSnapshot {
+            active_scheme_guid: "381b4222-f694-41f0-9685-ff5bb260df2e".to_string(),
+            original_perfepp_ac: 50,
+            original_perfepp1_ac: Some(33),
+            applied_at: 1_765_000_000,
+            pid: Some(4242),
+        };
+        assert!(snap.save_if_absent(&path).unwrap());
+
+        let loaded = CpuEppRollbackSnapshot::load_from_file(&path).unwrap();
+        assert_eq!(loaded, snap);
+
+        let partial_path = temp_dir.path().join("partial_epp.json");
+        std::fs::write(
+            &partial_path,
+            r#"{"active_scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e"}"#,
+        )
+        .unwrap();
+        let partial = CpuEppRollbackSnapshot::load_from_file(&partial_path).unwrap();
+        assert_eq!(partial.original_perfepp_ac, DEFAULT_CPU_EPP_AC);
+        assert_eq!(partial.original_perfepp1_ac, None);
+        assert_eq!(partial.applied_at, 0);
+        assert_eq!(partial.pid, None);
+    }
+
+    #[test]
+    fn test_cpu_epp_rollback_snapshot_save_if_absent_idempotent_and_rejects_empty() {
+        let temp_dir = tempfile::tempdir().expect("Falha ao criar tempdir");
+        let path = temp_dir.path().join("cpu_epp_rollback.json");
+
+        let original = CpuEppRollbackSnapshot {
+            active_scheme_guid: "381b4222-f694-41f0-9685-ff5bb260df2e".to_string(),
+            original_perfepp_ac: 65,
+            original_perfepp1_ac: Some(33),
+            applied_at: 100,
+            pid: Some(1234),
+        };
+        assert!(original.save_if_absent(&path).unwrap());
+
+        let overwrite_attempt = CpuEppRollbackSnapshot {
+            active_scheme_guid: "381b4222-f694-41f0-9685-ff5bb260df2e".to_string(),
+            original_perfepp_ac: 0,
+            original_perfepp1_ac: Some(0),
+            applied_at: 200,
+            pid: Some(5678),
+        };
+        assert!(!overwrite_attempt.save_if_absent(&path).unwrap());
+
+        let loaded = CpuEppRollbackSnapshot::load_from_file(&path).unwrap();
+        assert_eq!(loaded, original);
+
+        let empty_path = temp_dir.path().join("empty_epp.json");
+        std::fs::write(&empty_path, "   \n").unwrap();
+        assert!(matches!(
+            CpuEppRollbackSnapshot::load_from_file(&empty_path),
+            Err(ConfigError::Io(_))
+        ));
+
+        let malformed_path = temp_dir.path().join("malformed_epp.json");
+        std::fs::write(&malformed_path, "{ invalid").unwrap();
+        assert!(matches!(
+            CpuEppRollbackSnapshot::load_from_file(&malformed_path),
+            Err(ConfigError::Json(_))
+        ));
     }
 }

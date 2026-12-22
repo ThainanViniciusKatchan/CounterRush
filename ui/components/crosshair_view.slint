@@ -51,7 +51,7 @@ export global CrosshairState {
     in-out property <int> observed-bot-crosshair: 1;
     in-out property <string> share-code: "";
 
-    // Navegação e persistência .cfg (mantido integralmente para compatibilidade com Rust)
+    // Navegação e persistência .cfg
     in-out property <int> active-section: 0;
     in-out property <bool> is-grid-view: true;
     in-out property <bool> can-undo: false;
@@ -81,33 +81,34 @@ export global CrosshairState {
 component ActionButton inherits Rectangle {
     in property <string> label;
     in property <bool> enabled: true;
-    in property <color> base-bg: CS2Theme.bg-card;
-    in property <color> hover-bg: CS2Theme.bg-card-hover;
+    in property <color> base-bg: CS2Theme.bg-elevated;
+    in property <color> hover-bg: CS2Theme.bg-surface;
     in property <color> text-color: CS2Theme.text-primary;
-    in property <color> border-col: CS2Theme.border;
-    in property <length> btn-height: 28px;
+    in property <color> hover-text-color: root.text-color;
+    in property <color> border-col: CS2Theme.border-subtle;
+    in property <length> btn-height: 36px;
     callback clicked();
 
     height: root.btn-height;
-    border-radius: CS2Theme.radius-sm;
-    border-width: 1px;
-    border-color: root.enabled && touch.has-hover ? CS2Theme.border-hover : root.border-col;
+    border-radius: CS2Theme.radius-control;
+    border-width: CS2Theme.border-thin;
+    border-color: root.enabled && touch.has-hover ? CS2Theme.chart-secondary : root.border-col;
     background: !root.enabled ? CS2Theme.bg-surface : (touch.has-hover ? root.hover-bg : root.base-bg);
-    opacity: root.enabled ? 1.0 : 0.4;
+    opacity: root.enabled ? 1.0 : 0.45;
     animate background { duration: 100ms; }
     animate border-color { duration: 100ms; }
 
     HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
+        padding-left: CS2Theme.space-16;
+        padding-right: CS2Theme.space-16;
         alignment: center;
 
         Text {
             text: root.label;
-            font-size: 10.5px;
+            font-size: CS2Theme.font-size-meta;
             font-weight: 800;
             letter-spacing: 0.3px;
-            color: root.text-color;
+            color: root.enabled && touch.has-hover ? root.hover-text-color : root.text-color;
             vertical-alignment: center;
         }
     }
@@ -126,28 +127,29 @@ component ActionButton inherits Rectangle {
 component ToolbarChip inherits Rectangle {
     in property <string> label;
     in property <bool> active: false;
-    in property <color> active-color: CS2Theme.accent-orange;
+    in property <color> active-color: CS2Theme.accent-primary;
     callback clicked();
 
-    height: 24px;
-    border-radius: CS2Theme.radius-xs;
+    min-width: 32px;
+    height: 32px;
+    border-radius: CS2Theme.radius-control;
     background: root.active
         ? root.active-color
-        : (touch.has-hover ? CS2Theme.bg-card-hover : transparent);
-    border-width: 1px;
-    border-color: root.active ? root.active-color : (touch.has-hover ? CS2Theme.border : transparent);
+        : (touch.has-hover ? CS2Theme.bg-elevated : transparent);
+    border-width: CS2Theme.border-thin;
+    border-color: root.active ? root.active-color : (touch.has-hover ? CS2Theme.border-subtle : transparent);
     animate background { duration: 100ms; }
 
     HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
+        padding-left: CS2Theme.space-8;
+        padding-right: CS2Theme.space-8;
         alignment: center;
 
         Text {
             text: root.label;
-            font-size: 10px;
+            font-size: CS2Theme.font-size-meta;
             font-weight: root.active ? 800 : 600;
-            color: root.active ? #ffffff : CS2Theme.text-muted;
+            color: root.active ? CS2Theme.text-on-accent : CS2Theme.text-secondary;
             vertical-alignment: center;
         }
     }
@@ -166,29 +168,29 @@ component NavSegmentButton inherits Rectangle {
     in property <bool> active: false;
     callback clicked(int);
 
-    height: 28px;
+    height: 36px;
     min-width: 0px;
     preferred-width: 0px;
     horizontal-stretch: 1;
-    border-radius: CS2Theme.radius-xs;
+    border-radius: CS2Theme.radius-control;
     background: root.active
-        ? CS2Theme.bg-card-selected
-        : (touch.has-hover ? CS2Theme.bg-card : transparent);
-    border-width: 1px;
-    border-color: root.active ? CS2Theme.accent-orange : transparent;
+        ? CS2Theme.accent-tint
+        : (touch.has-hover ? CS2Theme.bg-elevated : transparent);
+    border-width: CS2Theme.border-thin;
+    border-color: root.active ? CS2Theme.accent-primary : transparent;
     animate background { duration: 100ms; }
     animate border-color { duration: 100ms; }
 
     HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
+        padding-left: CS2Theme.space-16;
+        padding-right: CS2Theme.space-16;
         alignment: center;
 
         Text {
             text: root.label;
-            font-size: 11px;
+            font-size: CS2Theme.font-size-body;
             font-weight: root.active ? 800 : 600;
-            color: root.active ? #ffffff : (touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted);
+            color: root.active ? CS2Theme.accent-primary : (touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary);
             horizontal-alignment: center;
             vertical-alignment: center;
             overflow: elide;
@@ -208,39 +210,46 @@ component SectionCard inherits Rectangle {
 
     width: root.card-width;
     background: CS2Theme.bg-surface;
-    border-radius: CS2Theme.radius-sm;
-    border-width: 1px;
-    border-color: CS2Theme.border;
+    border-radius: CS2Theme.radius-card;
+    border-width: CS2Theme.border-thin;
+    border-color: CS2Theme.border-subtle;
 }
 
 component CardHeader inherits HorizontalLayout {
     in property <string> title;
     in property <string> subtitle: "";
     alignment: space-between;
-    spacing: 8px;
+    spacing: CS2Theme.space-8;
+    min-height: 32px;
+    vertical-stretch: 0;
 
     HorizontalLayout {
-        spacing: 8px;
+        spacing: CS2Theme.space-8;
         alignment: start;
+        horizontal-stretch: 1;
 
         Text {
             text: root.title;
-            font-size: 12.5px;
-            font-weight: 800;
+            font-size: CS2Theme.font-size-section;
+            font-weight: 700;
             color: CS2Theme.text-primary;
             vertical-alignment: center;
         }
 
         if root.subtitle != "" : Text {
             text: root.subtitle;
-            font-size: 10px;
-            font-weight: 600;
-            color: CS2Theme.text-dim;
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 500;
+            color: CS2Theme.text-muted;
             vertical-alignment: center;
         }
     }
 
-    @children
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 0;
+        @children
+    }
 }
 
 component DisclosureToggle inherits Rectangle {
@@ -248,34 +257,35 @@ component DisclosureToggle inherits Rectangle {
     in property <bool> expanded: false;
     callback toggled();
 
-    height: 22px;
-    border-radius: CS2Theme.radius-xs;
-    background: root.expanded ? CS2Theme.accent-ct-soft : (touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card);
-    border-width: 1px;
-    border-color: root.expanded ? CS2Theme.accent-ct-cyan : CS2Theme.border;
+    height: 32px;
+    vertical-stretch: 0;
+    border-radius: CS2Theme.radius-control;
+    background: root.expanded ? CS2Theme.accent-tint : (touch.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-canvas);
+    border-width: CS2Theme.border-thin;
+    border-color: root.expanded ? CS2Theme.accent-primary : CS2Theme.border-subtle;
     animate background { duration: 100ms; }
 
     HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 5px;
+        padding-left: CS2Theme.space-8;
+        padding-right: CS2Theme.space-8;
+        spacing: CS2Theme.space-4;
         alignment: center;
 
         Text {
             text: root.label;
-            font-size: 9.5px;
+            font-size: CS2Theme.font-size-meta;
             font-weight: 700;
-            color: root.expanded ? CS2Theme.text-cyan : CS2Theme.text-muted;
+            color: root.expanded ? CS2Theme.accent-primary : CS2Theme.text-secondary;
             vertical-alignment: center;
         }
 
         Path {
-            width: 7px;
-            height: 4px;
+            width: 8px;
+            height: 5px;
             y: (parent.height - self.height) / 2;
             viewbox-width: 10;
             viewbox-height: 6;
-            stroke: root.expanded ? CS2Theme.text-cyan : CS2Theme.text-muted;
+            stroke: root.expanded ? CS2Theme.accent-primary : CS2Theme.text-muted;
             stroke-width: 1.8px;
             commands: root.expanded ? "M 1 5 L 5 1 L 9 5" : "M 1 1 L 5 5 L 9 1";
         }
@@ -296,56 +306,60 @@ component StyleChip inherits Rectangle {
     in property <bool> active: false;
     callback selected(int);
 
-    height: 36px;
+    height: max(44px, style-layout.preferred-height);
     min-width: 0px;
     preferred-width: 0px;
     horizontal-stretch: 1;
-    border-radius: CS2Theme.radius-sm;
+    border-radius: CS2Theme.radius-control;
     background: root.active
-        ? CS2Theme.accent-orange-soft
-        : (touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card);
-    border-width: 1px;
+        ? CS2Theme.accent-tint
+        : (touch.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-canvas);
+    border-width: CS2Theme.border-thin;
     border-color: root.active
-        ? CS2Theme.accent-orange
-        : (touch.has-hover ? CS2Theme.border-hover : CS2Theme.border);
+        ? CS2Theme.accent-primary
+        : (touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle);
     animate background { duration: 100ms; }
     animate border-color { duration: 100ms; }
 
-    HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 6px;
+    style-layout := HorizontalLayout {
+        padding-left: CS2Theme.space-8;
+        padding-right: CS2Theme.space-8;
+        padding-top: CS2Theme.space-4;
+        padding-bottom: CS2Theme.space-4;
+        spacing: CS2Theme.space-8;
         alignment: start;
 
-        Rectangle {
-            width: 6px;
-            height: 6px;
-            y: (parent.height - self.height) / 2;
-            border-radius: 3px;
-            background: root.active
-                ? CS2Theme.accent-orange
-                : (root.is-dynamic ? CS2Theme.accent-ct-cyan : CS2Theme.text-dim);
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Rectangle {
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: root.active
+                    ? CS2Theme.accent-primary
+                    : (root.is-dynamic ? CS2Theme.status-warning : CS2Theme.text-muted);
+            }
         }
 
         VerticalLayout {
             alignment: center;
-            spacing: 1px;
+            spacing: 2px;
             horizontal-stretch: 1;
 
             Text {
                 text: root.title;
-                font-size: 10px;
+                font-size: CS2Theme.font-size-meta;
                 font-weight: root.active ? 800 : 700;
-                color: root.active ? #ffffff : CS2Theme.text-primary;
-                overflow: elide;
+                color: root.active ? CS2Theme.text-primary : CS2Theme.text-secondary;
+                wrap: word-wrap;
             }
 
             Text {
                 text: root.is-dynamic ? "Dinâmica" : "Estática";
-                font-size: 8.5px;
+                font-size: 9px;
                 font-weight: 600;
-                color: root.active ? CS2Theme.text-orange : CS2Theme.text-dim;
-                overflow: elide;
+                color: root.active ? CS2Theme.accent-primary : CS2Theme.text-muted;
             }
         }
     }
@@ -361,36 +375,35 @@ component StyleChip inherits Rectangle {
 component ChoicePill inherits Rectangle {
     in property <string> label;
     in property <bool> active: false;
-    in property <color> active-color: CS2Theme.accent-ct-blue;
+    in property <color> active-color: CS2Theme.accent-primary;
     callback clicked();
 
-    height: 28px;
+    height: 36px;
     min-width: 0px;
     preferred-width: 0px;
     horizontal-stretch: 1;
-    border-radius: CS2Theme.radius-sm;
-    border-width: 1px;
+    border-radius: CS2Theme.radius-control;
+    border-width: CS2Theme.border-thin;
     border-color: root.active
         ? root.active-color
-        : (touch.has-hover ? CS2Theme.border-hover : CS2Theme.border);
+        : (touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle);
     background: root.active
         ? root.active-color
-        : (touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card);
+        : (touch.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-canvas);
     animate background { duration: 100ms; }
 
     HorizontalLayout {
-        padding-left: 6px;
-        padding-right: 6px;
+        padding-left: CS2Theme.space-8;
+        padding-right: CS2Theme.space-8;
         alignment: center;
 
         Text {
             text: root.label;
-            font-size: 10px;
+            font-size: CS2Theme.font-size-meta;
             font-weight: 800;
-            color: root.active ? #ffffff : CS2Theme.text-muted;
+            color: root.active ? CS2Theme.text-on-accent : CS2Theme.text-secondary;
             horizontal-alignment: center;
             vertical-alignment: center;
-            overflow: elide;
         }
     }
 
@@ -411,39 +424,41 @@ component ColorSwatchChip inherits Rectangle {
     in property <bool> active: false;
     callback picked(int, int, int);
 
-    height: 30px;
+    height: 36px;
     min-width: 0px;
     preferred-width: 0px;
     horizontal-stretch: 1;
-    border-radius: CS2Theme.radius-sm;
-    border-width: 1.5px;
-    border-color: root.active ? CS2Theme.text-primary : (touch.has-hover ? CS2Theme.border-hover : CS2Theme.border);
-    background: root.active ? CS2Theme.bg-card-selected : CS2Theme.bg-card;
+    border-radius: CS2Theme.radius-control;
+    border-width: CS2Theme.border-thin;
+    border-color: root.active ? CS2Theme.accent-primary : (touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle);
+    background: root.active ? CS2Theme.bg-elevated : CS2Theme.bg-canvas;
     animate background { duration: 100ms; }
 
     HorizontalLayout {
-        padding-left: 6px;
-        padding-right: 6px;
-        spacing: 5px;
+        padding-left: CS2Theme.space-8;
+        padding-right: CS2Theme.space-8;
+        spacing: CS2Theme.space-4;
         alignment: center;
 
-        Rectangle {
-            width: 11px;
-            height: 11px;
-            y: (parent.height - self.height) / 2;
-            border-radius: 3px;
-            background: root.chip-color;
-            border-width: 1px;
-            border-color: rgba(255, 255, 255, 0.35);
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Rectangle {
+                width: 12px;
+                height: 12px;
+                border-radius: 3px;
+                background: root.chip-color;
+                border-width: CS2Theme.border-thin;
+                border-color: CS2Theme.border-subtle;
+            }
         }
 
         Text {
             text: root.name;
-            font-size: 10px;
+            font-size: CS2Theme.font-size-meta;
             font-weight: root.active ? 800 : 700;
-            color: root.active ? CS2Theme.text-primary : CS2Theme.text-muted;
+            color: root.active ? CS2Theme.text-primary : CS2Theme.text-secondary;
             vertical-alignment: center;
-            overflow: elide;
         }
     }
 
@@ -470,7 +485,7 @@ export component CrosshairView inherits Rectangle {
     in property <bool> show-back-button: false;
     callback back-clicked();
 
-    background: CS2Theme.bg-main;
+    background: CS2Theme.bg-canvas;
     clip: true;
 
     // Estados locais de divulgação progressiva
@@ -482,7 +497,7 @@ export component CrosshairView inherits Rectangle {
     property <length> cfg-dropdown-anchor-x: 0px;
     property <length> cfg-dropdown-anchor-y: 0px;
     property <length> cfg-dropdown-anchor-w: 220px;
-    property <length> cfg-dropdown-anchor-h: 32px;
+    property <length> cfg-dropdown-anchor-h: 38px;
 
     function select-style(id: int) {
         CrosshairState.cfg-dropdown-open = false;
@@ -515,57 +530,62 @@ export component CrosshairView inherits Rectangle {
 
         // 1. Cabeçalho Limpo
         Rectangle {
-            height: 46px;
+            height: 54px;
             background: CS2Theme.bg-surface;
 
             HorizontalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
-                spacing: 12px;
+                padding-left: CS2Theme.space-16;
+                padding-right: CS2Theme.space-16;
+                spacing: CS2Theme.space-16;
                 alignment: space-between;
 
                 HorizontalLayout {
-                    spacing: 10px;
+                    spacing: CS2Theme.space-8;
 
-                    if root.show-back-button : Rectangle {
-                        height: 26px;
-                        y: (parent.height - self.height) / 2;
-                        border-radius: CS2Theme.radius-sm;
-                        background: back-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card;
-                        animate background { duration: 100ms; }
+                    if root.show-back-button : VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: 36px;
+                            border-radius: CS2Theme.radius-control;
+                            background: back-touch.has-hover ? CS2Theme.bg-canvas : CS2Theme.bg-elevated;
+                            border-width: CS2Theme.border-thin;
+                            border-color: back-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
+                            animate background { duration: 100ms; }
+                            animate border-color { duration: 100ms; }
 
-                        HorizontalLayout {
-                            padding-left: 9px;
-                            padding-right: 10px;
-                            spacing: 6px;
+                            HorizontalLayout {
+                                padding-left: CS2Theme.space-8;
+                                padding-right: CS2Theme.space-16;
+                                spacing: CS2Theme.space-8;
 
-                            VerticalLayout {
-                                alignment: center;
-                                Path {
-                                    width: 10px;
-                                    height: 10px;
-                                    viewbox-width: 12;
-                                    viewbox-height: 12;
-                                    stroke: back-touch.has-hover ? CS2Theme.accent-ct-cyan : CS2Theme.text-primary;
-                                    stroke-width: 1.9px;
-                                    commands: "M 7.5 1.5 L 3 6 L 7.5 10.5 M 3.5 6 L 11 6";
+                                VerticalLayout {
+                                    alignment: center;
+                                    Path {
+                                        width: 10px;
+                                        height: 10px;
+                                        viewbox-width: 12;
+                                        viewbox-height: 12;
+                                        stroke: back-touch.has-hover ? CS2Theme.accent-primary : CS2Theme.text-primary;
+                                        stroke-width: 1.9px;
+                                        commands: "M 7.5 1.5 L 3 6 L 7.5 10.5 M 3.5 6 L 11 6";
+                                    }
+                                }
+
+                                Text {
+                                    text: @tr("Voltar");
+                                    font-size: CS2Theme.font-size-body;
+                                    font-weight: 700;
+                                    color: CS2Theme.text-primary;
+                                    vertical-alignment: center;
                                 }
                             }
 
-                            Text {
-                                text: @tr("Voltar");
-                                font-size: 11px;
-                                font-weight: 700;
-                                color: back-touch.has-hover ? #ffffff : CS2Theme.text-primary;
-                                vertical-alignment: center;
-                            }
-                        }
-
-                        back-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                CrosshairState.cfg-dropdown-open = false;
-                                root.back-clicked();
+                            back-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    CrosshairState.cfg-dropdown-open = false;
+                                    root.back-clicked();
+                                }
                             }
                         }
                     }
@@ -574,62 +594,66 @@ export component CrosshairView inherits Rectangle {
                         alignment: center;
                         Rectangle {
                             width: 1px;
-                            height: 16px;
-                            background: CS2Theme.border;
+                            height: 18px;
+                            background: CS2Theme.border-subtle;
                         }
                     }
 
-                    Image {
-                        source: @image-url("../assets/icons/crosshair.svg");
-                        width: 17px;
-                        height: 17px;
-                        colorize: CS2Theme.accent-orange;
-                        y: (parent.height - self.height) / 2;
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            source: @image-url("../assets/icons/crosshair.svg");
+                            width: 18px;
+                            height: 18px;
+                            colorize: CS2Theme.accent-primary;
+                        }
                     }
 
                     Text {
                         text: "CRIADOR DE MIRA CS2";
-                        font-size: 13.5px;
-                        font-weight: 900;
-                        letter-spacing: 0.6px;
+                        font-size: CS2Theme.font-size-section;
+                        font-weight: 800;
+                        letter-spacing: 0.5px;
                         color: CS2Theme.text-primary;
                         vertical-alignment: center;
                     }
 
-                    Rectangle {
-                        height: 22px;
-                        y: (parent.height - self.height) / 2;
-                        border-radius: CS2Theme.radius-xs;
-                        background: CS2Theme.bg-main;
-                        border-width: 1px;
-                        border-color: CS2Theme.border;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: 24px;
+                            border-radius: CS2Theme.radius-control;
+                            background: CS2Theme.bg-canvas;
+                            border-width: CS2Theme.border-thin;
+                            border-color: CS2Theme.border-subtle;
 
-                        HorizontalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            Text {
-                                text: CrosshairState.telemetry-summary;
-                                font-size: 9.5px;
-                                font-weight: 700;
-                                color: CS2Theme.text-cyan;
-                                vertical-alignment: center;
+                            HorizontalLayout {
+                                padding-left: CS2Theme.space-8;
+                                padding-right: CS2Theme.space-8;
+                                Text {
+                                    text: CrosshairState.telemetry-summary;
+                                    font-size: CS2Theme.font-size-meta;
+                                    font-weight: 700;
+                                    color: CS2Theme.accent-primary;
+                                    vertical-alignment: center;
+                                }
                             }
                         }
                     }
                 }
 
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: CS2Theme.space-8;
                     alignment: end;
 
                     VerticalLayout {
                         alignment: center;
                         ActionButton {
                             label: "Aleatória";
-                            base-bg: CS2Theme.accent-ct-soft;
-                            hover-bg: CS2Theme.bg-card-selected;
-                            text-color: CS2Theme.text-cyan;
-                            border-col: CS2Theme.accent-ct-blue;
+                            base-bg: CS2Theme.bg-elevated;
+                            hover-bg: CS2Theme.bg-canvas;
+                            text-color: CS2Theme.text-primary;
+                            border-col: CS2Theme.border-subtle;
                             clicked => {
                                 CrosshairState.cfg-dropdown-open = false;
                                 CrosshairState.randomize-clicked();
@@ -653,10 +677,11 @@ export component CrosshairView inherits Rectangle {
                         alignment: center;
                         ActionButton {
                             label: "Resetar";
-                            base-bg: transparent;
-                            hover-bg: CS2Theme.status-danger-soft-hover;
-                            text-color: CS2Theme.status-danger-bright;
-                            border-col: CS2Theme.status-danger-soft;
+                            base-bg: CS2Theme.status-danger-tint;
+                            hover-bg: CS2Theme.status-danger;
+                            text-color: CS2Theme.status-danger;
+                            hover-text-color: CS2Theme.text-on-accent;
+                            border-col: CS2Theme.status-danger;
                             clicked => {
                                 CrosshairState.cfg-dropdown-open = false;
                                 CrosshairState.reset-clicked();
@@ -669,128 +694,146 @@ export component CrosshairView inherits Rectangle {
 
         Rectangle {
             height: 1px;
-            background: CS2Theme.border;
+            background: CS2Theme.border-subtle;
         }
 
-        // 2. Palco de Prévia Despoluído (Foco total na mira)
+        // 2. Palco de Prévia com moldura 12px e borda 1px
         Rectangle {
             height: 184px;
-            background: CS2Theme.bg-main;
+            background: CS2Theme.bg-canvas;
             clip: true;
 
-            Image {
-                width: parent.width;
-                height: parent.height;
-                source: CrosshairState.preview-image;
-                image-fit: fill;
-            }
-
             Rectangle {
-                x: 10px;
-                y: (parent.height - self.height) / 2;
-                width: 28px;
-                height: 36px;
-                border-radius: CS2Theme.radius-sm;
-                background: prev-bg-touch.has-hover ? rgba(22, 33, 50, 0.90) : rgba(11, 15, 23, 0.45);
-                border-width: 1px;
-                border-color: prev-bg-touch.has-hover ? CS2Theme.accent-orange : rgba(255, 255, 255, 0.08);
-                animate background { duration: 100ms; }
+                x: CS2Theme.space-16;
+                y: CS2Theme.space-8;
+                width: parent.width - CS2Theme.space-32;
+                height: parent.height - CS2Theme.space-16;
+                border-radius: CS2Theme.radius-card;
+                border-width: CS2Theme.border-thin;
+                border-color: CS2Theme.border-subtle;
+                background: CS2Theme.bg-canvas;
+                clip: true;
 
-                Path {
-                    width: 8px;
-                    height: 12px;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                    viewbox-width: 8;
-                    viewbox-height: 12;
-                    stroke: CS2Theme.text-primary;
-                    stroke-width: 2px;
-                    commands: "M 6 1 L 1 6 L 6 11";
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: CrosshairState.preview-image;
+                    image-fit: fill;
                 }
 
-                prev-bg-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        CrosshairState.preview-bg = mod(CrosshairState.preview-bg + 5, 6);
-                        CrosshairState.preview-settings-changed();
+                Rectangle {
+                    x: CS2Theme.space-8;
+                    y: (parent.height - self.height) / 2;
+                    width: 32px;
+                    height: 36px;
+                    border-radius: CS2Theme.radius-control;
+                    background: prev-bg-touch.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-surface;
+                    border-width: CS2Theme.border-thin;
+                    border-color: prev-bg-touch.has-hover ? CS2Theme.accent-primary : CS2Theme.border-subtle;
+                    animate background { duration: 100ms; }
+                    animate border-color { duration: 100ms; }
+
+                    Path {
+                        width: 8px;
+                        height: 12px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        viewbox-width: 8;
+                        viewbox-height: 12;
+                        stroke: CS2Theme.text-primary;
+                        stroke-width: 2px;
+                        commands: "M 6 1 L 1 6 L 6 11";
+                    }
+
+                    prev-bg-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            CrosshairState.preview-bg = mod(CrosshairState.preview-bg + 5, 6);
+                            CrosshairState.preview-settings-changed();
+                        }
                     }
                 }
-            }
 
-            Rectangle {
-                x: parent.width - self.width - 10px;
-                y: (parent.height - self.height) / 2;
-                width: 28px;
-                height: 36px;
-                border-radius: CS2Theme.radius-sm;
-                background: next-bg-touch.has-hover ? rgba(22, 33, 50, 0.90) : rgba(11, 15, 23, 0.45);
-                border-width: 1px;
-                border-color: next-bg-touch.has-hover ? CS2Theme.accent-orange : rgba(255, 255, 255, 0.08);
-                animate background { duration: 100ms; }
-
-                Path {
-                    width: 8px;
-                    height: 12px;
-                    x: (parent.width - self.width) / 2;
+                Rectangle {
+                    x: parent.width - self.width - CS2Theme.space-8;
                     y: (parent.height - self.height) / 2;
-                    viewbox-width: 8;
-                    viewbox-height: 12;
-                    stroke: CS2Theme.text-primary;
-                    stroke-width: 2px;
-                    commands: "M 2 1 L 7 6 L 2 11";
-                }
+                    width: 32px;
+                    height: 36px;
+                    border-radius: CS2Theme.radius-control;
+                    background: next-bg-touch.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-surface;
+                    border-width: CS2Theme.border-thin;
+                    border-color: next-bg-touch.has-hover ? CS2Theme.accent-primary : CS2Theme.border-subtle;
+                    animate background { duration: 100ms; }
+                    animate border-color { duration: 100ms; }
 
-                next-bg-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        CrosshairState.preview-bg = mod(CrosshairState.preview-bg + 1, 6);
-                        CrosshairState.preview-settings-changed();
+                    Path {
+                        width: 8px;
+                        height: 12px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        viewbox-width: 8;
+                        viewbox-height: 12;
+                        stroke: CS2Theme.text-primary;
+                        stroke-width: 2px;
+                        commands: "M 2 1 L 7 6 L 2 11";
+                    }
+
+                    next-bg-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            CrosshairState.preview-bg = mod(CrosshairState.preview-bg + 1, 6);
+                            CrosshairState.preview-settings-changed();
+                        }
                     }
                 }
-            }
 
-            Rectangle {
-                x: 12px;
-                y: parent.height - self.height - 8px;
-                height: 20px;
-                border-radius: CS2Theme.radius-xs;
-                background: rgba(11, 15, 23, 0.68);
+                Rectangle {
+                    x: CS2Theme.space-8;
+                    y: parent.height - self.height - CS2Theme.space-8;
+                    height: 24px;
+                    border-radius: CS2Theme.radius-control;
+                    background: CS2Theme.bg-surface;
+                    border-width: CS2Theme.border-thin;
+                    border-color: CS2Theme.border-subtle;
 
-                HorizontalLayout {
-                    padding-left: 8px;
-                    padding-right: 8px;
-                    Text {
-                        text: CrosshairState.preview-bg-label;
-                        font-size: 9.5px;
-                        font-weight: 700;
-                        color: CS2Theme.text-muted;
-                        vertical-alignment: center;
+                    HorizontalLayout {
+                        padding-left: CS2Theme.space-8;
+                        padding-right: CS2Theme.space-8;
+                        Text {
+                            text: CrosshairState.preview-bg-label;
+                            font-size: CS2Theme.font-size-meta;
+                            font-weight: 700;
+                            color: CS2Theme.text-secondary;
+                            vertical-alignment: center;
+                        }
                     }
                 }
             }
         }
 
-        // 3. Barra de Controles do Preview (Fora da imagem da mira)
+        // 3. Barra de Controles do Preview
         Rectangle {
-            height: 38px;
+            height: 46px;
             background: CS2Theme.bg-surface;
-            border-width: 1px;
-            border-color: CS2Theme.border;
+            border-width: CS2Theme.border-thin;
+            border-color: CS2Theme.border-subtle;
 
             HorizontalLayout {
-                padding-left: 14px;
-                padding-right: 14px;
-                spacing: 10px;
+                padding-left: CS2Theme.space-16;
+                padding-right: CS2Theme.space-16;
+                spacing: CS2Theme.space-8;
                 alignment: space-between;
 
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: CS2Theme.space-8;
 
                     Rectangle {
-                        height: 28px;
+                        height: 36px;
                         y: (parent.height - self.height) / 2;
-                        border-radius: CS2Theme.radius-xs;
-                        background: CS2Theme.bg-main;
+                        border-radius: CS2Theme.radius-control;
+                        background: CS2Theme.bg-canvas;
+                        border-width: CS2Theme.border-thin;
+                        border-color: CS2Theme.border-subtle;
 
                         HorizontalLayout {
                             padding: 2px;
@@ -813,66 +856,70 @@ export component CrosshairView inherits Rectangle {
                     }
 
                     Rectangle {
-                        height: 28px;
+                        height: 36px;
                         y: (parent.height - self.height) / 2;
-                        border-radius: CS2Theme.radius-xs;
-                        background: CS2Theme.bg-main;
+                        border-radius: CS2Theme.radius-control;
+                        background: CS2Theme.bg-canvas;
+                        border-width: CS2Theme.border-thin;
+                        border-color: CS2Theme.border-subtle;
 
                         HorizontalLayout {
                             padding: 2px;
                             spacing: 2px;
 
-                            ToolbarChip { label: "1x"; active: CrosshairState.preview-zoom == 1; active-color: CS2Theme.accent-ct-blue; clicked => { CrosshairState.preview-zoom = 1; CrosshairState.preview-settings-changed(); } }
-                            ToolbarChip { label: "2x"; active: CrosshairState.preview-zoom == 2; active-color: CS2Theme.accent-ct-blue; clicked => { CrosshairState.preview-zoom = 2; CrosshairState.preview-settings-changed(); } }
-                            ToolbarChip { label: "3x"; active: CrosshairState.preview-zoom == 3; active-color: CS2Theme.accent-ct-blue; clicked => { CrosshairState.preview-zoom = 3; CrosshairState.preview-settings-changed(); } }
-                            ToolbarChip { label: "4x"; active: CrosshairState.preview-zoom == 4; active-color: CS2Theme.accent-ct-blue; clicked => { CrosshairState.preview-zoom = 4; CrosshairState.preview-settings-changed(); } }
+                            ToolbarChip { label: "1x"; active: CrosshairState.preview-zoom == 1; active-color: CS2Theme.accent-primary; clicked => { CrosshairState.preview-zoom = 1; CrosshairState.preview-settings-changed(); } }
+                            ToolbarChip { label: "2x"; active: CrosshairState.preview-zoom == 2; active-color: CS2Theme.accent-primary; clicked => { CrosshairState.preview-zoom = 2; CrosshairState.preview-settings-changed(); } }
+                            ToolbarChip { label: "3x"; active: CrosshairState.preview-zoom == 3; active-color: CS2Theme.accent-primary; clicked => { CrosshairState.preview-zoom = 3; CrosshairState.preview-settings-changed(); } }
+                            ToolbarChip { label: "4x"; active: CrosshairState.preview-zoom == 4; active-color: CS2Theme.accent-primary; clicked => { CrosshairState.preview-zoom = 4; CrosshairState.preview-settings-changed(); } }
                         }
                     }
                 }
 
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: CS2Theme.space-8;
                     alignment: end;
 
                     Text {
                         text: "Disparo";
-                        font-size: 10px;
+                        font-size: CS2Theme.font-size-meta;
                         font-weight: 700;
-                        color: CrosshairState.simulated-spread > 0.0 ? CS2Theme.text-orange : CS2Theme.text-muted;
+                        color: CrosshairState.simulated-spread > 0.0 ? CS2Theme.accent-primary : CS2Theme.text-secondary;
                         vertical-alignment: center;
                     }
 
                     spread-track := Rectangle {
-                        width: 92px;
-                        height: 20px;
+                        width: 96px;
+                        height: 32px;
                         y: (parent.height - self.height) / 2;
                         background: transparent;
 
                         Rectangle {
                             y: (parent.height - self.height) / 2;
                             width: parent.width;
-                            height: 5px;
+                            height: 6px;
                             border-radius: 3px;
-                            background: CS2Theme.bg-main;
+                            background: CS2Theme.bg-canvas;
+                            border-width: CS2Theme.border-thin;
+                            border-color: CS2Theme.border-subtle;
                             clip: true;
 
                             Rectangle {
                                 width: parent.width * clamp(CrosshairState.simulated-spread, 0.0, 1.0);
                                 height: parent.height;
                                 border-radius: 3px;
-                                background: CS2Theme.accent-orange;
+                                background: CS2Theme.accent-primary;
                             }
                         }
 
                         Rectangle {
-                            width: 11px;
-                            height: 11px;
+                            width: 12px;
+                            height: 12px;
                             x: clamp((parent.width - self.width) * clamp(CrosshairState.simulated-spread, 0.0, 1.0), 0px, max(0px, parent.width - self.width));
                             y: (parent.height - self.height) / 2;
                             border-radius: 6px;
                             background: CS2Theme.text-primary;
                             border-width: 1.5px;
-                            border-color: CS2Theme.accent-orange;
+                            border-color: CS2Theme.accent-primary;
                         }
 
                         spread-touch := TouchArea {
@@ -903,7 +950,7 @@ export component CrosshairView inherits Rectangle {
                         ToolbarChip {
                             label: CrosshairState.simulated-spread > 0.0 ? "Zerar" : "Rajada";
                             active: CrosshairState.simulated-spread > 0.0;
-                            active-color: CS2Theme.accent-orange;
+                            active-color: CS2Theme.accent-primary;
                             clicked => {
                                 CrosshairState.simulated-spread = CrosshairState.simulated-spread > 0.0 ? 0.0 : 0.75;
                                 CrosshairState.preview-settings-changed();
@@ -916,22 +963,22 @@ export component CrosshairView inherits Rectangle {
 
         // 4. Navegação Consolidada (Essencial / Avançado / Código .CFG)
         Rectangle {
-            height: 44px;
-            background: CS2Theme.bg-main;
+            height: 52px;
+            background: CS2Theme.bg-canvas;
 
             HorizontalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
-                padding-top: 8px;
-                padding-bottom: 4px;
+                padding-left: CS2Theme.space-16;
+                padding-right: CS2Theme.space-16;
+                padding-top: CS2Theme.space-8;
+                padding-bottom: CS2Theme.space-4;
 
                 Rectangle {
                     horizontal-stretch: 1;
-                    height: 34px;
+                    height: 42px;
                     background: CS2Theme.bg-surface;
-                    border-radius: CS2Theme.radius-sm;
-                    border-width: 1px;
-                    border-color: CS2Theme.border;
+                    border-radius: CS2Theme.radius-control;
+                    border-width: CS2Theme.border-thin;
+                    border-color: CS2Theme.border-subtle;
 
                     HorizontalLayout {
                         padding: 3px;
@@ -945,35 +992,35 @@ export component CrosshairView inherits Rectangle {
             }
         }
 
-        // 5. Painel Scrollável em Cards com Grid Travado
+        // 5. Painel Scrollável em Cards Responsivos
         options-scroll := ScrollView {
             vertical-stretch: 1;
             content-width: self.visible-width;
 
             VerticalLayout {
                 property <length> content-w: max(320px, options-scroll.visible-width - 32px);
-                property <length> card-inner-w: max(290px, self.content-w - 28px);
-                property <length> half-card-w: max(135px, (self.card-inner-w - 10px) / 2);
-                property <length> third-card-w: max(110px, (self.card-inner-w - 20px) / 3);
+                property <length> card-inner-w: max(290px, self.content-w - 32px);
+                property <length> half-card-w: max(135px, (self.card-inner-w - 12px) / 2);
+                property <length> third-card-w: max(110px, (self.card-inner-w - 24px) / 3);
 
                 width: options-scroll.visible-width;
-                padding-left: 16px;
-                padding-right: 16px;
-                padding-top: 8px;
-                padding-bottom: 16px;
-                spacing: 12px;
+                padding-left: CS2Theme.space-16;
+                padding-right: CS2Theme.space-16;
+                padding-top: CS2Theme.space-8;
+                padding-bottom: CS2Theme.space-16;
+                spacing: CS2Theme.space-16;
                 alignment: start;
 
                 // === ABA 0: ESSENCIAL ===
                 if CrosshairState.active-section == 0 : VerticalLayout {
-                    spacing: 12px;
+                    spacing: CS2Theme.space-16;
 
                     SectionCard {
                         card-width: content-w;
 
                         VerticalLayout {
-                            padding: 14px;
-                            spacing: 10px;
+                            padding: CS2Theme.space-16;
+                            spacing: CS2Theme.space-16;
 
                             CardHeader {
                                 title: "Estilo da Mira";
@@ -981,10 +1028,10 @@ export component CrosshairView inherits Rectangle {
                             }
 
                             VerticalLayout {
-                                spacing: 6px;
+                                spacing: CS2Theme.space-8;
 
                                 HorizontalLayout {
-                                    spacing: 6px;
+                                    spacing: CS2Theme.space-8;
                                     StyleChip { style-id: 4; title: "Cruz Estática"; is-dynamic: false; active: CrosshairState.style == 4; selected(id) => { root.select-style(id); } }
                                     StyleChip { style-id: 5; title: "Feedback Tiro"; is-dynamic: true; active: CrosshairState.style == 5; selected(id) => { root.select-style(id); } }
                                     StyleChip { style-id: 0; title: "Cruz Dinâmica"; is-dynamic: true; active: CrosshairState.style == 0; selected(id) => { root.select-style(id); } }
@@ -993,7 +1040,7 @@ export component CrosshairView inherits Rectangle {
                                 }
 
                                 HorizontalLayout {
-                                    spacing: 6px;
+                                    spacing: CS2Theme.space-8;
                                     StyleChip { style-id: 3; title: "Círculo Estático"; is-dynamic: false; active: CrosshairState.style == 3; selected(id) => { root.select-style(id); } }
                                     StyleChip { style-id: 1; title: "Círculo Dinâmico"; is-dynamic: true; active: CrosshairState.style == 1; selected(id) => { root.select-style(id); } }
                                     StyleChip { style-id: 8; title: "Quadrado"; is-dynamic: false; active: CrosshairState.style == 8; selected(id) => { root.select-style(id); } }
@@ -1008,8 +1055,8 @@ export component CrosshairView inherits Rectangle {
                         card-width: content-w;
 
                         VerticalLayout {
-                            padding: 14px;
-                            spacing: 10px;
+                            padding: CS2Theme.space-16;
+                            spacing: CS2Theme.space-16;
 
                             CardHeader {
                                 title: "Tamanho & Formato";
@@ -1022,7 +1069,7 @@ export component CrosshairView inherits Rectangle {
                             }
 
                             HorizontalLayout {
-                                spacing: 10px;
+                                spacing: 12px;
 
                                 CrosshairSlider {
                                     slider-width: third-card-w;
@@ -1032,7 +1079,7 @@ export component CrosshairView inherits Rectangle {
                                     min-value: 0.0;
                                     max-value: 32.0;
                                     step: 0.5;
-                                    accent-color: CS2Theme.accent-orange;
+                                    accent-color: CS2Theme.accent-primary;
                                     drag-started => { CrosshairState.slider-drag-started(); }
                                     drag-ended => { CrosshairState.slider-drag-ended(); }
                                     changed-value(v) => { CrosshairState.length = v; CrosshairState.param-changed(); }
@@ -1046,7 +1093,7 @@ export component CrosshairView inherits Rectangle {
                                     min-value: 0.0;
                                     max-value: 32.0;
                                     step: 0.5;
-                                    accent-color: CS2Theme.accent-orange;
+                                    accent-color: CS2Theme.accent-primary;
                                     drag-started => { CrosshairState.slider-drag-started(); }
                                     drag-ended => { CrosshairState.slider-drag-ended(); }
                                     changed-value(v) => { CrosshairState.thickness = v; CrosshairState.param-changed(); }
@@ -1060,7 +1107,7 @@ export component CrosshairView inherits Rectangle {
                                     min-value: -10.0;
                                     max-value: 128.0;
                                     step: 0.5;
-                                    accent-color: CS2Theme.accent-ct-blue;
+                                    accent-color: CS2Theme.status-success;
                                     drag-started => { CrosshairState.slider-drag-started(); }
                                     drag-ended => { CrosshairState.slider-drag-ended(); }
                                     changed-value(v) => { CrosshairState.gap = v; CrosshairState.param-changed(); }
@@ -1068,10 +1115,10 @@ export component CrosshairView inherits Rectangle {
                             }
 
                             if root.show-custom-resolution : VerticalLayout {
-                                spacing: 8px;
+                                spacing: CS2Theme.space-8;
 
                                 HorizontalLayout {
-                                    spacing: 6px;
+                                    spacing: CS2Theme.space-8;
                                     ChoicePill { label: "768p"; active: CrosshairState.screen-height == 768.0; clicked => { CrosshairState.apply-screen-height(768.0); } }
                                     ChoicePill { label: "960p"; active: CrosshairState.screen-height == 960.0; clicked => { CrosshairState.apply-screen-height(960.0); } }
                                     ChoicePill { label: "1080p"; active: CrosshairState.screen-height == 1080.0; clicked => { CrosshairState.apply-screen-height(1080.0); } }
@@ -1088,7 +1135,7 @@ export component CrosshairView inherits Rectangle {
                                     max-value: 4320.0;
                                     step: 10.0;
                                     formatted-value: round(CrosshairState.screen-height) + "p";
-                                    accent-color: CS2Theme.accent-ct-blue;
+                                    accent-color: CS2Theme.accent-primary;
                                     drag-started => { CrosshairState.slider-drag-started(); }
                                     drag-ended => { CrosshairState.slider-drag-ended(); }
                                     changed-value(v) => { CrosshairState.screen-height = v; CrosshairState.param-changed(); }
@@ -1096,15 +1143,15 @@ export component CrosshairView inherits Rectangle {
                             }
 
                             HorizontalLayout {
-                                spacing: 10px;
+                                spacing: 12px;
 
                                 TweakSwitch {
                                     button-width: third-card-w;
-                                    card-height: 44px;
+                                    card-height: 54px;
                                     label: "Ponto Central";
                                     info: "Adiciona ponto no centro";
-                                    accent-color: CS2Theme.accent-orange;
-                                    hover-color: #ff771a;
+                                    accent-color: CS2Theme.accent-primary;
+                                    hover-color: CS2Theme.accent-hover;
                                     show-inline-tooltip: false;
                                     checked <=> CrosshairState.dot;
                                     toggled => { CrosshairState.param-changed(); }
@@ -1112,11 +1159,11 @@ export component CrosshairView inherits Rectangle {
 
                                 TweakSwitch {
                                     button-width: third-card-w;
-                                    card-height: 44px;
+                                    card-height: 54px;
                                     label: "Estilo T";
                                     info: "Remove haste superior";
-                                    accent-color: CS2Theme.accent-ct-blue;
-                                    hover-color: #0284c7;
+                                    accent-color: CS2Theme.accent-primary;
+                                    hover-color: CS2Theme.accent-hover;
                                     show-inline-tooltip: false;
                                     checked <=> CrosshairState.t-style;
                                     toggled => { CrosshairState.param-changed(); }
@@ -1124,11 +1171,11 @@ export component CrosshairView inherits Rectangle {
 
                                 TweakSwitch {
                                     button-width: third-card-w;
-                                    card-height: 44px;
+                                    card-height: 54px;
                                     label: "Seguir Recuo";
                                     info: "Acompanha o spray";
                                     accent-color: CS2Theme.status-success;
-                                    hover-color: #059669;
+                                    hover-color: CS2Theme.status-success;
                                     show-inline-tooltip: false;
                                     checked <=> CrosshairState.follow-recoil;
                                     toggled => { CrosshairState.param-changed(); }
@@ -1141,23 +1188,25 @@ export component CrosshairView inherits Rectangle {
                         card-width: content-w;
 
                         VerticalLayout {
-                            padding: 14px;
-                            spacing: 10px;
+                            padding: CS2Theme.space-16;
+                            spacing: CS2Theme.space-16;
 
                             CardHeader {
                                 title: "Cor Principal";
 
                                 HorizontalLayout {
-                                    spacing: 8px;
+                                    spacing: CS2Theme.space-8;
 
-                                    Rectangle {
-                                        width: 22px;
-                                        height: 16px;
-                                        y: (parent.height - self.height) / 2;
-                                        border-radius: CS2Theme.radius-xs;
-                                        background: CrosshairState.preview-main-color;
-                                        border-width: 1px;
-                                        border-color: CS2Theme.border-hover;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 24px;
+                                            height: 20px;
+                                            border-radius: CS2Theme.radius-control;
+                                            background: CrosshairState.preview-main-color;
+                                            border-width: CS2Theme.border-thin;
+                                            border-color: CS2Theme.border-subtle;
+                                        }
                                     }
 
                                     DisclosureToggle {
@@ -1169,7 +1218,7 @@ export component CrosshairView inherits Rectangle {
                             }
 
                             HorizontalLayout {
-                                spacing: 6px;
+                                spacing: CS2Theme.space-8;
                                 ColorSwatchChip { name: "Verde"; r: 0; g: 255; b: 0; chip-color: #00ff00; active: CrosshairState.color-r == 0 && CrosshairState.color-g == 255 && CrosshairState.color-b == 0; picked(r, g, b) => { CrosshairState.apply-color-swatch(r, g, b); } }
                                 ColorSwatchChip { name: "Ciano"; r: 0; g: 255; b: 255; chip-color: #00ffff; active: CrosshairState.color-r == 0 && CrosshairState.color-g == 255 && CrosshairState.color-b == 255; picked(r, g, b) => { CrosshairState.apply-color-swatch(r, g, b); } }
                                 ColorSwatchChip { name: "Amarelo"; r: 255; g: 255; b: 0; chip-color: #ffff00; active: CrosshairState.color-r == 255 && CrosshairState.color-g == 255 && CrosshairState.color-b == 0; picked(r, g, b) => { CrosshairState.apply-color-swatch(r, g, b); } }
@@ -1180,39 +1229,41 @@ export component CrosshairView inherits Rectangle {
                             }
 
                             if root.show-custom-color : VerticalLayout {
-                                spacing: 8px;
+                                spacing: CS2Theme.space-8;
 
                                 HorizontalLayout {
-                                    spacing: 10px;
-                                    ChannelSliderControl { slider-width: half-card-w; label: "Vermelho (R)"; int-value: CrosshairState.color-r; accent-color: #ef4444; changed-value(v) => { CrosshairState.color-r = round(v); CrosshairState.param-changed(); } }
-                                    ChannelSliderControl { slider-width: half-card-w; label: "Verde (G)"; int-value: CrosshairState.color-g; accent-color: #10b981; changed-value(v) => { CrosshairState.color-g = round(v); CrosshairState.param-changed(); } }
+                                    spacing: 12px;
+                                    ChannelSliderControl { slider-width: half-card-w; label: "Vermelho (R)"; int-value: CrosshairState.color-r; accent-color: CS2Theme.status-danger; changed-value(v) => { CrosshairState.color-r = round(v); CrosshairState.param-changed(); } }
+                                    ChannelSliderControl { slider-width: half-card-w; label: "Verde (G)"; int-value: CrosshairState.color-g; accent-color: CS2Theme.status-success; changed-value(v) => { CrosshairState.color-g = round(v); CrosshairState.param-changed(); } }
                                 }
                                 HorizontalLayout {
-                                    spacing: 10px;
-                                    ChannelSliderControl { slider-width: half-card-w; label: "Azul (B)"; int-value: CrosshairState.color-b; accent-color: #00a3ff; changed-value(v) => { CrosshairState.color-b = round(v); CrosshairState.param-changed(); } }
-                                    ChannelSliderControl { slider-width: half-card-w; label: "Opacidade (Alpha)"; int-value: CrosshairState.color-a; accent-color: CS2Theme.text-muted; changed-value(v) => { CrosshairState.color-a = round(v); CrosshairState.param-changed(); } }
+                                    spacing: 12px;
+                                    ChannelSliderControl { slider-width: half-card-w; label: "Azul (B)"; int-value: CrosshairState.color-b; accent-color: CS2Theme.accent-primary; changed-value(v) => { CrosshairState.color-b = round(v); CrosshairState.param-changed(); } }
+                                    ChannelSliderControl { slider-width: half-card-w; label: "Opacidade (Alpha)"; int-value: CrosshairState.color-a; accent-color: CS2Theme.chart-secondary; changed-value(v) => { CrosshairState.color-a = round(v); CrosshairState.param-changed(); } }
                                 }
                             }
 
                             Rectangle {
                                 height: 1px;
-                                background: CS2Theme.border;
+                                background: CS2Theme.border-subtle;
                             }
 
                             CardHeader {
                                 title: "Contorno (Outline)";
 
                                 if CrosshairState.outline != 0 : HorizontalLayout {
-                                    spacing: 8px;
+                                    spacing: CS2Theme.space-8;
 
-                                    Rectangle {
-                                        width: 22px;
-                                        height: 16px;
-                                        y: (parent.height - self.height) / 2;
-                                        border-radius: CS2Theme.radius-xs;
-                                        background: CrosshairState.preview-outline-color;
-                                        border-width: 1px;
-                                        border-color: CS2Theme.border-hover;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 24px;
+                                            height: 20px;
+                                            border-radius: CS2Theme.radius-control;
+                                            background: CrosshairState.preview-outline-color;
+                                            border-width: CS2Theme.border-thin;
+                                            border-color: CS2Theme.border-subtle;
+                                        }
                                     }
 
                                     DisclosureToggle {
@@ -1224,14 +1275,14 @@ export component CrosshairView inherits Rectangle {
                             }
 
                             HorizontalLayout {
-                                spacing: 8px;
-                                ChoicePill { label: "Desligado"; active: CrosshairState.outline == 0; active-color: CS2Theme.accent-orange; clicked => { root.select-outline(0); } }
-                                ChoicePill { label: "Completo"; active: CrosshairState.outline == 1; active-color: CS2Theme.accent-orange; clicked => { root.select-outline(1); } }
-                                ChoicePill { label: "Meio Contorno"; active: CrosshairState.outline == 2; active-color: CS2Theme.accent-orange; clicked => { root.select-outline(2); } }
+                                spacing: CS2Theme.space-8;
+                                ChoicePill { label: "Desligado"; active: CrosshairState.outline == 0; active-color: CS2Theme.accent-primary; clicked => { root.select-outline(0); } }
+                                ChoicePill { label: "Completo"; active: CrosshairState.outline == 1; active-color: CS2Theme.accent-primary; clicked => { root.select-outline(1); } }
+                                ChoicePill { label: "Meio Contorno"; active: CrosshairState.outline == 2; active-color: CS2Theme.accent-primary; clicked => { root.select-outline(2); } }
                             }
 
                             if CrosshairState.outline != 0 : VerticalLayout {
-                                spacing: 8px;
+                                spacing: CS2Theme.space-8;
 
                                 CrosshairSlider {
                                     slider-width: card-inner-w;
@@ -1241,24 +1292,24 @@ export component CrosshairView inherits Rectangle {
                                     min-value: 0.0;
                                     max-value: 3.0;
                                     step: 0.5;
-                                    accent-color: CS2Theme.accent-t-gold;
+                                    accent-color: CS2Theme.status-warning;
                                     drag-started => { CrosshairState.slider-drag-started(); }
                                     drag-ended => { CrosshairState.slider-drag-ended(); }
                                     changed-value(v) => { CrosshairState.outlinethickness = v; CrosshairState.param-changed(); }
                                 }
 
                                 if root.show-outline-color : VerticalLayout {
-                                    spacing: 8px;
+                                    spacing: CS2Theme.space-8;
 
                                     HorizontalLayout {
-                                        spacing: 10px;
-                                        ChannelSliderControl { slider-width: half-card-w; label: "Contorno Vermelho (R)"; int-value: CrosshairState.outline-r; accent-color: #ef4444; changed-value(v) => { CrosshairState.outline-r = round(v); CrosshairState.param-changed(); } }
-                                        ChannelSliderControl { slider-width: half-card-w; label: "Contorno Verde (G)"; int-value: CrosshairState.outline-g; accent-color: #10b981; changed-value(v) => { CrosshairState.outline-g = round(v); CrosshairState.param-changed(); } }
+                                        spacing: 12px;
+                                        ChannelSliderControl { slider-width: half-card-w; label: "Contorno Vermelho (R)"; int-value: CrosshairState.outline-r; accent-color: CS2Theme.status-danger; changed-value(v) => { CrosshairState.outline-r = round(v); CrosshairState.param-changed(); } }
+                                        ChannelSliderControl { slider-width: half-card-w; label: "Contorno Verde (G)"; int-value: CrosshairState.outline-g; accent-color: CS2Theme.status-success; changed-value(v) => { CrosshairState.outline-g = round(v); CrosshairState.param-changed(); } }
                                     }
                                     HorizontalLayout {
-                                        spacing: 10px;
-                                        ChannelSliderControl { slider-width: half-card-w; label: "Contorno Azul (B)"; int-value: CrosshairState.outline-b; accent-color: #00a3ff; changed-value(v) => { CrosshairState.outline-b = round(v); CrosshairState.param-changed(); } }
-                                        ChannelSliderControl { slider-width: half-card-w; label: "Contorno Opacidade"; int-value: CrosshairState.outline-a; accent-color: CS2Theme.text-muted; changed-value(v) => { CrosshairState.outline-a = round(v); CrosshairState.param-changed(); } }
+                                        spacing: 12px;
+                                        ChannelSliderControl { slider-width: half-card-w; label: "Contorno Azul (B)"; int-value: CrosshairState.outline-b; accent-color: CS2Theme.accent-primary; changed-value(v) => { CrosshairState.outline-b = round(v); CrosshairState.param-changed(); } }
+                                        ChannelSliderControl { slider-width: half-card-w; label: "Contorno Opacidade"; int-value: CrosshairState.outline-a; accent-color: CS2Theme.chart-secondary; changed-value(v) => { CrosshairState.outline-a = round(v); CrosshairState.param-changed(); } }
                                     }
                                 }
                             }
@@ -1268,14 +1319,14 @@ export component CrosshairView inherits Rectangle {
 
                 // === ABA 1: AVANÇADO ===
                 if CrosshairState.active-section == 1 : VerticalLayout {
-                    spacing: 12px;
+                    spacing: CS2Theme.space-16;
 
                     SectionCard {
                         card-width: content-w;
 
                         VerticalLayout {
-                            padding: 14px;
-                            spacing: 10px;
+                            padding: CS2Theme.space-16;
+                            spacing: CS2Theme.space-16;
 
                             CardHeader {
                                 title: "Dinâmica & Spread";
@@ -1284,22 +1335,22 @@ export component CrosshairView inherits Rectangle {
 
                             if !CrosshairState.is-dynamic-style : Rectangle {
                                 width: card-inner-w;
-                                border-radius: CS2Theme.radius-sm;
-                                background: CS2Theme.accent-t-soft;
-                                border-width: 1px;
-                                border-color: CS2Theme.accent-t-gold;
+                                border-radius: CS2Theme.radius-control;
+                                background: CS2Theme.status-warning-tint;
+                                border-width: CS2Theme.border-thin;
+                                border-color: CS2Theme.status-warning;
 
                                 HorizontalLayout {
-                                    padding: 10px;
-                                    spacing: 10px;
+                                    padding: CS2Theme.space-8;
+                                    spacing: CS2Theme.space-16;
                                     alignment: space-between;
 
                                     Text {
                                         horizontal-stretch: 1;
                                         text: "O estilo atual é estático. Estes ajustes ainda vão para o .cfg, mas só aparecem visualmente em estilos dinâmicos.";
-                                        font-size: 10px;
+                                        font-size: CS2Theme.font-size-meta;
                                         font-weight: 600;
-                                        color: CS2Theme.text-gold;
+                                        color: CS2Theme.status-warning;
                                         wrap: word-wrap;
                                         vertical-alignment: center;
                                     }
@@ -1308,11 +1359,11 @@ export component CrosshairView inherits Rectangle {
                                         alignment: center;
                                         ActionButton {
                                             label: "Usar Dinâmica";
-                                            btn-height: 26px;
-                                            base-bg: CS2Theme.accent-orange;
-                                            hover-bg: CS2Theme.accent-orange-bright;
-                                            text-color: #ffffff;
-                                            border-col: CS2Theme.accent-orange;
+                                            btn-height: 36px;
+                                            base-bg: CS2Theme.accent-primary;
+                                            hover-bg: CS2Theme.accent-hover;
+                                            text-color: CS2Theme.text-on-accent;
+                                            border-col: CS2Theme.accent-primary;
                                             clicked => { root.select-style(0); }
                                         }
                                     }
@@ -1320,7 +1371,7 @@ export component CrosshairView inherits Rectangle {
                             }
 
                             HorizontalLayout {
-                                spacing: 10px;
+                                spacing: 12px;
 
                                 CrosshairSlider {
                                     slider-width: half-card-w;
@@ -1330,7 +1381,7 @@ export component CrosshairView inherits Rectangle {
                                     min-value: 0.0;
                                     max-value: 255.0;
                                     step: 1.0;
-                                    accent-color: CS2Theme.accent-orange;
+                                    accent-color: CS2Theme.accent-primary;
                                     drag-started => { CrosshairState.slider-drag-started(); }
                                     drag-ended => { CrosshairState.slider-drag-ended(); }
                                     changed-value(v) => { CrosshairState.dynamic-spread-limit = v; CrosshairState.param-changed(); }
@@ -1344,7 +1395,7 @@ export component CrosshairView inherits Rectangle {
                                     min-value: 0.0;
                                     max-value: 127.0;
                                     step: 0.5;
-                                    accent-color: CS2Theme.accent-ct-blue;
+                                    accent-color: CS2Theme.status-success;
                                     drag-started => { CrosshairState.slider-drag-started(); }
                                     drag-ended => { CrosshairState.slider-drag-ended(); }
                                     changed-value(v) => { CrosshairState.dynamic-splitdist = v; CrosshairState.param-changed(); }
@@ -1352,7 +1403,7 @@ export component CrosshairView inherits Rectangle {
                             }
 
                             HorizontalLayout {
-                                spacing: 10px;
+                                spacing: 12px;
 
                                 CrosshairSlider {
                                     slider-width: half-card-w;
@@ -1362,7 +1413,7 @@ export component CrosshairView inherits Rectangle {
                                     min-value: 0.0;
                                     max-value: 1.0;
                                     step: 0.05;
-                                    accent-color: CS2Theme.accent-ct-cyan;
+                                    accent-color: CS2Theme.accent-primary;
                                     drag-started => { CrosshairState.slider-drag-started(); }
                                     drag-ended => { CrosshairState.slider-drag-ended(); }
                                     changed-value(v) => { CrosshairState.dynamic-splitalpha-innermod = v; CrosshairState.param-changed(); }
@@ -1376,7 +1427,7 @@ export component CrosshairView inherits Rectangle {
                                     min-value: 0.3;
                                     max-value: 1.0;
                                     step: 0.05;
-                                    accent-color: CS2Theme.accent-ct-cyan;
+                                    accent-color: CS2Theme.accent-primary;
                                     drag-started => { CrosshairState.slider-drag-started(); }
                                     drag-ended => { CrosshairState.slider-drag-ended(); }
                                     changed-value(v) => { CrosshairState.dynamic-splitalpha-outermod = v; CrosshairState.param-changed(); }
@@ -1391,7 +1442,7 @@ export component CrosshairView inherits Rectangle {
                                 min-value: 0.0;
                                 max-value: 1.0;
                                 step: 0.05;
-                                accent-color: CS2Theme.accent-t-gold;
+                                accent-color: CS2Theme.status-warning;
                                 drag-started => { CrosshairState.slider-drag-started(); }
                                 drag-ended => { CrosshairState.slider-drag-ended(); }
                                 changed-value(v) => { CrosshairState.dynamic-maxdist-splitratio = v; CrosshairState.param-changed(); }
@@ -1403,8 +1454,8 @@ export component CrosshairView inherits Rectangle {
                         card-width: content-w;
 
                         VerticalLayout {
-                            padding: 14px;
-                            spacing: 10px;
+                            padding: CS2Theme.space-16;
+                            spacing: CS2Theme.space-16;
 
                             CardHeader {
                                 title: "Sniper & Ironsight";
@@ -1412,7 +1463,7 @@ export component CrosshairView inherits Rectangle {
                             }
 
                             HorizontalLayout {
-                                spacing: 10px;
+                                spacing: 12px;
 
                                 CrosshairSlider {
                                     slider-width: half-card-w;
@@ -1422,7 +1473,7 @@ export component CrosshairView inherits Rectangle {
                                     min-value: 0.0;
                                     max-value: 20.0;
                                     step: 0.5;
-                                    accent-color: CS2Theme.accent-orange;
+                                    accent-color: CS2Theme.accent-primary;
                                     drag-started => { CrosshairState.slider-drag-started(); }
                                     drag-ended => { CrosshairState.slider-drag-ended(); }
                                     changed-value(v) => { CrosshairState.sniper-width = v; CrosshairState.param-changed(); }
@@ -1444,15 +1495,15 @@ export component CrosshairView inherits Rectangle {
                             }
 
                             HorizontalLayout {
-                                spacing: 10px;
+                                spacing: 12px;
 
                                 TweakSwitch {
                                     button-width: third-card-w;
-                                    card-height: 44px;
+                                    card-height: 54px;
                                     label: "Imprecisão Sniper";
                                     info: "Desfoque ao mover";
-                                    accent-color: CS2Theme.accent-orange;
-                                    hover-color: #ff771a;
+                                    accent-color: CS2Theme.accent-primary;
+                                    hover-color: CS2Theme.accent-hover;
                                     show-inline-tooltip: false;
                                     checked <=> CrosshairState.sniper-show-normal-inaccuracy;
                                     toggled => { CrosshairState.param-changed(); }
@@ -1460,11 +1511,11 @@ export component CrosshairView inherits Rectangle {
 
                                 TweakSwitch {
                                     button-width: third-card-w;
-                                    card-height: 44px;
+                                    card-height: 54px;
                                     label: "Cor no Ironsight";
                                     info: "Usa cor da mira";
                                     accent-color: CS2Theme.status-success;
-                                    hover-color: #059669;
+                                    hover-color: CS2Theme.status-success;
                                     show-inline-tooltip: false;
                                     checked <=> CrosshairState.ironsight-use-crosshair-color;
                                     toggled => { CrosshairState.param-changed(); }
@@ -1472,11 +1523,11 @@ export component CrosshairView inherits Rectangle {
 
                                 TweakSwitch {
                                     button-width: third-card-w;
-                                    card-height: 44px;
+                                    card-height: 54px;
                                     label: "Aviso Fogo Amigo";
                                     info: "Ícone em aliados";
-                                    accent-color: CS2Theme.accent-ct-blue;
-                                    hover-color: #0284c7;
+                                    accent-color: CS2Theme.accent-primary;
+                                    hover-color: CS2Theme.accent-hover;
                                     show-inline-tooltip: false;
                                     checked <=> CrosshairState.friendly-warning;
                                     toggled => { CrosshairState.param-changed(); }
@@ -1489,8 +1540,8 @@ export component CrosshairView inherits Rectangle {
                         card-width: content-w;
 
                         VerticalLayout {
-                            padding: 14px;
-                            spacing: 10px;
+                            padding: CS2Theme.space-16;
+                            spacing: CS2Theme.space-16;
 
                             CardHeader {
                                 title: "Espectador & Bots";
@@ -1498,21 +1549,21 @@ export component CrosshairView inherits Rectangle {
                             }
 
                             HorizontalLayout {
-                                spacing: 14px;
+                                spacing: 12px;
 
                                 VerticalLayout {
                                     width: half-card-w;
-                                    spacing: 6px;
+                                    spacing: CS2Theme.space-8;
 
                                     Text {
                                         text: "Mostrar mira de outros jogadores";
-                                        font-size: 10.5px;
+                                        font-size: CS2Theme.font-size-meta;
                                         font-weight: 700;
-                                        color: CS2Theme.text-muted;
+                                        color: CS2Theme.text-secondary;
                                     }
 
                                     HorizontalLayout {
-                                        spacing: 6px;
+                                        spacing: CS2Theme.space-8;
                                         ChoicePill { label: "Não"; active: CrosshairState.show-observer-crosshair == 0; clicked => { CrosshairState.show-observer-crosshair = 0; CrosshairState.param-changed(); } }
                                         ChoicePill { label: "Amigos"; active: CrosshairState.show-observer-crosshair == 1; clicked => { CrosshairState.show-observer-crosshair = 1; CrosshairState.param-changed(); } }
                                         ChoicePill { label: "Todos"; active: CrosshairState.show-observer-crosshair == 2; clicked => { CrosshairState.show-observer-crosshair = 2; CrosshairState.param-changed(); } }
@@ -1521,20 +1572,20 @@ export component CrosshairView inherits Rectangle {
 
                                 VerticalLayout {
                                     width: half-card-w;
-                                    spacing: 6px;
+                                    spacing: CS2Theme.space-8;
 
                                     Text {
                                         text: "Mira ao observar bots";
-                                        font-size: 10.5px;
+                                        font-size: CS2Theme.font-size-meta;
                                         font-weight: 700;
-                                        color: CS2Theme.text-muted;
+                                        color: CS2Theme.text-secondary;
                                     }
 
                                     HorizontalLayout {
-                                        spacing: 6px;
-                                        ChoicePill { label: "Nunca"; active: CrosshairState.observed-bot-crosshair == 0; active-color: CS2Theme.accent-orange; clicked => { CrosshairState.observed-bot-crosshair = 0; CrosshairState.param-changed(); } }
-                                        ChoicePill { label: "Ao assumir"; active: CrosshairState.observed-bot-crosshair == 1; active-color: CS2Theme.accent-orange; clicked => { CrosshairState.observed-bot-crosshair = 1; CrosshairState.param-changed(); } }
-                                        ChoicePill { label: "Sempre"; active: CrosshairState.observed-bot-crosshair == 2; active-color: CS2Theme.accent-orange; clicked => { CrosshairState.observed-bot-crosshair = 2; CrosshairState.param-changed(); } }
+                                        spacing: CS2Theme.space-8;
+                                        ChoicePill { label: "Nunca"; active: CrosshairState.observed-bot-crosshair == 0; active-color: CS2Theme.accent-primary; clicked => { CrosshairState.observed-bot-crosshair = 0; CrosshairState.param-changed(); } }
+                                        ChoicePill { label: "Ao assumir"; active: CrosshairState.observed-bot-crosshair == 1; active-color: CS2Theme.accent-primary; clicked => { CrosshairState.observed-bot-crosshair = 1; CrosshairState.param-changed(); } }
+                                        ChoicePill { label: "Sempre"; active: CrosshairState.observed-bot-crosshair == 2; active-color: CS2Theme.accent-primary; clicked => { CrosshairState.observed-bot-crosshair = 2; CrosshairState.param-changed(); } }
                                     }
                                 }
                             }
@@ -1547,8 +1598,8 @@ export component CrosshairView inherits Rectangle {
                     card-width: content-w;
 
                     VerticalLayout {
-                        padding: 14px;
-                        spacing: 10px;
+                        padding: CS2Theme.space-16;
+                        spacing: CS2Theme.space-16;
 
                         CardHeader {
                             title: "Comandos Gerados (.cfg)";
@@ -1556,28 +1607,28 @@ export component CrosshairView inherits Rectangle {
 
                             ActionButton {
                                 label: "Copiar Comandos";
-                                btn-height: 26px;
-                                base-bg: #0284c7;
-                                hover-bg: #0369a1;
-                                text-color: #ffffff;
-                                border-col: CS2Theme.accent-ct-blue;
+                                btn-height: 36px;
+                                base-bg: CS2Theme.accent-primary;
+                                hover-bg: CS2Theme.accent-hover;
+                                text-color: CS2Theme.text-on-accent;
+                                border-col: CS2Theme.accent-primary;
                                 clicked => { CrosshairState.copy-cfg-clicked(); }
                             }
                         }
 
                         Rectangle {
                             width: card-inner-w;
-                            border-radius: CS2Theme.radius-sm;
-                            border-width: 1px;
-                            border-color: CS2Theme.border;
-                            background: CS2Theme.bg-main;
+                            border-radius: CS2Theme.radius-control;
+                            border-width: CS2Theme.border-thin;
+                            border-color: CS2Theme.border-subtle;
+                            background: CS2Theme.bg-canvas;
 
                             VerticalLayout {
-                                padding: 12px;
+                                padding: CS2Theme.space-16;
                                 Text {
                                     text: CrosshairState.generated-cfg-text;
-                                    font-size: 10.5px;
-                                    color: CS2Theme.text-cyan;
+                                    font-size: CS2Theme.font-size-meta;
+                                    color: CS2Theme.accent-primary;
                                     wrap: word-wrap;
                                 }
                             }
@@ -1589,38 +1640,38 @@ export component CrosshairView inherits Rectangle {
 
         // 6. Rodapé Fixo de Exportação (Share Code + Arquivo .CFG + CTA Final)
         Rectangle {
-            height: 48px;
+            height: 56px;
             background: CS2Theme.bg-surface;
-            border-width: 1px;
-            border-color: CS2Theme.border;
+            border-width: CS2Theme.border-thin;
+            border-color: CS2Theme.border-subtle;
 
             HorizontalLayout {
-                padding-left: 14px;
-                padding-right: 14px;
-                spacing: 8px;
+                padding-left: CS2Theme.space-16;
+                padding-right: CS2Theme.space-16;
+                spacing: CS2Theme.space-8;
 
                 Rectangle {
                     horizontal-stretch: 2;
                     min-width: 150px;
                     preferred-width: 0px;
-                    height: 32px;
+                    height: CS2Theme.button-height;
                     y: (parent.height - self.height) / 2;
-                    border-radius: CS2Theme.radius-sm;
-                    border-width: 1px;
-                    border-color: share-input.has-focus ? CS2Theme.accent-ct-cyan : CS2Theme.border;
-                    background: CS2Theme.bg-main;
+                    border-radius: CS2Theme.radius-control;
+                    border-width: CS2Theme.border-thin;
+                    border-color: share-input.has-focus ? CS2Theme.accent-primary : CS2Theme.border-subtle;
+                    background: CS2Theme.bg-canvas;
                     clip: true;
 
                     HorizontalLayout {
-                        padding-left: 9px;
-                        padding-right: 9px;
+                        padding-left: CS2Theme.space-8;
+                        padding-right: CS2Theme.space-8;
 
                         share-input := ScrollableTextInput {
                             horizontal-stretch: 1;
                             text <=> CrosshairState.share-code;
                             placeholder-text: "Share Code CSGO-... (opcional)";
-                            font-size: 11px;
-                            placeholder-font-size: 10px;
+                            font-size: CS2Theme.font-size-meta;
+                            placeholder-font-size: CS2Theme.font-size-meta;
                             edited => {
                                 CrosshairState.cfg-dropdown-open = false;
                                 CrosshairState.param-changed();
@@ -1633,50 +1684,54 @@ export component CrosshairView inherits Rectangle {
                     horizontal-stretch: 2;
                     min-width: 150px;
                     preferred-width: 0px;
-                    height: 32px;
+                    height: CS2Theme.button-height;
                     y: (parent.height - self.height) / 2;
-                    border-radius: CS2Theme.radius-sm;
-                    border-width: 1px;
+                    border-radius: CS2Theme.radius-control;
+                    border-width: CS2Theme.border-thin;
                     border-color: cfg-file-input.has-focus || CrosshairState.cfg-dropdown-open
-                        ? CS2Theme.accent-ct-cyan
-                        : CS2Theme.border;
-                    background: CS2Theme.bg-main;
+                        ? CS2Theme.accent-primary
+                        : CS2Theme.border-subtle;
+                    background: CS2Theme.bg-canvas;
                     clip: true;
 
                     HorizontalLayout {
-                        padding-left: 8px;
-                        padding-right: 4px;
-                        spacing: 5px;
+                        padding-left: CS2Theme.space-8;
+                        padding-right: CS2Theme.space-4;
+                        spacing: CS2Theme.space-8;
 
-                        Image {
-                            source: @image-url("../assets/icons/cfg.svg");
+                        VerticalLayout {
+                            alignment: center;
                             horizontal-stretch: 0;
-                            width: 13px;
-                            height: 13px;
-                            colorize: CS2Theme.accent-ct-cyan;
-                            y: (parent.height - self.height) / 2;
+                            Image {
+                                source: @image-url("../assets/icons/cfg.svg");
+                                width: 14px;
+                                height: 14px;
+                                colorize: CS2Theme.accent-primary;
+                            }
                         }
 
                         cfg-file-input := ScrollableTextInput {
                             horizontal-stretch: 1;
                             text <=> CrosshairState.cfg-file-name;
                             placeholder-text: "crosshair.cfg";
-                            font-size: 11px;
-                            placeholder-font-size: 10px;
+                            font-size: CS2Theme.font-size-meta;
+                            placeholder-font-size: CS2Theme.font-size-meta;
                             focused => {
                                 CrosshairState.cfg-dropdown-open = false;
                             }
                         }
 
                         Rectangle {
-                            width: 24px;
+                            width: 32px;
                             horizontal-stretch: 0;
-                            height: 24px;
+                            height: 32px;
                             y: (parent.height - self.height) / 2;
-                            border-radius: CS2Theme.radius-xs;
+                            border-radius: CS2Theme.radius-control;
                             background: cfg-drop-touch.has-hover || CrosshairState.cfg-dropdown-open
-                                ? CS2Theme.bg-card-selected
+                                ? CS2Theme.bg-elevated
                                 : CS2Theme.bg-surface;
+                            border-width: CS2Theme.border-thin;
+                            border-color: CS2Theme.border-subtle;
 
                             Path {
                                 width: 8px;
@@ -1685,7 +1740,7 @@ export component CrosshairView inherits Rectangle {
                                 y: (parent.height - self.height) / 2;
                                 viewbox-width: 10;
                                 viewbox-height: 6;
-                                stroke: CS2Theme.text-cyan;
+                                stroke: CS2Theme.accent-primary;
                                 stroke-width: 1.8px;
                                 commands: CrosshairState.cfg-dropdown-open ? "M 1 1 L 5 5 L 9 1" : "M 1 5 L 5 1 L 9 5";
                             }
@@ -1710,11 +1765,11 @@ export component CrosshairView inherits Rectangle {
                     horizontal-stretch: 0;
                     ActionButton {
                         label: "Copiar";
-                        btn-height: 32px;
-                        base-bg: CS2Theme.bg-card;
-                        hover-bg: CS2Theme.bg-card-hover;
-                        text-color: CS2Theme.text-cyan;
-                        border-col: CS2Theme.accent-ct-blue;
+                        btn-height: CS2Theme.button-height;
+                        base-bg: CS2Theme.bg-elevated;
+                        hover-bg: CS2Theme.bg-canvas;
+                        text-color: CS2Theme.text-primary;
+                        border-col: CS2Theme.border-subtle;
                         clicked => {
                             CrosshairState.cfg-dropdown-open = false;
                             CrosshairState.copy-cfg-clicked();
@@ -1724,32 +1779,34 @@ export component CrosshairView inherits Rectangle {
 
                 Rectangle {
                     horizontal-stretch: 0;
-                    height: 32px;
+                    height: CS2Theme.button-height;
                     y: (parent.height - self.height) / 2;
-                    border-radius: CS2Theme.radius-sm;
-                    background: save-touch.has-hover ? CS2Theme.accent-orange-bright : CS2Theme.accent-orange;
+                    border-radius: CS2Theme.radius-control;
+                    background: save-touch.has-hover ? CS2Theme.accent-hover : CS2Theme.accent-primary;
                     animate background { duration: 100ms; }
 
                     HorizontalLayout {
-                        padding-left: 12px;
-                        padding-right: 12px;
-                        spacing: 6px;
+                        padding-left: CS2Theme.space-16;
+                        padding-right: CS2Theme.space-16;
+                        spacing: CS2Theme.space-8;
                         alignment: center;
 
-                        Image {
-                            source: @image-url("../assets/icons/save.svg");
-                            width: 13px;
-                            height: 13px;
-                            colorize: #ffffff;
-                            y: (parent.height - self.height) / 2;
+                        VerticalLayout {
+                            alignment: center;
+                            Image {
+                                source: @image-url("../assets/icons/save.svg");
+                                width: 14px;
+                                height: 14px;
+                                colorize: CS2Theme.text-on-accent;
+                            }
                         }
 
                         Text {
                             text: "SALVAR .CFG";
-                            font-size: 10.5px;
-                            font-weight: 900;
+                            font-size: CS2Theme.font-size-meta;
+                            font-weight: 800;
                             letter-spacing: 0.4px;
-                            color: #ffffff;
+                            color: CS2Theme.text-on-accent;
                             vertical-alignment: center;
                         }
                     }
@@ -1767,40 +1824,43 @@ export component CrosshairView inherits Rectangle {
 
         // 7. Barra de Status Discreta
         Rectangle {
-            height: 24px;
-            background: CS2Theme.bg-main;
+            height: 26px;
+            background: CS2Theme.bg-canvas;
 
             HorizontalLayout {
-                padding-left: 14px;
-                padding-right: 14px;
-                spacing: 8px;
+                padding-left: CS2Theme.space-16;
+                padding-right: CS2Theme.space-16;
+                spacing: CS2Theme.space-8;
                 alignment: start;
 
-                Rectangle {
-                    width: 6px;
-                    height: 6px;
-                    border-radius: 3px;
-                    y: (parent.height - self.height) / 2;
-                    background: CrosshairState.status-kind == "success"
-                        ? CS2Theme.status-success
-                        : (CrosshairState.status-kind == "warning"
-                            ? CS2Theme.accent-t-amber
-                            : (CrosshairState.status-kind == "error"
-                                ? CS2Theme.status-danger
-                                : CS2Theme.accent-ct-cyan));
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: CrosshairState.status-kind == "success"
+                            ? CS2Theme.status-success
+                            : (CrosshairState.status-kind == "warning"
+                                ? CS2Theme.status-warning
+                                : (CrosshairState.status-kind == "error"
+                                    ? CS2Theme.status-danger
+                                    : CS2Theme.accent-primary));
+                    }
                 }
 
                 Text {
                     text: CrosshairState.status-message;
-                    font-size: 9.5px;
+                    font-size: CS2Theme.font-size-meta;
                     font-weight: 600;
                     color: CrosshairState.status-kind == "error"
-                        ? CS2Theme.status-danger-bright
+                        ? CS2Theme.status-danger
                         : (CrosshairState.status-kind == "warning"
-                            ? CS2Theme.text-gold
-                            : CS2Theme.text-dim);
+                            ? CS2Theme.status-warning
+                            : CS2Theme.text-muted);
                     overflow: elide;
                     vertical-alignment: center;
+                    horizontal-stretch: 1;
                 }
             }
         }
@@ -1813,52 +1873,51 @@ export component CrosshairView inherits Rectangle {
         }
     }
 
-    // Menu de arquivos .cfg abrindo PARA CIMA (pois agora fica ancorado no rodapé)
+    // Menu de arquivos .cfg abrindo PARA CIMA
     if CrosshairState.cfg-dropdown-open : Rectangle {
-        property <length> menu-h: min(210px, max(44px, CrosshairState.existing-cfg-files.length * 30px + 12px));
+        property <length> menu-h: min(220px, max(48px, CrosshairState.existing-cfg-files.length * 34px + 12px));
 
         z: 200;
-        x: root.cfg-dropdown-anchor-x;
+        x: clamp(root.cfg-dropdown-anchor-x, CS2Theme.space-8, max(CS2Theme.space-8, root.width - self.width - CS2Theme.space-8));
         y: max(8px, root.cfg-dropdown-anchor-y - self.menu-h - 4px);
-        width: max(210px, root.cfg-dropdown-anchor-w);
+        width: max(220px, root.cfg-dropdown-anchor-w);
         height: self.menu-h;
-        background: CS2Theme.bg-surface-elevated;
-        border-width: 1.5px;
-        border-color: CS2Theme.accent-ct-cyan;
-        border-radius: CS2Theme.radius-sm;
-        drop-shadow-color: rgba(0, 0, 0, 0.7);
-        drop-shadow-blur: 14px;
-        drop-shadow-offset-y: -4px;
+        background: CS2Theme.bg-elevated;
+        border-width: CS2Theme.border-thin;
+        border-color: CS2Theme.accent-primary;
+        border-radius: CS2Theme.radius-card;
+        clip: true;
 
         ScrollView {
+            content-width: self.visible-width;
             VerticalLayout {
                 padding: 6px;
                 spacing: 2px;
 
                 if CrosshairState.existing-cfg-files.length == 0 : Rectangle {
-                    height: 30px;
+                    height: 32px;
                     Text {
                         text: "Nenhum .cfg em config/cfg";
-                        font-size: 10px;
-                        color: CS2Theme.text-dim;
+                        font-size: CS2Theme.font-size-meta;
+                        color: CS2Theme.text-muted;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
                 }
 
                 for file-name in CrosshairState.existing-cfg-files : Rectangle {
-                    height: 28px;
-                    border-radius: CS2Theme.radius-xs;
-                    background: item-touch.has-hover ? CS2Theme.bg-card-hover : transparent;
+                    height: 32px;
+                    border-radius: CS2Theme.radius-control;
+                    background: item-touch.has-hover ? CS2Theme.bg-surface : transparent;
 
                     HorizontalLayout {
-                        padding-left: 8px;
-                        padding-right: 8px;
+                        padding-left: CS2Theme.space-8;
+                        padding-right: CS2Theme.space-8;
                         Text {
                             text: file-name;
-                            font-size: 11px;
+                            font-size: CS2Theme.font-size-meta;
                             font-weight: 700;
-                            color: file-name == CrosshairState.cfg-file-name ? CS2Theme.text-cyan : CS2Theme.text-primary;
+                            color: file-name == CrosshairState.cfg-file-name ? CS2Theme.accent-primary : CS2Theme.text-primary;
                             overflow: elide;
                             vertical-alignment: center;
                         }

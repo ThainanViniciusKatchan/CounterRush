@@ -8,6 +8,7 @@ license.workspace      = true
 
 [dependencies]
 windows_api = { path = "../windows_api" }
+config      = { path = "../config" }
 thiserror.workspace = true
 serde.workspace     = true
 serde_json.workspace = true

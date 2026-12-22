@@ -5,76 +5,73 @@ export component NewOptimizationDialog inherits Rectangle {
     callback update-optimizations();
     callback dismiss();
 
-    width: 980px;
-    height: 620px;
-    background: rgba(11, 15, 23, 0.88);
+    width: 100%;
+    height: 100%;
+    background: CS2Theme.backdrop-scrim;
 
-    // Bloqueador de cliques de fundo para não vazar eventos à janela principal
     TouchArea {
         mouse-cursor: default;
     }
 
-    // Card Centralizado Sólido (sem bordas no container/botões/alertas conforme tema)
     Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        width: 500px;
-        height: modal-content.preferred-height;
-        background: CS2Theme.bg-card;
-        border-radius: CS2Theme.radius-md;
+        width: min(520px, parent.width - 48px);
+        height: min(modal-content.preferred-height, parent.height - 48px);
+        background: CS2Theme.bg-elevated;
+        border-radius: CS2Theme.radius-card;
+        border-width: CS2Theme.border-thin;
+        border-color: CS2Theme.status-warning;
         clip: true;
-
-        Rectangle {
-            x: 0px;
-            y: 0px;
-            width: parent.width;
-            height: 4px;
-            background: CS2Theme.accent-orange;
-        }
 
         modal-content := VerticalLayout {
             width: parent.width;
-            padding: 20px;
-            spacing: 14px;
+            padding: CS2Theme.space-24;
+            spacing: CS2Theme.space-16;
 
-            // Cabeçalho com Título Tático e Botão Fechar 'X'
             HorizontalLayout {
                 alignment: space-between;
+                spacing: CS2Theme.space-8;
 
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: CS2Theme.space-8;
                     alignment: start;
 
-                    Rectangle {
-                        width: 8px;
-                        height: 8px;
-                        border-radius: 4px;
-                        background: CS2Theme.accent-orange;
-                        y: (parent.height - self.height) / 2;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: CS2Theme.status-warning;
+                        }
                     }
 
                     Text {
                         text: @tr("NOVA OTIMIZAÇÃO DISPONÍVEL");
-                        font-size: 13px;
-                        font-weight: 900;
-                        letter-spacing: 0.8px;
-                        color: CS2Theme.accent-orange;
+                        font-size: CS2Theme.font-size-body;
+                        font-weight: 800;
+                        letter-spacing: 0.6px;
+                        color: CS2Theme.status-warning;
                         vertical-alignment: center;
                     }
                 }
 
                 Rectangle {
-                    width: 24px;
-                    height: 24px;
-                    border-radius: CS2Theme.radius-xs;
-                    background: close-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
+                    width: 32px;
+                    height: 32px;
+                    border-radius: CS2Theme.radius-control;
+                    background: close-touch.has-hover ? CS2Theme.bg-surface : CS2Theme.bg-canvas;
+                    border-width: CS2Theme.border-thin;
+                    border-color: close-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
                     animate background { duration: 100ms; }
+                    animate border-color { duration: 100ms; }
 
                     Text {
                         text: "X";
-                        font-size: 11px;
+                        font-size: CS2Theme.font-size-meta;
                         font-weight: 800;
-                        color: close-touch.has-hover ? #ffffff : CS2Theme.text-dim;
+                        color: close-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
@@ -90,82 +87,81 @@ export component NewOptimizationDialog inherits Rectangle {
 
             Rectangle {
                 height: 1px;
-                background: CS2Theme.border;
+                background: CS2Theme.border-subtle;
             }
 
-            // Mensagem principal explicativa
             VerticalLayout {
-                spacing: 6px;
+                spacing: CS2Theme.space-8;
 
                 Text {
                     text: @tr("Uma nova otimização foi adicionada nesta versão do CounterRush.");
-                    font-size: 12px;
-                    font-weight: 700;
+                    font-size: CS2Theme.font-size-body;
+                    font-weight: 600;
                     color: CS2Theme.text-primary;
                     wrap: word-wrap;
                 }
 
                 Text {
                     text: @tr("Atualize as otimizações do seu computador para aplicar automaticamente os novos ajustes compatíveis com o seu hardware.");
-                    font-size: 10.5px;
-                    color: CS2Theme.text-muted;
+                    font-size: CS2Theme.font-size-meta;
+                    color: CS2Theme.text-secondary;
                     wrap: word-wrap;
                 }
             }
 
-            // Caixa sólida de destaque listando a novidade (100% opaca)
             if root.optimization-summary != "" : Rectangle {
                 height: summary-box.preferred-height;
-                background: #92400e;
-                border-radius: CS2Theme.radius-sm;
+                background: CS2Theme.status-warning-tint;
+                border-radius: CS2Theme.radius-control;
+                border-width: CS2Theme.border-thin;
+                border-color: CS2Theme.status-warning;
 
                 summary-box := VerticalLayout {
-                    padding-left: 12px;
-                    padding-right: 12px;
-                    padding-top: 10px;
-                    padding-bottom: 10px;
-                    spacing: 4px;
+                    padding: CS2Theme.space-16;
+                    spacing: CS2Theme.space-4;
 
                     Text {
                         text: @tr("NOVIDADE DESTA VERSÃO");
-                        font-size: 9px;
-                        font-weight: 900;
-                        letter-spacing: 0.6px;
-                        color: #fde68a;
+                        font-size: 10px;
+                        font-weight: 800;
+                        letter-spacing: 0.5px;
+                        color: CS2Theme.status-warning;
                     }
 
                     Text {
                         text: root.optimization-summary;
-                        font-size: 11px;
-                        font-weight: 700;
-                        color: #ffffff;
+                        font-size: CS2Theme.font-size-body;
+                        font-weight: 600;
+                        color: CS2Theme.text-primary;
                         wrap: word-wrap;
                     }
                 }
             }
 
-            // Rodapé com botões sólidos
             HorizontalLayout {
                 alignment: end;
-                spacing: 10px;
+                spacing: CS2Theme.space-16;
 
                 Rectangle {
-                    height: 36px;
-                    background: later-touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-surface;
-                    border-radius: CS2Theme.radius-xs;
+                    height: CS2Theme.button-height;
+                    background: later-touch.has-hover ? CS2Theme.bg-surface : CS2Theme.bg-canvas;
+                    border-radius: CS2Theme.radius-control;
+                    border-width: CS2Theme.border-thin;
+                    border-color: later-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
                     animate background { duration: 100ms; }
+                    animate border-color { duration: 100ms; }
 
                     HorizontalLayout {
-                        padding-left: 16px;
-                        padding-right: 16px;
+                        padding-left: CS2Theme.space-16;
+                        padding-right: CS2Theme.space-16;
                         alignment: center;
 
                         Text {
                             text: @tr("MAIS TARDE");
-                            font-size: 10.5px;
-                            font-weight: 900;
-                            letter-spacing: 0.5px;
-                            color: later-touch.has-hover ? #ffffff : CS2Theme.text-primary;
+                            font-size: CS2Theme.font-size-meta;
+                            font-weight: 800;
+                            letter-spacing: 0.4px;
+                            color: later-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary;
                             vertical-alignment: center;
                         }
                     }
@@ -179,33 +175,33 @@ export component NewOptimizationDialog inherits Rectangle {
                 }
 
                 Rectangle {
-                    height: 36px;
-                    background: update-touch.has-hover ? #ff771a : CS2Theme.accent-orange;
-                    border-radius: CS2Theme.radius-xs;
+                    height: CS2Theme.button-height;
+                    background: update-touch.has-hover ? CS2Theme.accent-hover : CS2Theme.accent-primary;
+                    border-radius: CS2Theme.radius-control;
                     animate background { duration: 100ms; }
 
                     HorizontalLayout {
-                        padding-left: 16px;
-                        padding-right: 16px;
-                        spacing: 8px;
+                        padding-left: CS2Theme.space-16;
+                        padding-right: CS2Theme.space-16;
+                        spacing: CS2Theme.space-8;
                         alignment: center;
 
                         VerticalLayout {
                             alignment: center;
                             Image {
                                 source: @image-url("../assets/icons/rocket.svg");
-                                width: 13px;
-                                height: 13px;
-                                colorize: #ffffff;
+                                width: 14px;
+                                height: 14px;
+                                colorize: CS2Theme.text-on-accent;
                             }
                         }
 
                         Text {
                             text: @tr("ATUALIZAR OTIMIZAÇÕES");
-                            font-size: 10.5px;
-                            font-weight: 900;
-                            letter-spacing: 0.5px;
-                            color: #ffffff;
+                            font-size: CS2Theme.font-size-meta;
+                            font-weight: 800;
+                            letter-spacing: 0.4px;
+                            color: CS2Theme.text-on-accent;
                             vertical-alignment: center;
                         }
                     }

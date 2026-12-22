@@ -221,11 +221,11 @@ impl GameMonitorService {
                                         }
                                     }
                                 }
+                            }
 
-                                if detected_pid.is_none() {
-                                    if let Ok(Some(pid)) = process_query.get_pid_by_name("cs2.exe") {
-                                        detected_pid = Some(pid);
-                                    }
+                            if detected_pid.is_none() {
+                                if let Ok(Some(pid)) = process_query.get_pid_by_name("cs2.exe") {
+                                    detected_pid = Some(pid);
                                 }
                             }
 
@@ -262,14 +262,13 @@ impl GameMonitorService {
                             }
 
                             let still_alive = process_query.is_pid_alive(pid);
-                            let steam_reg_stopped = !registry_detector
-                                .is_app_running(CS2_STEAM_APP_ID)
-                                .unwrap_or(true);
-                            let has_stop_evt = log_detector
-                                .has_stop_event(CS2_STEAM_APP_ID, Some(pid))
-                                .unwrap_or(false);
+                            if !still_alive {
+                                if let Ok(Some(new_pid)) = process_query.get_pid_by_name("cs2.exe") {
+                                    *state_arc.write().unwrap() =
+                                        MonitorState::GameRunningInBackground { pid: new_pid };
+                                    continue;
+                                }
 
-                            if !still_alive || (steam_reg_stopped && has_stop_evt) {
                                 *state_arc.write().unwrap() = MonitorState::GameExited { pid };
 
                                 if let Some(cb) = on_exit_arc.read().unwrap().as_ref() {
@@ -277,6 +276,23 @@ impl GameMonitorService {
                                 }
 
                                 *state_arc.write().unwrap() = MonitorState::IdleMonitoring;
+                            } else {
+                                let steam_reg_stopped = !registry_detector
+                                    .is_app_running(CS2_STEAM_APP_ID)
+                                    .unwrap_or(true);
+                                let has_stop_evt = log_detector
+                                    .has_stop_event(CS2_STEAM_APP_ID, Some(pid))
+                                    .unwrap_or(false);
+
+                                if steam_reg_stopped && has_stop_evt && !process_query.is_pid_alive(pid) {
+                                    *state_arc.write().unwrap() = MonitorState::GameExited { pid };
+
+                                    if let Some(cb) = on_exit_arc.read().unwrap().as_ref() {
+                                        cb(pid);
+                                    }
+
+                                    *state_arc.write().unwrap() = MonitorState::IdleMonitoring;
+                                }
                             }
                         }
                         _ => {

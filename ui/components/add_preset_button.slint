@@ -4,27 +4,28 @@ export component AddPresetButton inherits Rectangle {
     in property <bool> is-empty: false;
     callback clicked();
 
-    width: root.is-empty ? 210px : 44px;
-    height: root.is-empty ? 52px : 44px;
-    background: touch.has-hover ? CS2Theme.bg-card-hover : CS2Theme.bg-card;
-    border-radius: CS2Theme.radius-sm;
-    border-width: touch.has-hover ? 2px : 1px;
-    border-color: touch.has-hover ? CS2Theme.accent-orange : CS2Theme.border;
+    width: root.is-empty ? max(220px, add-layout.preferred-width) : 48px;
+    height: 48px;
+    background: touch.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-surface;
+    border-radius: CS2Theme.radius-card;
+    border-width: CS2Theme.border-thin;
+    border-color: touch.has-hover ? CS2Theme.accent-primary : CS2Theme.border-subtle;
 
     animate width { duration: 150ms; }
-    animate height { duration: 150ms; }
     animate background { duration: 120ms; }
     animate border-color { duration: 120ms; }
 
-    HorizontalLayout {
+    add-layout := HorizontalLayout {
+        padding-left: root.is-empty ? CS2Theme.space-16 : 0px;
+        padding-right: root.is-empty ? CS2Theme.space-16 : 0px;
         alignment: center;
-        spacing: 8px;
+        spacing: CS2Theme.space-8;
 
         Text {
             text: "+";
             font-size: 20px;
-            font-weight: 900;
-            color: touch.has-hover ? CS2Theme.accent-orange-bright : CS2Theme.accent-orange;
+            font-weight: 800;
+            color: touch.has-hover ? CS2Theme.accent-hover : CS2Theme.accent-primary;
             vertical-alignment: center;
             horizontal-alignment: center;
             animate color { duration: 120ms; }
@@ -32,10 +33,9 @@ export component AddPresetButton inherits Rectangle {
 
         if root.is-empty : Text {
             text: @tr("Criar Otimização");
-            font-size: 11px;
-            font-weight: 800;
-            letter-spacing: 0.8px;
-            color: touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-muted;
+            font-size: CS2Theme.font-size-body;
+            font-weight: 700;
+            color: touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary;
             vertical-alignment: center;
             animate color { duration: 120ms; }
         }

@@ -615,8 +615,8 @@ msgstr "The feature '{}' will be available in a future CounterRush update."
 msgid "Entendido"
 msgstr "Understood"
 
-msgid "Link oficial do CounterRush copiado para a área de transferência!"
-msgstr "Official CounterRush link copied to clipboard!"
+msgid "Link para compartilhamento copiado com sucesso."
+msgstr "Share link copied successfully."
 
 msgid "Encerrar"
 msgstr "Exit"
@@ -986,20 +986,20 @@ msgstr "DELETE FILE"
 msgid "Energia CPU"
 msgstr "CPU Power"
 
-msgid "EPP 0% & C-States"
-msgstr "EPP 0% & C-States"
+msgid "EPP 0% em Jogo"
+msgstr "EPP 0% In-Game"
 
-msgid "Energia da CPU (EPP 0% & C-States)"
-msgstr "CPU Power (EPP 0% & C-States)"
+msgid "Energia da CPU (EPP 0% em Jogo)"
+msgstr "CPU Power (EPP 0% In-Game)"
 
-msgid "Energia da CPU: Define EPP em 0% e desativa sono profundo (C-States) apenas na tomada (AC), preservando a bateria."
-msgstr "CPU Power: Sets EPP to 0% and disables deep sleep (C-States) on AC power only, preserving battery."
+msgid "Energia da CPU: Define EPP em 0% na tomada (AC) somente enquanto o CS2 estiver aberto e reverte automaticamente ao sair do jogo."
+msgstr "CPU Power: Sets EPP to 0% on AC power only while CS2 is running and automatically reverts when exiting the game."
 
-msgid "Energia da CPU: EPP = 0% e sono profundo desativado (AC)."
-msgstr "CPU Power: EPP = 0% and deep sleep disabled (AC)."
+msgid "Energia da CPU: EPP = 0% (AC) será aplicado automaticamente durante o CS2."
+msgstr "CPU Power: EPP = 0% (AC) will be applied automatically while CS2 is running."
 
-msgid "Energia da CPU restaurada ao padrão anterior."
-msgstr "CPU Power restored to previous default."
+msgid "Energia da CPU desativada e restaurada ao padrão anterior."
+msgstr "CPU Power disabled and restored to previous default."
 
 msgid "NOVA OTIMIZAÇÃO DISPONÍVEL"
 msgstr "NEW OPTIMIZATION AVAILABLE"
@@ -1027,3 +1027,32 @@ msgstr "New optimization available:"
 
 msgid "Atualiza automaticamente as otimizações do computador para incluir as novidades desta versão."
 msgstr "Automatically updates your computer's optimizations to include what's new in this version."
+
+msgid "Link Copiado!"
+msgstr "Link Copied!"
+msgid "CS2 Ativo"
+msgstr "CS2 Active"
+
+msgid "CS2 Offline"
+msgstr "CS2 Offline"
+
+msgid "Editor de Binds"
+msgstr "Binds Editor"
+
+msgid "Editor de Mira"
+msgstr "Crosshair Editor"
+
+msgid "MÓDULOS ATIVOS"
+msgstr "ACTIVE MODULES"
+
+msgid "NAVEGAÇÃO"
+msgstr "NAVIGATION"
+
+msgid "Selecione o arquivo .cfg (1) para restaurar suas binds ao padrão oficial do CS2."
+msgstr "Select the .cfg file (1) to restore your binds to the official CS2 defaults."
+
+msgid "Sem perfil"
+msgstr "No profile"
+
+msgid "SISTEMA PRONTO"
+msgstr "SYSTEM READY"
