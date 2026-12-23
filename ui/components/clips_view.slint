@@ -1,0 +1,1581 @@
+import { ScrollView } from "std-widgets.slint";
+import { CS2Theme } from "../theme.slint";
+import { ScrollableTextInput } from "scrollable_text_input.slint";
+import { TweakSwitch } from "tweak_switch.slint";
+
+export struct ClipItemRow {
+    file_name: string,
+    title: string,
+    map_label: string,
+    reason_label: string,
+    weapon_label: string,
+    created_display: string,
+    size_display: string,
+}
+
+export struct WeaponChipItem {
+    id: string,
+    label: string,
+    selected: bool,
+}
+
+export global ClipsState {
+    in-out property <int> active-subtab: 0;
+    in-out property <bool> recorder-enabled: false;
+    in-out property <bool> auto-record-on-cs2-launch: false;
+    in-out property <int> runtime-status: 0;
+    in-out property <string> runtime-status-label: "PARADO";
+    in-out property <string> runtime-error: "";
+
+    in-out property <string> output-dir-text: "";
+    in-out property <string> library-summary-text: "";
+    in-out property <[ClipItemRow]> clips: [];
+    in-out property <string> pending-delete-file: "";
+    in-out property <string> feedback-message: "";
+    in-out property <bool> feedback-is-error: false;
+
+    in-out property <bool> show-restart-cs2-alert: false;
+    in-out property <string> restart-cs2-alert-message: "";
+
+    in-out property <int> min-kills: 1;
+    in-out property <bool> headshot-only: false;
+    in-out property <bool> one-tap-only: false;
+    in-out property <bool> filter-all-weapons: true;
+    in-out property <[WeaponChipItem]> rifle-weapons: [];
+    in-out property <[WeaponChipItem]> tactical-weapons: [];
+    in-out property <[WeaponChipItem]> pistol-weapons: [];
+    in-out property <[WeaponChipItem]> extra-weapons: [];
+
+    in-out property <int> pre-kill-secs: 15;
+    in-out property <int> post-kill-secs: 3;
+    in-out property <int> multi-kill-window-secs: 12;
+    in-out property <int> segment-duration-secs: 5;
+    in-out property <int> effective-buffer-segments: 8;
+    in-out property <string> window-summary-text: "";
+
+    in-out property <bool> encoder-auto: true;
+    in-out property <int> encoder-index: 0;
+    in-out property <string> detected-encoder-label: "";
+    in-out property <string> capture-mode-hint: "";
+    in-out property <int> resolution-index: 0;
+    in-out property <int> fps-value: 60;
+    in-out property <int> bitrate-kbps: 12000;
+    in-out property <string> ffmpeg-path-text: "ffmpeg";
+    in-out property <bool> ffmpeg-available: false;
+    in-out property <string> ffmpeg-status-text: "";
+    in-out property <bool> is-checking-ffmpeg: false;
+
+    callback toggle-recorder(bool);
+    callback auto-record-on-cs2-toggled(bool);
+    callback refresh-library();
+    callback choose-output-folder();
+    callback open-output-folder();
+    callback output-dir-edited(string);
+    callback play-clip(string);
+    callback reveal-clip(string);
+    callback request-delete-clip(string);
+    callback cancel-delete-clip();
+    callback confirm-delete-clip(string);
+
+    callback cancel-restart-cs2-alert();
+    callback activate-anyway-restart-cs2-alert();
+
+    callback min-kills-selected(int);
+    callback headshot-only-toggled(bool);
+    callback one-tap-only-toggled(bool);
+    callback toggle-all-weapons();
+    callback clear-all-weapons();
+    callback toggle-weapon(string);
+
+    callback pre-kill-changed(int);
+    callback post-kill-changed(int);
+    callback multi-kill-window-changed(int);
+
+    callback encoder-auto-clicked();
+    callback encoder-selected(int);
+    callback resolution-selected(int);
+    callback fps-selected(int);
+    callback bitrate-selected(int);
+    callback ffmpeg-path-edited(string);
+    callback check-ffmpeg-clicked();
+    callback install-gsi-clicked();
+}
+
+component SolidActionButton inherits Rectangle {
+    in property <string> label;
+    in property <color> base-bg: CS2Theme.bg-elevated;
+    in property <color> hover-bg: CS2Theme.bg-canvas;
+    in property <color> label-color: CS2Theme.text-primary;
+    in property <length> btn-height: 36px;
+    in property <length> pad-x: CS2Theme.space-16;
+    in property <bool> enabled: true;
+    in property <bool> stretch: false;
+    callback clicked();
+
+    height: root.btn-height;
+    horizontal-stretch: root.stretch ? 1 : 0;
+    min-width: root.stretch ? 0px : layout.preferred-width;
+    preferred-width: root.stretch ? 0px : layout.preferred-width;
+    border-radius: CS2Theme.radius-control;
+    background: !root.enabled
+        ? CS2Theme.bg-elevated
+        : (touch.has-hover ? root.hover-bg : root.base-bg);
+    opacity: root.enabled ? 1.0 : 0.6;
+    animate background { duration: 100ms; }
+
+    layout := HorizontalLayout {
+        padding-left: root.pad-x;
+        padding-right: root.pad-x;
+        alignment: center;
+
+        Text {
+            text: root.label;
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            color: root.enabled ? root.label-color : CS2Theme.text-muted;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component OptionChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <color> active-bg: CS2Theme.accent-primary;
+    in property <length> chip-height: 36px;
+    in property <bool> stretch: true;
+    callback clicked();
+
+    height: root.chip-height;
+    horizontal-stretch: root.stretch ? 1 : 0;
+    min-width: root.stretch ? 0px : chip-layout.preferred-width;
+    preferred-width: root.stretch ? 0px : chip-layout.preferred-width;
+    border-radius: CS2Theme.radius-control;
+    background: root.active
+        ? root.active-bg
+        : (touch.has-hover ? CS2Theme.bg-canvas : CS2Theme.bg-elevated);
+    animate background { duration: 100ms; }
+
+    chip-layout := HorizontalLayout {
+        padding-left: CS2Theme.space-8;
+        padding-right: CS2Theme.space-8;
+        alignment: center;
+
+        Text {
+            text: root.label;
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 900;
+            letter-spacing: 0.3px;
+            color: root.active ? CS2Theme.text-on-accent : CS2Theme.text-primary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component SubTabButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 36px;
+    min-width: tab-layout.preferred-width;
+    border-radius: CS2Theme.radius-control;
+    background: root.active
+        ? CS2Theme.accent-primary
+        : (touch.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-surface);
+    animate background { duration: 100ms; }
+
+    tab-layout := HorizontalLayout {
+        padding-left: CS2Theme.space-16;
+        padding-right: CS2Theme.space-16;
+        alignment: center;
+
+        Text {
+            text: root.label;
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            color: root.active ? CS2Theme.text-on-accent : CS2Theme.text-secondary;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component TagBadge inherits Rectangle {
+    in property <string> text;
+    in property <color> bg: CS2Theme.bg-elevated;
+    in property <color> fg: CS2Theme.text-secondary;
+
+    height: 22px;
+    min-width: badge-layout.preferred-width;
+    border-radius: CS2Theme.radius-control;
+    background: root.bg;
+
+    badge-layout := HorizontalLayout {
+        padding-left: CS2Theme.space-8;
+        padding-right: CS2Theme.space-8;
+        alignment: center;
+
+        Text {
+            text: root.text;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+            color: root.fg;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component ClipRowCard inherits Rectangle {
+    in property <ClipItemRow> item;
+    callback play-clicked(string);
+    callback reveal-clicked(string);
+    callback delete-clicked(string);
+
+    height: max(76px, row-layout.preferred-height);
+    background: row-touch.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-surface;
+    border-radius: CS2Theme.radius-card;
+    border-width: CS2Theme.border-thin;
+    border-color: row-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
+    animate background { duration: 100ms; }
+    animate border-color { duration: 100ms; }
+
+    row-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.play-clicked(root.item.file_name);
+        }
+    }
+
+    row-layout := HorizontalLayout {
+        padding-left: CS2Theme.space-16;
+        padding-right: CS2Theme.space-16;
+        padding-top: CS2Theme.space-8;
+        padding-bottom: CS2Theme.space-8;
+        spacing: CS2Theme.space-16;
+        alignment: space-between;
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+
+            Rectangle {
+                width: 68px;
+                height: 44px;
+                border-radius: CS2Theme.radius-control;
+                background: CS2Theme.bg-canvas;
+
+                Image {
+                    source: @image-url("../assets/icons/play.svg");
+                    width: 16px;
+                    height: 16px;
+                    colorize: row-touch.has-hover ? CS2Theme.accent-primary : CS2Theme.text-secondary;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
+            alignment: center;
+            spacing: 6px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                spacing: CS2Theme.space-8;
+
+                Text {
+                    text: root.item.title;
+                    font-size: CS2Theme.font-size-body;
+                    font-weight: 700;
+                    color: CS2Theme.text-primary;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    overflow: elide;
+                }
+
+                Text {
+                    text: root.item.created_display + " • " + root.item.size_display;
+                    font-size: CS2Theme.font-size-meta;
+                    font-weight: 600;
+                    color: CS2Theme.text-muted;
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                }
+            }
+
+            HorizontalLayout {
+                spacing: CS2Theme.space-8;
+                alignment: start;
+
+                if root.item.reason_label != "" : TagBadge {
+                    text: root.item.reason_label;
+                    bg: CS2Theme.accent-primary;
+                    fg: CS2Theme.text-on-accent;
+                }
+
+                if root.item.map_label != "" : TagBadge {
+                    text: root.item.map_label;
+                    bg: CS2Theme.bg-canvas;
+                    fg: CS2Theme.text-primary;
+                }
+
+                if root.item.weapon_label != "" : TagBadge {
+                    text: root.item.weapon_label;
+                    bg: CS2Theme.bg-elevated;
+                    fg: CS2Theme.text-secondary;
+                }
+            }
+        }
+
+        HorizontalLayout {
+            horizontal-stretch: 0;
+            spacing: CS2Theme.space-8;
+            alignment: end;
+
+            VerticalLayout {
+                alignment: center;
+                SolidActionButton {
+                    label: @tr("REPRODUZIR");
+                    base-bg: CS2Theme.accent-primary;
+                    hover-bg: CS2Theme.accent-hover;
+                    label-color: CS2Theme.text-on-accent;
+                    btn-height: 36px;
+                    pad-x: CS2Theme.space-16;
+                    clicked => {
+                        root.play-clicked(root.item.file_name);
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                SolidActionButton {
+                    label: @tr("PASTA");
+                    base-bg: CS2Theme.bg-canvas;
+                    hover-bg: CS2Theme.bg-surface;
+                    label-color: CS2Theme.text-primary;
+                    btn-height: 36px;
+                    pad-x: CS2Theme.space-8;
+                    clicked => {
+                        root.reveal-clicked(root.item.file_name);
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                SolidActionButton {
+                    label: @tr("EXCLUIR");
+                    base-bg: CS2Theme.status-danger;
+                    hover-bg: CS2Theme.status-danger;
+                    label-color: CS2Theme.text-on-accent;
+                    btn-height: 36px;
+                    pad-x: CS2Theme.space-8;
+                    clicked => {
+                        root.delete-clicked(root.item.file_name);
+                    }
+                }
+            }
+        }
+    }
+}
+
+component StepperControl inherits VerticalLayout {
+    in property <string> label;
+    in property <int> value;
+    in property <string> suffix: "s";
+    in property <int> min-value: 1;
+    in property <int> max-value: 120;
+    in property <int> step: 1;
+    callback value-changed(int);
+
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    spacing: 6px;
+
+    Text {
+        text: root.label;
+        font-size: CS2Theme.font-size-meta;
+        font-weight: 800;
+        letter-spacing: 0.4px;
+        color: CS2Theme.text-secondary;
+        overflow: elide;
+    }
+
+    HorizontalLayout {
+        spacing: CS2Theme.space-8;
+
+        SolidActionButton {
+            label: "-";
+            base-bg: CS2Theme.bg-elevated;
+            hover-bg: CS2Theme.bg-canvas;
+            label-color: CS2Theme.text-primary;
+            btn-height: 36px;
+            pad-x: CS2Theme.space-16;
+            enabled: root.value > root.min-value;
+            clicked => {
+                root.value-changed(max(root.min-value, root.value - root.step));
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            height: 36px;
+            border-radius: CS2Theme.radius-control;
+            background: CS2Theme.bg-canvas;
+            border-width: CS2Theme.border-thin;
+            border-color: CS2Theme.border-subtle;
+
+            Text {
+                text: root.value + root.suffix;
+                font-size: CS2Theme.font-size-body;
+                font-weight: 800;
+                color: CS2Theme.accent-primary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        SolidActionButton {
+            label: "+";
+            base-bg: CS2Theme.bg-elevated;
+            hover-bg: CS2Theme.bg-canvas;
+            label-color: CS2Theme.text-primary;
+            btn-height: 36px;
+            pad-x: CS2Theme.space-16;
+            enabled: root.value < root.max-value;
+            clicked => {
+                root.value-changed(min(root.max-value, root.value + root.step));
+            }
+        }
+    }
+}
+
+component OutputFolderBar inherits Rectangle {
+    background: CS2Theme.bg-surface;
+    border-radius: CS2Theme.radius-card;
+    border-width: CS2Theme.border-thin;
+    border-color: CS2Theme.border-subtle;
+
+    VerticalLayout {
+        padding: CS2Theme.space-16;
+        spacing: CS2Theme.space-8;
+
+        Text {
+            text: @tr("PASTA ONDE OS CLIPS SÃO SALVOS");
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            color: CS2Theme.text-secondary;
+        }
+
+        HorizontalLayout {
+            spacing: CS2Theme.space-8;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                preferred-width: 0px;
+                height: 38px;
+                background: CS2Theme.bg-canvas;
+                border-radius: CS2Theme.radius-control;
+                border-width: CS2Theme.border-thin;
+                border-color: dir-input.has-focus ? CS2Theme.accent-primary : CS2Theme.border-subtle;
+                clip: true;
+
+                HorizontalLayout {
+                    padding-left: CS2Theme.space-16;
+                    padding-right: CS2Theme.space-16;
+
+                    dir-input := ScrollableTextInput {
+                        text <=> ClipsState.output-dir-text;
+                        placeholder-text: @tr("Ex: C:\\Users\\SeuUsuario\\Videos\\CounterRush\\Clips");
+                        placeholder-opacity: 0.75;
+                        font-size: CS2Theme.font-size-meta;
+                        font-weight: 600;
+                        placeholder-font-size: CS2Theme.font-size-meta;
+                        text-color: CS2Theme.text-primary;
+                        edited(val) => {
+                            ClipsState.output-dir-edited(val);
+                        }
+                    }
+                }
+            }
+
+            SolidActionButton {
+                label: @tr("ESCOLHER PASTA");
+                base-bg: CS2Theme.bg-elevated;
+                hover-bg: CS2Theme.bg-canvas;
+                label-color: CS2Theme.text-primary;
+                btn-height: 38px;
+                clicked => {
+                    ClipsState.choose-output-folder();
+                }
+            }
+
+            SolidActionButton {
+                label: @tr("ABRIR PASTA");
+                base-bg: CS2Theme.bg-elevated;
+                hover-bg: CS2Theme.bg-canvas;
+                label-color: CS2Theme.text-primary;
+                btn-height: 38px;
+                clicked => {
+                    ClipsState.open-output-folder();
+                }
+            }
+        }
+    }
+}
+
+export component ClipsView inherits Rectangle {
+    callback back-clicked();
+
+    background: CS2Theme.bg-canvas;
+
+    VerticalLayout {
+        spacing: 0px;
+
+        Rectangle {
+            height: 60px;
+            background: CS2Theme.bg-surface;
+
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                width: parent.width;
+                background: CS2Theme.border-subtle;
+            }
+
+            HorizontalLayout {
+                padding-left: CS2Theme.space-24;
+                padding-right: CS2Theme.space-24;
+                spacing: CS2Theme.space-16;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: CS2Theme.space-16;
+                    alignment: start;
+
+                    VerticalLayout {
+                        alignment: center;
+
+                        Rectangle {
+                            height: 36px;
+                            border-radius: CS2Theme.radius-control;
+                            background: back-touch.has-hover ? CS2Theme.bg-canvas : CS2Theme.bg-elevated;
+                            border-width: CS2Theme.border-thin;
+                            border-color: back-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
+                            animate background { duration: 100ms; }
+                            animate border-color { duration: 100ms; }
+
+                            HorizontalLayout {
+                                padding-left: CS2Theme.space-8;
+                                padding-right: CS2Theme.space-16;
+                                spacing: CS2Theme.space-8;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    Path {
+                                        width: 10px;
+                                        height: 10px;
+                                        viewbox-width: 12;
+                                        viewbox-height: 12;
+                                        stroke: back-touch.has-hover ? CS2Theme.accent-primary : CS2Theme.text-primary;
+                                        stroke-width: 1.9px;
+                                        commands: "M 7.5 1.5 L 3 6 L 7.5 10.5 M 3.5 6 L 11 6";
+                                    }
+                                }
+
+                                Text {
+                                    text: @tr("Voltar");
+                                    font-size: CS2Theme.font-size-body;
+                                    font-weight: 700;
+                                    color: CS2Theme.text-primary;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            back-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.back-clicked();
+                                }
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 1px;
+                            height: 18px;
+                            background: CS2Theme.border-subtle;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            source: @image-url("../assets/icons/clips.svg");
+                            width: 18px;
+                            height: 18px;
+                            colorize: CS2Theme.accent-primary;
+                        }
+                    }
+
+                    Text {
+                        text: @tr("GRAVADOR DE CLIPS");
+                        font-size: CS2Theme.font-size-section;
+                        font-weight: 800;
+                        letter-spacing: 0.5px;
+                        color: CS2Theme.text-primary;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: CS2Theme.space-8;
+                    alignment: end;
+
+                    VerticalLayout {
+                        alignment: center;
+                        TagBadge {
+                            text: ClipsState.runtime-status-label;
+                            bg: ClipsState.runtime-status == 1
+                                ? CS2Theme.status-success
+                                : (ClipsState.runtime-status == 2 ? CS2Theme.status-danger : CS2Theme.bg-elevated);
+                            fg: ClipsState.runtime-status == 0
+                                ? CS2Theme.text-secondary
+                                : CS2Theme.text-on-accent;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        SolidActionButton {
+                            label: ClipsState.runtime-status == 1 ? @tr("PARAR GRAVADOR") : @tr("ATIVAR GRAVADOR");
+                            base-bg: ClipsState.runtime-status == 1 ? CS2Theme.status-danger : CS2Theme.accent-primary;
+                            hover-bg: ClipsState.runtime-status == 1 ? CS2Theme.status-danger : CS2Theme.accent-hover;
+                            label-color: CS2Theme.text-on-accent;
+                            btn-height: 36px;
+                            clicked => {
+                                ClipsState.toggle-recorder(ClipsState.runtime-status != 1);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        clips-scroll := ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+
+            VerticalLayout {
+                width: clips-scroll.visible-width;
+                padding: CS2Theme.space-24;
+                spacing: CS2Theme.space-16;
+                alignment: start;
+
+                // Barra de sub-abas + resumo / indicador de auto-save
+                HorizontalLayout {
+                    alignment: space-between;
+                    spacing: CS2Theme.space-16;
+
+                    HorizontalLayout {
+                        spacing: CS2Theme.space-8;
+                        alignment: start;
+
+                        SubTabButton {
+                            label: @tr("BIBLIOTECA");
+                            active: ClipsState.active-subtab == 0;
+                            clicked => {
+                                ClipsState.active-subtab = 0;
+                                ClipsState.refresh-library();
+                            }
+                        }
+
+                        SubTabButton {
+                            label: @tr("CAPTURA & REGRAS");
+                            active: ClipsState.active-subtab == 1;
+                            clicked => {
+                                ClipsState.active-subtab = 1;
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: CS2Theme.space-8;
+                        alignment: end;
+
+                        if ClipsState.active-subtab == 0 : Text {
+                            text: ClipsState.library-summary-text;
+                            font-size: CS2Theme.font-size-meta;
+                            font-weight: 700;
+                            color: CS2Theme.text-secondary;
+                            vertical-alignment: center;
+                        }
+
+                        if ClipsState.active-subtab == 0 : SolidActionButton {
+                            label: @tr("ATUALIZAR");
+                            base-bg: CS2Theme.bg-elevated;
+                            hover-bg: CS2Theme.bg-canvas;
+                            label-color: CS2Theme.text-primary;
+                            btn-height: 36px;
+                            clicked => {
+                                ClipsState.refresh-library();
+                            }
+                        }
+
+                        if ClipsState.active-subtab == 1 : Text {
+                            text: @tr("Alterações salvas automaticamente");
+                            font-size: CS2Theme.font-size-meta;
+                            font-weight: 700;
+                            color: CS2Theme.status-success;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                // Banner sólido de alerta para reiniciar o CS2 após instalar/substituir GSI
+                if ClipsState.show-restart-cs2-alert : Rectangle {
+                    border-radius: CS2Theme.radius-control;
+                    background: CS2Theme.status-warning;
+
+                    HorizontalLayout {
+                        padding-left: CS2Theme.space-16;
+                        padding-right: CS2Theme.space-16;
+                        padding-top: CS2Theme.space-8;
+                        padding-bottom: CS2Theme.space-8;
+                        spacing: CS2Theme.space-16;
+                        alignment: space-between;
+
+                        Text {
+                            text: ClipsState.restart-cs2-alert-message;
+                            font-size: CS2Theme.font-size-body;
+                            font-weight: 800;
+                            color: CS2Theme.text-on-accent;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                        }
+
+                        HorizontalLayout {
+                            spacing: CS2Theme.space-8;
+                            alignment: end;
+
+                            VerticalLayout {
+                                alignment: center;
+                                SolidActionButton {
+                                    label: @tr("CANCELAR");
+                                    base-bg: CS2Theme.bg-elevated;
+                                    hover-bg: CS2Theme.bg-canvas;
+                                    label-color: CS2Theme.text-primary;
+                                    btn-height: 36px;
+                                    clicked => {
+                                        ClipsState.cancel-restart-cs2-alert();
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                SolidActionButton {
+                                    label: @tr("ATIVAR ASSIM MESMO");
+                                    base-bg: CS2Theme.bg-canvas;
+                                    hover-bg: CS2Theme.bg-surface;
+                                    label-color: CS2Theme.text-primary;
+                                    btn-height: 36px;
+                                    clicked => {
+                                        ClipsState.activate-anyway-restart-cs2-alert();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if ClipsState.runtime-error != "" : Rectangle {
+                    border-radius: CS2Theme.radius-control;
+                    background: CS2Theme.status-danger;
+
+                    HorizontalLayout {
+                        padding-left: CS2Theme.space-16;
+                        padding-right: CS2Theme.space-16;
+                        padding-top: CS2Theme.space-8;
+                        padding-bottom: CS2Theme.space-8;
+                        spacing: CS2Theme.space-8;
+
+                        Text {
+                            text: ClipsState.runtime-error;
+                            font-size: CS2Theme.font-size-meta;
+                            font-weight: 700;
+                            color: CS2Theme.text-on-accent;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+
+                if ClipsState.feedback-message != "" : Rectangle {
+                    border-radius: CS2Theme.radius-control;
+                    background: ClipsState.feedback-is-error ? CS2Theme.status-danger : CS2Theme.status-success;
+
+                    HorizontalLayout {
+                        padding-left: CS2Theme.space-16;
+                        padding-right: CS2Theme.space-16;
+                        padding-top: CS2Theme.space-8;
+                        padding-bottom: CS2Theme.space-8;
+                        spacing: CS2Theme.space-8;
+
+                        Text {
+                            text: ClipsState.feedback-message;
+                            font-size: CS2Theme.font-size-meta;
+                            font-weight: 800;
+                            color: CS2Theme.text-on-accent;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+
+                if ClipsState.active-subtab == 0 && ClipsState.pending-delete-file != "" : Rectangle {
+                    border-radius: CS2Theme.radius-control;
+                    background: CS2Theme.status-danger;
+
+                    HorizontalLayout {
+                        padding-left: CS2Theme.space-16;
+                        padding-right: CS2Theme.space-16;
+                        padding-top: CS2Theme.space-8;
+                        padding-bottom: CS2Theme.space-8;
+                        spacing: CS2Theme.space-16;
+                        alignment: space-between;
+
+                        Text {
+                            text: @tr("Deseja excluir permanentemente o clip '{}'?", ClipsState.pending-delete-file);
+                            font-size: CS2Theme.font-size-body;
+                            font-weight: 800;
+                            color: CS2Theme.text-on-accent;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                        }
+
+                        HorizontalLayout {
+                            spacing: CS2Theme.space-8;
+                            alignment: end;
+
+                            SolidActionButton {
+                                label: @tr("CANCELAR");
+                                base-bg: CS2Theme.bg-elevated;
+                                hover-bg: CS2Theme.bg-canvas;
+                                label-color: CS2Theme.text-primary;
+                                btn-height: 36px;
+                                clicked => {
+                                    ClipsState.cancel-delete-clip();
+                                }
+                            }
+
+                            SolidActionButton {
+                                label: @tr("CONFIRMAR");
+                                base-bg: CS2Theme.bg-canvas;
+                                hover-bg: CS2Theme.bg-surface;
+                                label-color: CS2Theme.text-primary;
+                                btn-height: 36px;
+                                clicked => {
+                                    ClipsState.confirm-delete-clip(ClipsState.pending-delete-file);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // =============================================================
+                // SUB-ABA 0: BIBLIOTECA DE CLIPS
+                // =============================================================
+                if ClipsState.active-subtab == 0 : VerticalLayout {
+                    spacing: CS2Theme.space-16;
+
+                    OutputFolderBar { }
+
+                    if ClipsState.clips.length == 0 : Rectangle {
+                        height: max(180px, empty-layout.preferred-height);
+                        background: CS2Theme.bg-surface;
+                        border-radius: CS2Theme.radius-card;
+                        border-width: CS2Theme.border-thin;
+                        border-color: CS2Theme.border-subtle;
+
+                        empty-layout := VerticalLayout {
+                            padding: CS2Theme.space-32;
+                            spacing: CS2Theme.space-16;
+                            alignment: center;
+
+                            Text {
+                                text: @tr("Nenhum clip encontrado nesta pasta.");
+                                font-size: CS2Theme.font-size-section;
+                                font-weight: 800;
+                                color: CS2Theme.text-primary;
+                                horizontal-alignment: center;
+                            }
+
+                            Text {
+                                text: @tr("Configure as regras de captura, instale o arquivo GSI no CS2 e ative o gravador para salvar suas jogadas automaticamente.");
+                                font-size: CS2Theme.font-size-body;
+                                color: CS2Theme.text-secondary;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+
+                            HorizontalLayout {
+                                alignment: center;
+                                SolidActionButton {
+                                    label: @tr("CONFIGURAR CAPTURA");
+                                    base-bg: CS2Theme.accent-primary;
+                                    hover-bg: CS2Theme.accent-hover;
+                                    label-color: CS2Theme.text-on-accent;
+                                    btn-height: 38px;
+                                    clicked => {
+                                        ClipsState.active-subtab = 1;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if ClipsState.clips.length > 0 : VerticalLayout {
+                        spacing: CS2Theme.space-8;
+
+                        for clip_row in ClipsState.clips : ClipRowCard {
+                            item: clip_row;
+                            play-clicked(name) => {
+                                ClipsState.play-clip(name);
+                            }
+                            reveal-clicked(name) => {
+                                ClipsState.reveal-clip(name);
+                            }
+                            delete-clicked(name) => {
+                                ClipsState.request-delete-clip(name);
+                            }
+                        }
+                    }
+                }
+
+                // =============================================================
+                // SUB-ABA 1: CAPTURA & REGRAS
+                // =============================================================
+                if ClipsState.active-subtab == 1 : VerticalLayout {
+                    spacing: CS2Theme.space-16;
+
+                    Rectangle {
+                        background: CS2Theme.bg-surface;
+                        border-radius: CS2Theme.radius-card;
+                        border-width: CS2Theme.border-thin;
+                        border-color: CS2Theme.border-subtle;
+
+                        VerticalLayout {
+                            padding: CS2Theme.space-24;
+                            spacing: CS2Theme.space-16;
+
+                            Text {
+                                text: @tr("QUANDO CAPTURAR");
+                                font-size: CS2Theme.font-size-section;
+                                font-weight: 800;
+                                color: CS2Theme.text-primary;
+                            }
+
+                            TweakSwitch {
+                                label: @tr("Ativar gravação automaticamente ao abrir o CS2");
+                                info: @tr("Inicia o gravador quando o CS2 abrir e encerra ao fechar o jogo");
+                                show-inline-tooltip: false;
+                                checked <=> ClipsState.auto-record-on-cs2-launch;
+                                toggled(val) => {
+                                    ClipsState.auto-record-on-cs2-toggled(val);
+                                }
+                            }
+
+                            VerticalLayout {
+                                spacing: CS2Theme.space-8;
+
+                                Text {
+                                    text: @tr("MÍNIMO DE KILLS POR CLIP");
+                                    font-size: CS2Theme.font-size-meta;
+                                    font-weight: 800;
+                                    letter-spacing: 0.4px;
+                                    color: CS2Theme.text-secondary;
+                                }
+
+                                HorizontalLayout {
+                                    spacing: CS2Theme.space-8;
+
+                                    OptionChip {
+                                        label: @tr("1+ Kill");
+                                        active: ClipsState.min-kills == 1;
+                                        clicked => { ClipsState.min-kills-selected(1); }
+                                    }
+                                    OptionChip {
+                                        label: "2K+";
+                                        active: ClipsState.min-kills == 2;
+                                        clicked => { ClipsState.min-kills-selected(2); }
+                                    }
+                                    OptionChip {
+                                        label: "3K+";
+                                        active: ClipsState.min-kills == 3;
+                                        clicked => { ClipsState.min-kills-selected(3); }
+                                    }
+                                    OptionChip {
+                                        label: "4K+";
+                                        active: ClipsState.min-kills == 4;
+                                        clicked => { ClipsState.min-kills-selected(4); }
+                                    }
+                                    OptionChip {
+                                        label: "ACE (5K)";
+                                        active: ClipsState.min-kills == 5;
+                                        clicked => { ClipsState.min-kills-selected(5); }
+                                    }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: CS2Theme.space-8;
+
+                                TweakSwitch {
+                                    label: @tr("Somente Headshot (HS)");
+                                    info: @tr("Ignora kills no corpo");
+                                    show-inline-tooltip: false;
+                                    checked <=> ClipsState.headshot-only;
+                                    toggled(val) => {
+                                        ClipsState.headshot-only-toggled(val);
+                                    }
+                                }
+
+                                TweakSwitch {
+                                    label: @tr("Somente One Tap");
+                                    info: @tr("1 bala gasta + HS (atualiza o .cfg automaticamente)");
+                                    show-inline-tooltip: false;
+                                    checked <=> ClipsState.one-tap-only;
+                                    toggled(val) => {
+                                        ClipsState.one-tap-only-toggled(val);
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: @tr("One Tap usa o consumo de munição da arma ativa (player_weapons.ammo_clip) no GSI. Ao ativar, o arquivo .cfg do CS2 é atualizado automaticamente.");
+                                font-size: CS2Theme.font-size-meta;
+                                color: CS2Theme.text-muted;
+                                wrap: word-wrap;
+                            }
+
+                            Rectangle {
+                                height: 1px;
+                                background: CS2Theme.border-subtle;
+                            }
+
+                            VerticalLayout {
+                                spacing: CS2Theme.space-8;
+
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    spacing: CS2Theme.space-8;
+
+                                    Text {
+                                        text: @tr("ARMAS PERMITIDAS");
+                                        font-size: CS2Theme.font-size-meta;
+                                        font-weight: 800;
+                                        letter-spacing: 0.4px;
+                                        color: CS2Theme.text-secondary;
+                                        vertical-alignment: center;
+                                    }
+
+                                    HorizontalLayout {
+                                        spacing: CS2Theme.space-8;
+                                        alignment: end;
+
+                                        OptionChip {
+                                            label: @tr("Todas as armas");
+                                            active: ClipsState.filter-all-weapons;
+                                            active-bg: CS2Theme.status-success;
+                                            stretch: false;
+                                            chip-height: 36px;
+                                            clicked => { ClipsState.toggle-all-weapons(); }
+                                        }
+
+                                        SolidActionButton {
+                                            label: @tr("DESMARCAR");
+                                            base-bg: CS2Theme.bg-elevated;
+                                            hover-bg: CS2Theme.bg-canvas;
+                                            label-color: CS2Theme.text-secondary;
+                                            btn-height: 36px;
+                                            pad-x: CS2Theme.space-8;
+                                            clicked => { ClipsState.clear-all-weapons(); }
+                                        }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: CS2Theme.space-8;
+                                    for w in ClipsState.rifle-weapons : OptionChip {
+                                        label: w.label;
+                                        active: w.selected;
+                                        active-bg: CS2Theme.status-success;
+                                        chip-height: 36px;
+                                        clicked => { ClipsState.toggle-weapon(w.id); }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: CS2Theme.space-8;
+                                    for w in ClipsState.tactical-weapons : OptionChip {
+                                        label: w.label;
+                                        active: w.selected;
+                                        active-bg: CS2Theme.status-success;
+                                        chip-height: 36px;
+                                        clicked => { ClipsState.toggle-weapon(w.id); }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: CS2Theme.space-8;
+                                    for w in ClipsState.pistol-weapons : OptionChip {
+                                        label: w.label;
+                                        active: w.selected;
+                                        active-bg: CS2Theme.status-success;
+                                        chip-height: 36px;
+                                        clicked => { ClipsState.toggle-weapon(w.id); }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: CS2Theme.space-8;
+                                    for w in ClipsState.extra-weapons : OptionChip {
+                                        label: w.label;
+                                        active: w.selected;
+                                        active-bg: CS2Theme.status-success;
+                                        chip-height: 36px;
+                                        clicked => { ClipsState.toggle-weapon(w.id); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        background: CS2Theme.bg-surface;
+                        border-radius: CS2Theme.radius-card;
+                        border-width: CS2Theme.border-thin;
+                        border-color: CS2Theme.border-subtle;
+
+                        VerticalLayout {
+                            padding: CS2Theme.space-24;
+                            spacing: CS2Theme.space-16;
+
+                            HorizontalLayout {
+                                alignment: space-between;
+                                spacing: CS2Theme.space-8;
+
+                                Text {
+                                    text: @tr("TEMPO ANTES E PÓS-KILL");
+                                    font-size: CS2Theme.font-size-section;
+                                    font-weight: 800;
+                                    color: CS2Theme.text-primary;
+                                    vertical-alignment: center;
+                                }
+
+                                Text {
+                                    text: ClipsState.window-summary-text;
+                                    font-size: CS2Theme.font-size-meta;
+                                    font-weight: 700;
+                                    color: CS2Theme.accent-primary;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: CS2Theme.space-16;
+
+                                StepperControl {
+                                    label: @tr("ANTES DA KILL");
+                                    value: ClipsState.pre-kill-secs;
+                                    min-value: 3;
+                                    max-value: 120;
+                                    step: 5;
+                                    value-changed(v) => { ClipsState.pre-kill-changed(v); }
+                                }
+
+                                StepperControl {
+                                    label: @tr("APÓS A KILL");
+                                    value: ClipsState.post-kill-secs;
+                                    min-value: 1;
+                                    max-value: 30;
+                                    step: 1;
+                                    value-changed(v) => { ClipsState.post-kill-changed(v); }
+                                }
+
+                                StepperControl {
+                                    label: @tr("JANELA MULTI-KILL");
+                                    value: ClipsState.multi-kill-window-secs;
+                                    min-value: 0;
+                                    max-value: 60;
+                                    step: 1;
+                                    value-changed(v) => { ClipsState.multi-kill-window-changed(v); }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: CS2Theme.space-8;
+
+                                OptionChip {
+                                    label: @tr("Rápido (10s / 3s)");
+                                    active: ClipsState.pre-kill-secs == 10 && ClipsState.post-kill-secs == 3;
+                                    clicked => {
+                                        ClipsState.pre-kill-changed(10);
+                                        ClipsState.post-kill-changed(3);
+                                    }
+                                }
+                                OptionChip {
+                                    label: @tr("Padrão (15s / 3s)");
+                                    active: ClipsState.pre-kill-secs == 15 && ClipsState.post-kill-secs == 3;
+                                    clicked => {
+                                        ClipsState.pre-kill-changed(15);
+                                        ClipsState.post-kill-changed(3);
+                                    }
+                                }
+                                OptionChip {
+                                    label: @tr("Jogada (30s / 5s)");
+                                    active: ClipsState.pre-kill-secs == 30 && ClipsState.post-kill-secs == 5;
+                                    clicked => {
+                                        ClipsState.pre-kill-changed(30);
+                                        ClipsState.post-kill-changed(5);
+                                    }
+                                }
+                                OptionChip {
+                                    label: @tr("Round (60s / 5s)");
+                                    active: ClipsState.pre-kill-secs == 60 && ClipsState.post-kill-secs == 5;
+                                    clicked => {
+                                        ClipsState.pre-kill-changed(60);
+                                        ClipsState.post-kill-changed(5);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        background: CS2Theme.bg-surface;
+                        border-radius: CS2Theme.radius-card;
+                        border-width: CS2Theme.border-thin;
+                        border-color: CS2Theme.border-subtle;
+
+                        VerticalLayout {
+                            padding: CS2Theme.space-24;
+                            spacing: CS2Theme.space-16;
+
+                            Text {
+                                text: @tr("QUALIDADE, ENCODER E INTEGRAÇÃO");
+                                font-size: CS2Theme.font-size-section;
+                                font-weight: 800;
+                                color: CS2Theme.text-primary;
+                            }
+
+                            HorizontalLayout {
+                                spacing: CS2Theme.space-16;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    preferred-width: 0px;
+                                    spacing: 6px;
+
+                                    Text {
+                                        text: @tr("ENCODER DE HARDWARE");
+                                        font-size: CS2Theme.font-size-meta;
+                                        font-weight: 800;
+                                        letter-spacing: 0.4px;
+                                        color: CS2Theme.text-secondary;
+                                    }
+
+                                    HorizontalLayout {
+                                        spacing: CS2Theme.space-8;
+                                        OptionChip {
+                                            label: @tr("AUTO");
+                                            active: ClipsState.encoder-auto;
+                                            active-bg: CS2Theme.status-success;
+                                            clicked => { ClipsState.encoder-auto-clicked(); }
+                                        }
+                                        OptionChip {
+                                            label: "NVENC";
+                                            active: !ClipsState.encoder-auto && ClipsState.encoder-index == 0;
+                                            clicked => { ClipsState.encoder-selected(0); }
+                                        }
+                                        OptionChip {
+                                            label: "AMF";
+                                            active: !ClipsState.encoder-auto && ClipsState.encoder-index == 1;
+                                            clicked => { ClipsState.encoder-selected(1); }
+                                        }
+                                        OptionChip {
+                                            label: "QSV";
+                                            active: !ClipsState.encoder-auto && ClipsState.encoder-index == 2;
+                                            clicked => { ClipsState.encoder-selected(2); }
+                                        }
+                                    }
+
+                                    if ClipsState.detected-encoder-label != "" : Text {
+                                        text: ClipsState.detected-encoder-label;
+                                        font-size: CS2Theme.font-size-meta;
+                                        font-weight: 600;
+                                        color: CS2Theme.status-success;
+                                        wrap: word-wrap;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    preferred-width: 0px;
+                                    spacing: 6px;
+
+                                    Text {
+                                        text: @tr("RESOLUÇÃO");
+                                        font-size: CS2Theme.font-size-meta;
+                                        font-weight: 800;
+                                        letter-spacing: 0.4px;
+                                        color: CS2Theme.text-secondary;
+                                    }
+
+                                    HorizontalLayout {
+                                        spacing: CS2Theme.space-8;
+                                        OptionChip {
+                                            label: @tr("Nativa");
+                                            active: ClipsState.resolution-index == 0;
+                                            clicked => { ClipsState.resolution-selected(0); }
+                                        }
+                                        OptionChip {
+                                            label: "1080p";
+                                            active: ClipsState.resolution-index == 1;
+                                            clicked => { ClipsState.resolution-selected(1); }
+                                        }
+                                        OptionChip {
+                                            label: "720p";
+                                            active: ClipsState.resolution-index == 2;
+                                            clicked => { ClipsState.resolution-selected(2); }
+                                        }
+                                        OptionChip {
+                                            label: "1440p";
+                                            active: ClipsState.resolution-index == 3;
+                                            clicked => { ClipsState.resolution-selected(3); }
+                                        }
+                                    }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: CS2Theme.space-16;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    preferred-width: 0px;
+                                    spacing: 6px;
+
+                                    Text {
+                                        text: "FPS";
+                                        font-size: CS2Theme.font-size-meta;
+                                        font-weight: 800;
+                                        letter-spacing: 0.4px;
+                                        color: CS2Theme.text-secondary;
+                                    }
+
+                                    HorizontalLayout {
+                                        spacing: CS2Theme.space-8;
+                                        OptionChip {
+                                            label: "30 FPS";
+                                            active: ClipsState.fps-value == 30;
+                                            clicked => { ClipsState.fps-selected(30); }
+                                        }
+                                        OptionChip {
+                                            label: "60 FPS";
+                                            active: ClipsState.fps-value == 60;
+                                            clicked => { ClipsState.fps-selected(60); }
+                                        }
+                                        OptionChip {
+                                            label: "120 FPS";
+                                            active: ClipsState.fps-value == 120;
+                                            clicked => { ClipsState.fps-selected(120); }
+                                        }
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    preferred-width: 0px;
+                                    spacing: 6px;
+
+                                    Text {
+                                        text: "BITRATE";
+                                        font-size: CS2Theme.font-size-meta;
+                                        font-weight: 800;
+                                        letter-spacing: 0.4px;
+                                        color: CS2Theme.text-secondary;
+                                    }
+
+                                    HorizontalLayout {
+                                        spacing: CS2Theme.space-8;
+                                        OptionChip {
+                                            label: "8 Mbps";
+                                            active: ClipsState.bitrate-kbps == 8000;
+                                            clicked => { ClipsState.bitrate-selected(8000); }
+                                        }
+                                        OptionChip {
+                                            label: "12 Mbps";
+                                            active: ClipsState.bitrate-kbps == 12000;
+                                            clicked => { ClipsState.bitrate-selected(12000); }
+                                        }
+                                        OptionChip {
+                                            label: "16 Mbps";
+                                            active: ClipsState.bitrate-kbps == 16000;
+                                            clicked => { ClipsState.bitrate-selected(16000); }
+                                        }
+                                        OptionChip {
+                                            label: "24 Mbps";
+                                            active: ClipsState.bitrate-kbps == 24000;
+                                            clicked => { ClipsState.bitrate-selected(24000); }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if ClipsState.capture-mode-hint != "" : Text {
+                                text: ClipsState.capture-mode-hint;
+                                font-size: CS2Theme.font-size-meta;
+                                font-weight: 600;
+                                color: CS2Theme.text-secondary;
+                                wrap: word-wrap;
+                            }
+
+                            Rectangle {
+                                height: 1px;
+                                background: CS2Theme.border-subtle;
+                            }
+
+                            VerticalLayout {
+                                spacing: 6px;
+
+                                Text {
+                                    text: @tr("CAMINHO DO FFMPEG");
+                                    font-size: CS2Theme.font-size-meta;
+                                    font-weight: 800;
+                                    letter-spacing: 0.4px;
+                                    color: CS2Theme.text-secondary;
+                                }
+
+                                HorizontalLayout {
+                                    spacing: CS2Theme.space-8;
+
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        preferred-width: 0px;
+                                        height: 38px;
+                                        background: CS2Theme.bg-canvas;
+                                        border-radius: CS2Theme.radius-control;
+                                        border-width: CS2Theme.border-thin;
+                                        border-color: ff-input.has-focus ? CS2Theme.accent-primary : CS2Theme.border-subtle;
+                                        clip: true;
+
+                                        HorizontalLayout {
+                                            padding-left: CS2Theme.space-16;
+                                            padding-right: CS2Theme.space-16;
+
+                                            ff-input := ScrollableTextInput {
+                                                text <=> ClipsState.ffmpeg-path-text;
+                                                placeholder-text: "ffmpeg";
+                                                placeholder-opacity: 0.75;
+                                                font-size: CS2Theme.font-size-meta;
+                                                font-weight: 600;
+                                                placeholder-font-size: CS2Theme.font-size-meta;
+                                                text-color: CS2Theme.text-primary;
+                                                edited(val) => {
+                                                    ClipsState.ffmpeg-path-edited(val);
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    SolidActionButton {
+                                        label: ClipsState.is-checking-ffmpeg ? @tr("VERIFICANDO...") : @tr("VERIFICAR FFMPEG");
+                                        base-bg: CS2Theme.bg-elevated;
+                                        hover-bg: CS2Theme.bg-canvas;
+                                        label-color: CS2Theme.text-primary;
+                                        btn-height: 38px;
+                                        enabled: !ClipsState.is-checking-ffmpeg;
+                                        clicked => {
+                                            ClipsState.check-ffmpeg-clicked();
+                                        }
+                                    }
+
+                                    SolidActionButton {
+                                        label: @tr("INSTALAR GSI NO CS2");
+                                        base-bg: CS2Theme.bg-elevated;
+                                        hover-bg: CS2Theme.bg-canvas;
+                                        label-color: CS2Theme.text-primary;
+                                        btn-height: 38px;
+                                        clicked => {
+                                            ClipsState.install-gsi-clicked();
+                                        }
+                                    }
+                                }
+
+                                if ClipsState.ffmpeg-status-text != "" : Text {
+                                    text: ClipsState.ffmpeg-status-text;
+                                    font-size: CS2Theme.font-size-meta;
+                                    font-weight: 600;
+                                    color: ClipsState.ffmpeg-available ? CS2Theme.status-success : CS2Theme.status-warning;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+
+                    OutputFolderBar { }
+                }
+            }
+        }
+    }
+}

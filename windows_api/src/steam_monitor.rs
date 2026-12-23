@@ -111,10 +111,26 @@ mod win32_impl {
         fn GetExitCodeProcess(hProcess: HANDLE, lpExitCode: *mut DWORD) -> BOOL;
     }
 
+    #[repr(C)]
+    #[allow(non_snake_case)]
+    struct RECT {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+
     #[link(name = "user32")]
     extern "system" {
         fn GetForegroundWindow() -> isize;
         fn GetWindowThreadProcessId(hWnd: isize, lpdwProcessId: *mut DWORD) -> DWORD;
+        fn EnumWindows(
+            lpEnumFunc: unsafe extern "system" fn(isize, isize) -> BOOL,
+            lParam: isize,
+        ) -> BOOL;
+        fn IsWindowVisible(hWnd: isize) -> BOOL;
+        fn IsIconic(hWnd: isize) -> BOOL;
+        fn GetWindowRect(hWnd: isize, lpRect: *mut RECT) -> BOOL;
     }
 
     fn to_wide_chars(s: &str) -> Vec<u16> {
@@ -523,6 +539,65 @@ mod win32_impl {
             }
         }
     }
+
+    struct WindowSearchCtx {
+        target_pid: u32,
+        found: bool,
+    }
+
+    unsafe extern "system" fn enum_visible_window_proc(hwnd: isize, lparam: isize) -> BOOL {
+        if lparam == 0 {
+            return 0;
+        }
+        let ctx = &mut *(lparam as *mut WindowSearchCtx);
+        if IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0 {
+            return 1;
+        }
+        let mut wnd_pid: DWORD = 0;
+        GetWindowThreadProcessId(hwnd, &mut wnd_pid);
+        if wnd_pid != ctx.target_pid {
+            return 1;
+        }
+        let mut rect = RECT {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
+        if GetWindowRect(hwnd, &mut rect) != 0 {
+            let width = rect.right.saturating_sub(rect.left);
+            let height = rect.bottom.saturating_sub(rect.top);
+            if width >= 320 && height >= 240 {
+                ctx.found = true;
+                return 0;
+            }
+        }
+        1
+    }
+
+    pub fn has_visible_window_for_pid(pid: u32) -> bool {
+        if pid == 0 {
+            return false;
+        }
+        let mut ctx = WindowSearchCtx {
+            target_pid: pid,
+            found: false,
+        };
+        unsafe {
+            EnumWindows(
+                enum_visible_window_proc,
+                (&mut ctx as *mut WindowSearchCtx) as isize,
+            );
+        }
+        ctx.found
+    }
+
+    pub fn is_cs2_window_ready_win32() -> bool {
+        match get_process_id_by_name("cs2.exe") {
+            Ok(Some(pid)) => has_visible_window_for_pid(pid),
+            _ => false,
+        }
+    }
 }
 
 #[cfg(windows)]
@@ -591,7 +666,26 @@ mod fallback_impl {
     pub fn get_foreground_process_id() -> Option<u32> {
         None
     }
+
+    pub fn has_visible_window_for_pid(_pid: u32) -> bool {
+        false
+    }
+
+    pub fn is_cs2_window_ready_win32() -> bool {
+        false
+    }
 }
 
 #[cfg(not(windows))]
 pub use fallback_impl::*;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_has_visible_window_for_invalid_pids_returns_false() {
+        assert!(!has_visible_window_for_pid(0));
+        assert!(!has_visible_window_for_pid(u32::MAX));
+    }
+}

@@ -67,7 +67,10 @@ impl Default for AppSettings {
     }
 }
 
-fn write_file_atomically(path: &Path, content: &str) -> Result<(), ConfigError> {
+pub mod clips;
+pub use clips::*;
+
+pub(crate) fn write_file_atomically(path: &Path, content: &str) -> Result<(), ConfigError> {
     use std::io::Write;
 
     if let Some(parent) = path.parent() {

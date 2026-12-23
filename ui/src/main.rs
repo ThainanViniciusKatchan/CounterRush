@@ -4,6 +4,7 @@ slint::include_modules!();
 
 mod binds;
 mod binds_i18n;
+mod clips;
 mod crosshair;
 mod i18n;
 mod sensitivity;
@@ -2010,9 +2011,11 @@ fn main() -> Result<(), slint::PlatformError> {
     main_window.set_optimize_on_steam_launch(effective_steam_auto);
 
     main_window.set_minimize_to_tray(app_settings.minimize_to_tray);
+    let clips_controller = clips::wire_clips_view(&main_window);
     let game_monitor = std::sync::Arc::new(counterrush_core::GameMonitorService::new());
     let tray_exit_monitor = std::sync::Arc::clone(&game_monitor);
     let tray_exit_epp = std::sync::Arc::clone(&epp_controller);
+    let tray_exit_clips = clips_controller.clone();
     let _minimize_to_tray_flag = tray::setup_tray(
         &main_window,
         &app_tray,
@@ -2021,6 +2024,7 @@ fn main() -> Result<(), slint::PlatformError> {
         move || {
             tray_exit_monitor.stop();
             tray_exit_epp.shutdown();
+            tray_exit_clips.stop_service();
         },
     );
 
@@ -2251,11 +2255,14 @@ fn main() -> Result<(), slint::PlatformError> {
     let sync_config_ref = active_config_path.clone();
     let sync_in_game_ref = std::sync::Arc::clone(&in_game_applied_cache);
     let sync_epp_ref = std::sync::Arc::clone(&epp_controller);
+    let sync_clips_ref = clips_controller.clone();
     std::thread::spawn(move || {
         let mut last_modified = None;
         let mut tracked_path = std::path::PathBuf::new();
         let mut loop_count = 0usize;
-        let mut last_cs2_running: Option<bool> = None;
+        let mut last_cs2_running: Option<bool> = Some(
+            counterrush_core::windows_api::is_cs2_process_running_win32().unwrap_or(false),
+        );
         let mut last_preset_names: Vec<String> = initial_presets.iter().map(|p| p.name.to_string()).collect();
         let mut last_cfg_names: Vec<String> = initial_cfg_files.iter().map(|c| c.to_string()).collect();
 
@@ -2269,6 +2276,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     counterrush_core::windows_api::is_cs2_process_running_win32().unwrap_or(false);
                 if last_cs2_running != Some(cs2_running) {
                     last_cs2_running = Some(cs2_running);
+                    sync_clips_ref.on_cs2_running_changed(&sync_window_handle, cs2_running);
                     post_ui(&sync_window_handle, move |ui| {
                         if ui.get_cs2_process_running() != cs2_running {
                             ui.set_cs2_process_running(cs2_running);
@@ -2571,22 +2579,32 @@ fn main() -> Result<(), slint::PlatformError> {
     // Callback para clique nos cards de ação
     let window_handle = main_window.as_weak();
     let binds_dirs_for_card = binds_dirs.clone();
+    let clips_ctrl_for_card = clips_controller.clone();
     main_window.on_card_action_clicked(move |module_id| {
         if let Some(ui) = window_handle.upgrade() {
             if module_id.as_str() == "binds" {
                 ui.set_show_crosshair_view(false);
                 ui.set_show_sensitivity_view(false);
+                ui.set_show_clips_view(false);
                 binds::refresh_existing_cfg_files(&ui, &binds_dirs_for_card);
                 ui.set_show_binds_view(true);
             } else if module_id.as_str() == "crosshair_creator" {
                 ui.set_show_binds_view(false);
                 ui.set_show_sensitivity_view(false);
+                ui.set_show_clips_view(false);
                 crosshair::refresh_existing_cfg_files(&ui, &binds_dirs_for_card);
                 ui.set_show_crosshair_view(true);
             } else if module_id.as_str() == "sensitivity_converter" {
                 ui.set_show_binds_view(false);
                 ui.set_show_crosshair_view(false);
+                ui.set_show_clips_view(false);
                 ui.set_show_sensitivity_view(true);
+            } else if module_id.as_str() == "clips_recorder" {
+                ui.set_show_binds_view(false);
+                ui.set_show_crosshair_view(false);
+                ui.set_show_sensitivity_view(false);
+                clips_ctrl_for_card.refresh_library_ui(&ui);
+                ui.set_show_clips_view(true);
             }
             let lang = i18n::UiLanguage::from_code(ui.get_active_language().as_str());
             ui.set_status_message(i18n::card_action_status(lang, module_id.as_str()).into());
@@ -3000,6 +3018,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let lang_state_for_select = active_lang.clone();
     let binds_ctrl_for_lang = binds_controller.clone();
     let sensitivity_ctrl_for_lang = sensitivity_controller.clone();
+    let clips_ctrl_for_lang = clips_controller.clone();
     let updater_ctrl_for_lang = updater_controller.clone();
     let pending_new_for_lang = pending_new_optimizations.clone();
     let share_timer_for_lang = std::rc::Rc::clone(&share_toast_timer);
@@ -3021,6 +3040,7 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_active_language(target_code.into());
         binds_ctrl_for_lang.refresh_for_language(&ui, lang_enum);
         sensitivity_ctrl_for_lang.refresh_for_language(&ui, lang_enum);
+        clips_ctrl_for_lang.refresh_for_language(&ui, lang_enum);
         updater_ctrl_for_lang.refresh_for_language(&ui, lang_enum);
         if let Ok(pending) = pending_new_for_lang.read() {
             if !pending.is_empty() {
@@ -3212,6 +3232,7 @@ fn main() -> Result<(), slint::PlatformError> {
     slint::run_event_loop_until_quit()?;
     game_monitor.stop();
     epp_controller.shutdown();
+    clips_controller.stop_service();
     Ok(())
 }
 

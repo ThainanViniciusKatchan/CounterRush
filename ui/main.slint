@@ -18,6 +18,7 @@ import { AppTray } from "components/tray.slint";
 import { BindsView, BindsState, BindCatalogRow, BindCategoryTab, BindGridCell } from "components/binds_view.slint";
 import { CrosshairView, CrosshairState } from "components/crosshair_view.slint";
 import { SensitivityView, SensitivityState } from "components/sensitivity_view.slint";
+import { ClipsView, ClipsState, ClipItemRow, WeaponChipItem } from "components/clips_view.slint";
 import { UpdateActionButton } from "components/update_action_button.slint";
 
 export struct PresetModel {
@@ -30,7 +31,7 @@ export struct LanguageItem {
     display_name: string,
 }
 
-export { NewProfileData, AppTray, BindsState, BindCatalogRow, BindCategoryTab, BindGridCell, CrosshairState, SensitivityState }
+export { NewProfileData, AppTray, BindsState, BindCatalogRow, BindCategoryTab, BindGridCell, CrosshairState, SensitivityState, ClipsState, ClipItemRow, WeaponChipItem }
 
 component LaunchArgsEditor inherits HorizontalLayout {
     in-out property <string> text: "";
@@ -340,6 +341,7 @@ export component MainWindow inherits Window {
     in-out property <bool> show-binds-view: false;
     in-out property <bool> show-crosshair-view: false;
     in-out property <bool> show-sensitivity-view: false;
+    in-out property <bool> show-clips-view: false;
     in-out property <bool> cs2-process-running: false;
     in-out property <string> hardware-summary: "";
     in-out property <string> status-message: @tr("Nenhum perfil de otimização ativo. Crie ou detecte um perfil para começar.");
@@ -536,6 +538,13 @@ export component MainWindow inherits Window {
         SensitivityState.feedback-message = "";
     }
 
+    function close-clips-view() {
+        root.show-clips-view = false;
+        ClipsState.pending-delete-file = "";
+        ClipsState.feedback-message = "";
+        ClipsState.show-restart-cs2-alert = false;
+    }
+
     function hide-opt-tooltip() {
         root.opt-tooltip-visible = false;
     }
@@ -605,16 +614,19 @@ export component MainWindow inherits Window {
                     ? @tr("Editor de Mira")
                     : (root.show-sensitivity-view
                         ? @tr("Conversor de Sens")
-                        : (root.active-tab == 0
-                            ? @tr("Painel")
-                            : (root.active-tab == 1
-                                ? @tr("Otimizações")
-                                : (root.active-tab == 2 ? @tr("Configurar") : @tr("Ranking CS"))))));
+                        : (root.show-clips-view
+                            ? @tr("Gravador de Clips")
+                            : (root.active-tab == 0
+                                ? @tr("Painel")
+                                : (root.active-tab == 1
+                                    ? @tr("Otimizações")
+                                    : (root.active-tab == 2 ? @tr("Configurar") : @tr("Ranking CS")))))));
             notification-clicked => {
                 if root.update-state >= 2 {
                     root.close-binds-view();
                     root.close-crosshair-view();
                     root.close-sensitivity-view();
+                    root.close-clips-view();
                     root.active-tab = 2;
                 } else if root.has-new-optimization-available {
                     root.show-new-optimization-modal = true;
@@ -624,6 +636,7 @@ export component MainWindow inherits Window {
                 root.close-binds-view();
                 root.close-crosshair-view();
                 root.close-sensitivity-view();
+                root.close-clips-view();
                 root.active-tab = 1;
                 root.status-message = @tr("Ajustes Avançados de Hardware");
             }
@@ -644,6 +657,7 @@ export component MainWindow inherits Window {
                     root.close-binds-view();
                     root.close-crosshair-view();
                     root.close-sensitivity-view();
+                    root.close-clips-view();
                     root.hide-opt-tooltip();
                     root.cfg-dropdown-open = false;
                     if idx == 0 {
@@ -667,7 +681,7 @@ export component MainWindow inherits Window {
                 // =============================================================
                 // TAB 0: PAINEL DE CONTROLE
                 // =============================================================
-                if root.active-tab == 0 && !root.show-binds-view && !root.show-crosshair-view && !root.show-sensitivity-view : dash-scroll := ScrollView {
+                if root.active-tab == 0 && !root.show-binds-view && !root.show-crosshair-view && !root.show-sensitivity-view && !root.show-clips-view : dash-scroll := ScrollView {
                     width: 100%;
                     height: 100%;
                     content-width: self.visible-width;
@@ -1284,9 +1298,12 @@ export component MainWindow inherits Window {
                             }
                         }
 
-                        // Grid de 3 Módulos de Recursos
-                        HorizontalLayout {
+                        // Grid 2x2 de 4 Módulos de Recursos
+                        VerticalLayout {
                             spacing: CS2Theme.space-16;
+
+                            HorizontalLayout {
+                                spacing: CS2Theme.space-16;
 
                             // Módulo 1: Binds Táticas
                             Rectangle {
@@ -1369,6 +1386,7 @@ export component MainWindow inherits Window {
                                             clicked => {
                                                 root.show-crosshair-view = false;
                                                 root.show-sensitivity-view = false;
+                                                root.show-clips-view = false;
                                                 root.show-binds-view = true;
                                                 root.status-message = @tr("Abrindo gerador de atalhos e binds táticas...");
                                                 root.card-action-clicked("binds");
@@ -1459,6 +1477,7 @@ export component MainWindow inherits Window {
                                             clicked => {
                                                 root.show-binds-view = false;
                                                 root.show-sensitivity-view = false;
+                                                root.show-clips-view = false;
                                                 root.show-crosshair-view = true;
                                                 root.status-message = @tr("Abrindo criador de mira CS2...");
                                                 root.card-action-clicked("crosshair_creator");
@@ -1467,6 +1486,10 @@ export component MainWindow inherits Window {
                                     }
                                 }
                             }
+                            }
+
+                            HorizontalLayout {
+                                spacing: CS2Theme.space-16;
 
                             // Módulo 3: Conversor de Sensibilidade
                             Rectangle {
@@ -1552,6 +1575,7 @@ export component MainWindow inherits Window {
                                             clicked => {
                                                 root.show-binds-view = false;
                                                 root.show-crosshair-view = false;
+                                                root.show-clips-view = false;
                                                 root.show-sensitivity-view = true;
                                                 root.status-message = @tr("Abrindo conversor de sensibilidade...");
                                                 root.card-action-clicked("sensitivity_converter");
@@ -1559,6 +1583,113 @@ export component MainWindow inherits Window {
                                         }
                                     }
                                 }
+                            }
+
+                            // Módulo 4: Gravador de Clips
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                background: CS2Theme.bg-surface;
+                                border-radius: CS2Theme.radius-card;
+                                border-width: CS2Theme.border-thin;
+                                border-color: touch4.has-hover ? CS2Theme.accent-primary : (ClipsState.runtime-status == 1 ? CS2Theme.status-success : CS2Theme.border-subtle);
+                                animate border-color { duration: 120ms; }
+
+                                VerticalLayout {
+                                    padding: CS2Theme.space-16;
+                                    spacing: CS2Theme.space-16;
+                                    alignment: space-between;
+
+                                    VerticalLayout {
+                                        spacing: CS2Theme.space-8;
+
+                                        HorizontalLayout {
+                                            alignment: space-between;
+                                            spacing: CS2Theme.space-8;
+
+                                            HorizontalLayout {
+                                                spacing: CS2Theme.space-8;
+                                                alignment: start;
+
+                                                Text {
+                                                    text: @tr("GRAVADOR DE CLIPS");
+                                                    font-size: CS2Theme.font-size-section;
+                                                    font-weight: 700;
+                                                    color: CS2Theme.text-primary;
+                                                    vertical-alignment: center;
+                                                }
+
+                                                if ClipsState.runtime-status == 1 : VerticalLayout {
+                                                    alignment: center;
+                                                    Rectangle {
+                                                        width: 8px;
+                                                        height: 8px;
+                                                        border-radius: 4px;
+                                                        background: CS2Theme.status-success;
+                                                    }
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                width: 32px;
+                                                height: 32px;
+                                                border-radius: CS2Theme.radius-control;
+                                                background: CS2Theme.bg-canvas;
+                                                border-width: CS2Theme.border-thin;
+                                                border-color: CS2Theme.border-subtle;
+
+                                                Image {
+                                                    source: @image-url("assets/icons/clips.svg");
+                                                    width: 15px;
+                                                    height: 15px;
+                                                    colorize: ClipsState.runtime-status == 1 ? CS2Theme.status-success : CS2Theme.accent-primary;
+                                                    x: (parent.width - self.width) / 2;
+                                                    y: (parent.height - self.height) / 2;
+                                                }
+                                            }
+                                        }
+
+                                        Text {
+                                            text: @tr("Grave jogadas automaticamente via GSI com filtros de kills, HS, One Tap, armas e tempo.");
+                                            font-size: CS2Theme.font-size-body;
+                                            color: CS2Theme.text-secondary;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        height: CS2Theme.button-height;
+                                        background: touch4.has-hover ? CS2Theme.bg-canvas : CS2Theme.bg-elevated;
+                                        border-radius: CS2Theme.radius-control;
+                                        border-width: CS2Theme.border-thin;
+                                        border-color: touch4.has-hover ? CS2Theme.accent-primary : CS2Theme.border-subtle;
+                                        animate background { duration: 100ms; }
+
+                                        HorizontalLayout {
+                                            alignment: center;
+                                            Text {
+                                                text: @tr("ABRIR CLIPS");
+                                                font-size: CS2Theme.font-size-meta;
+                                                font-weight: 800;
+                                                letter-spacing: 0.4px;
+                                                color: touch4.has-hover ? CS2Theme.accent-primary : CS2Theme.text-primary;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+
+                                        touch4 := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.show-binds-view = false;
+                                                root.show-crosshair-view = false;
+                                                root.show-sensitivity-view = false;
+                                                root.show-clips-view = true;
+                                                root.status-message = @tr("Abrindo gravador de clips...");
+                                                root.card-action-clicked("clips_recorder");
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             }
                         }
 
@@ -1618,6 +1749,16 @@ export component MainWindow inherits Window {
                     height: 100%;
                     back-clicked => {
                         root.close-sensitivity-view();
+                        root.status-message = @tr("Visualizando Painel Geral");
+                    }
+                }
+
+                // 2.4 View Interna: Gravador de Clips
+                if root.active-tab == 0 && root.show-clips-view : ClipsView {
+                    width: 100%;
+                    height: 100%;
+                    back-clicked => {
+                        root.close-clips-view();
                         root.status-message = @tr("Visualizando Painel Geral");
                     }
                 }
@@ -3458,6 +3599,91 @@ export component MainWindow inherits Window {
                                         }
                                     }
                                 }
+
+                                // Linha 4: Gravar clips automaticamente ao abrir o CS2
+                                Rectangle {
+                                    height: max(54px, row4-layout.preferred-height);
+                                    background: row4-touch.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-canvas;
+                                    border-radius: CS2Theme.radius-control;
+                                    border-width: CS2Theme.border-thin;
+                                    border-color: row4-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
+                                    animate background { duration: 100ms; }
+                                    animate border-color { duration: 100ms; }
+
+                                    row4-layout := HorizontalLayout {
+                                        padding-left: CS2Theme.space-16;
+                                        padding-right: CS2Theme.space-16;
+                                        padding-top: CS2Theme.space-8;
+                                        padding-bottom: CS2Theme.space-8;
+                                        spacing: CS2Theme.space-16;
+                                        alignment: space-between;
+
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            alignment: center;
+                                            spacing: 2px;
+                                            Text {
+                                                text: @tr("Gravar clips ao abrir o CS2");
+                                                font-size: CS2Theme.font-size-body;
+                                                font-weight: 700;
+                                                color: CS2Theme.text-primary;
+                                            }
+                                            Text {
+                                                text: @tr("Ativar o gravador de clips automaticamente sempre que o CS2 abrir e encerrar ao fechar o jogo.");
+                                                font-size: CS2Theme.font-size-meta;
+                                                color: CS2Theme.text-secondary;
+                                                wrap: word-wrap;
+                                            }
+                                        }
+
+                                        VerticalLayout {
+                                            alignment: center;
+                                            horizontal-stretch: 0;
+
+                                            Rectangle {
+                                                width: 50px;
+                                                height: 26px;
+                                                background: ClipsState.auto-record-on-cs2-launch ? CS2Theme.accent-primary : CS2Theme.bg-surface;
+                                                border-radius: CS2Theme.radius-control;
+                                                border-width: ClipsState.auto-record-on-cs2-launch ? 0px : CS2Theme.border-thin;
+                                                border-color: CS2Theme.border-subtle;
+                                                animate background { duration: 120ms; }
+
+                                                HorizontalLayout {
+                                                    spacing: CS2Theme.space-4;
+                                                    alignment: center;
+
+                                                    VerticalLayout {
+                                                        alignment: center;
+                                                        Rectangle {
+                                                            width: 5px;
+                                                            height: 5px;
+                                                            border-radius: 2.5px;
+                                                            background: ClipsState.auto-record-on-cs2-launch ? CS2Theme.text-on-accent : CS2Theme.text-muted;
+                                                        }
+                                                    }
+
+                                                    Text {
+                                                        text: ClipsState.auto-record-on-cs2-launch ? @tr("ON") : @tr("OFF");
+                                                        font-size: 10px;
+                                                        font-weight: 800;
+                                                        letter-spacing: 0.4px;
+                                                        color: ClipsState.auto-record-on-cs2-launch ? CS2Theme.text-on-accent : CS2Theme.text-muted;
+                                                        vertical-alignment: center;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    row4-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            ClipsState.auto-record-on-cs2-launch = !ClipsState.auto-record-on-cs2-launch;
+                                            ClipsState.auto-record-on-cs2-toggled(ClipsState.auto-record-on-cs2-launch);
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -3823,7 +4049,7 @@ export component MainWindow inherits Window {
     }
 
     // Popup flutuante adaptativo para descrições da aba Otimizações
-    if root.opt-tooltip-visible && !root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-sensitivity-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
+    if root.opt-tooltip-visible && !root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-sensitivity-view && !root.show-clips-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
         z: 40;
         property <length> content-left-x: root.active-sidebar-width + 16px;
         property <length> content-right-x: max(content-left-x, root.width - self.width - 16px);
@@ -3869,14 +4095,14 @@ export component MainWindow inherits Window {
     }
 
     // Overlay do Dropdown de seleção da CFG preferida na aba Otimizações
-    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-sensitivity-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : TouchArea {
+    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-sensitivity-view && !root.show-clips-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : TouchArea {
         z: 50;
         clicked => {
             root.cfg-dropdown-open = false;
         }
     }
 
-    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-sensitivity-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
+    if root.cfg-dropdown-open && root.active-tab == 1 && !root.show-binds-view && !root.show-crosshair-view && !root.show-sensitivity-view && !root.show-clips-view && !root.show-create-modal && !root.show-delete-modal && !root.show-no-profile-modal && !root.show-in-development-modal && !root.show-new-optimization-modal && !root.show-auto-optimize-modal && !BindsState.show-delete-cfg-prompt : Rectangle {
         z: 55;
         property <length> drop-h: root.available-cfg-files.length == 0
             ? 112px
@@ -4398,6 +4624,7 @@ export component MainWindow inherits Window {
             root.close-binds-view();
             root.close-crosshair-view();
             root.close-sensitivity-view();
+            root.close-clips-view();
             root.active-tab = 1;
             root.status-message = @tr("Ajustes Avançados de Hardware");
         }
@@ -4446,6 +4673,7 @@ export component MainWindow inherits Window {
             root.close-binds-view();
             root.close-crosshair-view();
             root.close-sensitivity-view();
+            root.close-clips-view();
             root.active-tab = 0;
             root.status-message = @tr("Iniciando Counter-Strike 2 pela Steam com perfil otimizado...");
             root.is-launching = true;

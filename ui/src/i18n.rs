@@ -1352,6 +1352,7 @@ pub fn card_action_status(lang: UiLanguage, module_id: &str) -> &'static str {
         (UiLanguage::EnUs, "custom_optimization") => "Opening module: Custom Optimization",
         (UiLanguage::EnUs, "pro_cfg") => "Opening module: Pro .cfg Catalog",
         (UiLanguage::EnUs, "sensitivity_converter") => "Opening module: Sensitivity Converter",
+        (UiLanguage::EnUs, "clips_recorder") => "Opening module: Clip Recorder",
         (UiLanguage::EnUs, "binds") => "Opening module: Bind Creator & Manager",
         (UiLanguage::EnUs, "crosshair_creator") => "Opening module: CS2 Crosshair Creator",
         (UiLanguage::EnUs, "workshop_maps") => "Opening module: CS2 Workshop Maps",
@@ -1362,6 +1363,7 @@ pub fn card_action_status(lang: UiLanguage, module_id: &str) -> &'static str {
         (UiLanguage::RuRu, "custom_optimization") => "Открытие модуля: Пользовательская оптимизация",
         (UiLanguage::RuRu, "pro_cfg") => "Открытие модуля: Каталог про .cfg",
         (UiLanguage::RuRu, "sensitivity_converter") => "Открытие модуля: Конвертер чувствительности",
+        (UiLanguage::RuRu, "clips_recorder") => "Открытие модуля: Запись клипов",
         (UiLanguage::RuRu, "binds") => "Открытие модуля: Генератор и менеджер биндов",
         (UiLanguage::RuRu, "crosshair_creator") => "Открытие модуля: Создатель прицела CS2",
         (UiLanguage::RuRu, "workshop_maps") => "Открытие модуля: Карты мастерской CS2",
@@ -1372,6 +1374,7 @@ pub fn card_action_status(lang: UiLanguage, module_id: &str) -> &'static str {
         (_, "custom_optimization") => "Acessando módulo: Otimização Personalizada",
         (_, "pro_cfg") => "Acessando módulo: Catálogo de .cfg Profissionais",
         (_, "sensitivity_converter") => "Acessando módulo: Conversor de Sensibilidade",
+        (_, "clips_recorder") => "Acessando módulo: Gravador de Clips",
         (_, "binds") => "Acessando módulo: Criador e Gerenciador de Binds",
         (_, "crosshair_creator") => "Acessando módulo: Criador de Mira CS2",
         (_, "workshop_maps") => "Acessando módulo: Mapas da Oficina CS2",
@@ -2516,6 +2519,243 @@ pub fn sensitivity_copy_failed(lang: UiLanguage) -> &'static str {
         UiLanguage::EnUs => "Failed to copy command to clipboard.",
         UiLanguage::RuRu => "Не удалось скопировать команду в буфер обмена.",
         UiLanguage::PtBr => "Falha ao copiar o comando para a área de transferência.",
+    }
+}
+
+pub fn clips_status_label(lang: UiLanguage, status_code: i32) -> &'static str {
+    match (lang, status_code) {
+        (UiLanguage::EnUs, 1) => "RECORDING",
+        (UiLanguage::EnUs, 2) => "ERROR",
+        (UiLanguage::EnUs, _) => "STOPPED",
+        (UiLanguage::RuRu, 1) => "ЗАПИСЬ",
+        (UiLanguage::RuRu, 2) => "ОШИБКА",
+        (UiLanguage::RuRu, _) => "ОСТАНОВЛЕН",
+        (_, 1) => "GRAVANDO",
+        (_, 2) => "ERRO",
+        (_, _) => "PARADO",
+    }
+}
+
+pub fn clips_knife_label(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Knife",
+        UiLanguage::RuRu => "Нож",
+        UiLanguage::PtBr => "Faca",
+    }
+}
+
+pub fn clips_library_summary(lang: UiLanguage, count: usize, total_size: &str) -> String {
+    match lang {
+        UiLanguage::EnUs => format!("{count} clip(s) • {total_size}"),
+        UiLanguage::RuRu => format!("{count} клип(ов) • {total_size}"),
+        UiLanguage::PtBr => format!("{count} clip(s) • {total_size}"),
+    }
+}
+
+pub fn clips_window_summary(
+    lang: UiLanguage,
+    est_clip_secs: u64,
+    wrap: u32,
+    seg_secs: u32,
+    total_buf_secs: u64,
+) -> String {
+    match lang {
+        UiLanguage::EnUs => format!(
+            "Est. clip: {est_clip_secs}s • Buffer: {wrap} × {seg_secs}s ({total_buf_secs}s)"
+        ),
+        UiLanguage::RuRu => format!(
+            "Клип ~{est_clip_secs}с • Буфер: {wrap} × {seg_secs}с ({total_buf_secs}с)"
+        ),
+        UiLanguage::PtBr => format!(
+            "Clip ~{est_clip_secs}s • Buffer: {wrap} × {seg_secs}s ({total_buf_secs}s)"
+        ),
+    }
+}
+
+pub fn clips_no_hw_encoder(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "no HW encoder detected",
+        UiLanguage::RuRu => "аппаратный кодировщик не найден",
+        UiLanguage::PtBr => "nenhum encoder HW detectado",
+    }
+}
+
+pub fn clips_ffmpeg_found(
+    lang: UiLanguage,
+    resolved_path: &str,
+    has_ddagrab: bool,
+    encoders: &str,
+) -> String {
+    let dda = if has_ddagrab { "OK" } else { "NO" };
+    match lang {
+        UiLanguage::EnUs => {
+            format!("FFmpeg ready: {resolved_path} | ddagrab: {dda} | encoders: {encoders}")
+        }
+        UiLanguage::RuRu => {
+            format!("FFmpeg готов: {resolved_path} | ddagrab: {dda} | кодировщики: {encoders}")
+        }
+        UiLanguage::PtBr => {
+            format!("FFmpeg pronto: {resolved_path} | ddagrab: {dda} | encoders: {encoders}")
+        }
+    }
+}
+
+pub fn clips_saved_toast(lang: UiLanguage, name: &str, reason: &str, elapsed_ms: u128) -> String {
+    match lang {
+        UiLanguage::EnUs => format!("Clip saved ({reason}, {elapsed_ms}ms): {name}"),
+        UiLanguage::RuRu => format!("Клип сохранён ({reason}, {elapsed_ms}мс): {name}"),
+        UiLanguage::PtBr => format!("Clip salvo ({reason}, {elapsed_ms}ms): {name}"),
+    }
+}
+
+pub fn clips_started_status(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Clip recorder active (waiting for CS2 GSI events).",
+        UiLanguage::RuRu => "Запись клипов активна (ожидание событий CS2 GSI).",
+        UiLanguage::PtBr => "Gravador de clips ativo (aguardando eventos GSI do CS2).",
+    }
+}
+
+pub fn clips_stopped_status(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Clip recorder stopped.",
+        UiLanguage::RuRu => "Запись клипов остановлена.",
+        UiLanguage::PtBr => "Gravador de clips parado.",
+    }
+}
+
+pub fn clips_folder_dialog_title(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Select the folder where clips will be saved",
+        UiLanguage::RuRu => "Выберите папку для сохранения клипов",
+        UiLanguage::PtBr => "Selecione a pasta onde os clips serão salvos",
+    }
+}
+
+pub fn clips_folder_updated(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Clips output folder updated.",
+        UiLanguage::RuRu => "Папка сохранения клипов обновлена.",
+        UiLanguage::PtBr => "Pasta de saída dos clips atualizada.",
+    }
+}
+
+pub fn clips_deleted_ok(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Clip deleted.",
+        UiLanguage::RuRu => "Клип удалён.",
+        UiLanguage::PtBr => "Clip excluído.",
+    }
+}
+
+pub fn clips_gsi_installed(lang: UiLanguage, path: &str) -> String {
+    match lang {
+        UiLanguage::EnUs => format!("GSI file installed at: {path}"),
+        UiLanguage::RuRu => format!("Файл GSI установлен: {path}"),
+        UiLanguage::PtBr => format!("Arquivo GSI instalado em: {path}"),
+    }
+}
+
+pub fn clips_config_saved_restarting(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Settings saved automatically. Updating clip recorder...",
+        UiLanguage::RuRu => "Настройки сохранены автоматически. Обновление записи клипов...",
+        UiLanguage::PtBr => "Configurações salvas automaticamente. Atualizando gravador...",
+    }
+}
+
+pub fn clips_config_auto_saved(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Settings saved automatically.",
+        UiLanguage::RuRu => "Настройки сохранены автоматически.",
+        UiLanguage::PtBr => "Configurações salvas automaticamente.",
+    }
+}
+
+pub fn clips_auto_record_toggled(lang: UiLanguage, enabled: bool) -> &'static str {
+    match (lang, enabled) {
+        (UiLanguage::EnUs, true) => "Auto-record when CS2 opens enabled (saved automatically).",
+        (UiLanguage::EnUs, false) => "Auto-record when CS2 opens disabled (saved automatically).",
+        (UiLanguage::RuRu, true) => "Автозапись при запуске CS2 включена (сохранено автоматически).",
+        (UiLanguage::RuRu, false) => "Автозапись при запуске CS2 отключена (сохранено автоматически).",
+        (_, true) => "Gravação automática ao abrir o CS2 ativada (salva automaticamente).",
+        (_, false) => "Gravação automática ao abrir o CS2 desativada (salva automaticamente).",
+    }
+}
+
+pub fn clips_restart_cs2_gsi_alert(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => {
+            "CS2 is currently running. CS2 only loads gamestate_integration_counterrush.cfg on startup — restart CS2 for GSI triggers to work."
+        }
+        UiLanguage::RuRu => {
+            "CS2 сейчас запущена. Игра читает gamestate_integration_counterrush.cfg только при старте — перезапустите CS2 для работы GSI."
+        }
+        UiLanguage::PtBr => {
+            "O CS2 está aberto. O jogo só carrega o gamestate_integration_counterrush.cfg na inicialização — reinicie o CS2 para o GSI funcionar."
+        }
+    }
+}
+
+pub fn clips_onetap_cfg_replaced_restart_alert(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => {
+            "GSI .cfg updated automatically for One Tap (player_weapons). Restart CS2 so the game sends ammo data, or activate anyway."
+        }
+        UiLanguage::RuRu => {
+            "Файл GSI .cfg автоматически обновлён для One Tap (player_weapons). Перезапустите CS2 для отправки патронов или включите сейчас."
+        }
+        UiLanguage::PtBr => {
+            "Arquivo GSI .cfg substituído automaticamente para One Tap (player_weapons). Reinicie o CS2 para o jogo enviar os dados de munição."
+        }
+    }
+}
+
+pub fn clips_onetap_cfg_replaced_saved(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "One Tap enabled, GSI .cfg updated and settings saved automatically.",
+        UiLanguage::RuRu => "One Tap включён, GSI .cfg обновлён и настройки сохранены автоматически.",
+        UiLanguage::PtBr => "One Tap ativado, arquivo GSI .cfg substituído e configurações salvas automaticamente.",
+    }
+}
+
+pub fn clips_onetap_cfg_replace_failed(lang: UiLanguage, err: &dyn std::fmt::Display) -> String {
+    match lang {
+        UiLanguage::EnUs => format!("Settings saved, but failed to update CS2 GSI .cfg: {err}"),
+        UiLanguage::RuRu => format!("Настройки сохранены, но не удалось обновить GSI .cfg: {err}"),
+        UiLanguage::PtBr => format!("Configurações salvas, mas falhou ao atualizar o .cfg do CS2: {err}"),
+    }
+}
+
+pub fn clips_onetap_activated_restart_note(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "One Tap kept active. Restart CS2 when convenient to load the updated .cfg.",
+        UiLanguage::RuRu => "One Tap оставлен активным. Перезапустите CS2 для загрузки обновлённого .cfg.",
+        UiLanguage::PtBr => "One Tap mantido ativo. Reinicie o CS2 quando puder para carregar o novo .cfg.",
+    }
+}
+
+pub fn clips_auto_encoder_label(lang: UiLanguage, gpu: &str, encoder: &str) -> String {
+    match lang {
+        UiLanguage::EnUs => format!("Auto-detected for {gpu}: {encoder}"),
+        UiLanguage::RuRu => format!("Автовыбор для {gpu}: {encoder}"),
+        UiLanguage::PtBr => format!("Detectado automaticamente para {gpu}: {encoder}"),
+    }
+}
+
+pub fn clips_capture_mode_ddagrab_fse_warning(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Note: DPI optimization forces Exclusive Fullscreen. With DXGI (ddagrab), use Fullscreen Windowed in CS2 if clips show only the desktop.",
+        UiLanguage::RuRu => "Примечание: оптимизация DPI включает эксклюзивный полный экран. Для DXGI (ddagrab) используйте «На весь экран в окне» в CS2.",
+        UiLanguage::PtBr => "Aviso: a otimização de DPI força Tela Cheia Exclusiva. Com DXGI (ddagrab), use 'Tela Cheia em Janela' no CS2 se o jogo não aparecer.",
+    }
+}
+
+pub fn clips_capture_mode_ddagrab_ok(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Capture mode: DXGI (ddagrab) • Full-Range sRGB (0–255) with safe reconnect.",
+        UiLanguage::RuRu => "Режим захвата: DXGI (ddagrab) • Full-Range sRGB (0–255) с автопереподключением.",
+        UiLanguage::PtBr => "Modo de captura: DXGI (ddagrab) • sRGB Full Range (0–255) com reconexão segura.",
     }
 }
 

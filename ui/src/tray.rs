@@ -166,6 +166,10 @@ where
             ui.global::<crate::CrosshairState>().set_cfg_dropdown_open(false);
             ui.set_show_sensitivity_view(false);
             ui.global::<crate::SensitivityState>().set_feedback_message("".into());
+            ui.set_show_clips_view(false);
+            ui.global::<crate::ClipsState>().set_pending_delete_file("".into());
+            ui.global::<crate::ClipsState>().set_feedback_message("".into());
+            ui.global::<crate::ClipsState>().set_show_restart_cs2_alert(false);
             ui.set_active_tab(tab_idx);
             let lang = ui.get_active_language();
             let localized_msg = match (tab_idx, lang.as_str()) {

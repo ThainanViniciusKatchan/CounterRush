@@ -1832,12 +1832,13 @@ fn run_main_window_matrix_for_locale(
             );
         }
 
-        // 6. Tab 2 (Configurar) — Baixando atualização + Share Toast visível
+        // 6. Tab 2 (Configurar) — Baixando atualização + Share Toast visível + Auto-record ON
         {
             let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
             ui.show().unwrap();
             ui.set_active_tab(2);
             ui.set_active_language(locale.into());
+            ui.global::<ClipsState>().set_auto_record_on_cs2_launch(true);
             ui.set_update_state(3);
             ui.set_update_available_version("0.28.1".into());
             ui.set_update_download_progress(0.62);
@@ -2152,6 +2153,159 @@ fn run_main_window_matrix_for_locale(
                 h,
                 ScenarioMeta {
                     name: &format!("{locale}@{w}x{h}/sensitivity_error_state"),
+                    win_w: w,
+                    win_h: h,
+                    has_shell: true,
+                    has_modal_or_overlay: false,
+                    allow_crosshair_swatches: false,
+                    expect_accent_cta_pixels: true,
+                }
+            );
+        }
+
+        // 10.2 ClipsView dentro do MainWindow (Biblioteca com clips + confirmação, Vazia, Captura & Regras)
+        {
+            let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
+            ui.show().unwrap();
+            ui.set_show_clips_view(true);
+            let c = ui.global::<ClipsState>();
+            c.set_active_subtab(0);
+            c.set_runtime_status(1);
+            c.set_runtime_status_label("GRAVANDO".into());
+            c.set_output_dir_text(r"C:\Users\Player\Videos\CounterRush\Clips".into());
+            c.set_library_summary_text("2 clip(s) • 48.5 MB".into());
+            c.set_pending_delete_file("clip_20261223_093000_de_inferno_1tap_deagle.mp4".into());
+            c.set_clips(ModelRc::new(VecModel::from(vec![
+                ClipItemRow {
+                    file_name: "clip_20261223_093000_de_inferno_1tap_deagle.mp4".into(),
+                    title: "de_inferno — 1-TAP".into(),
+                    map_label: "de_inferno".into(),
+                    reason_label: "1-TAP".into(),
+                    weapon_label: "Desert Eagle".into(),
+                    created_display: "23/12/2026 09:30".into(),
+                    size_display: "18.2 MB".into(),
+                },
+                ClipItemRow {
+                    file_name: "clip_20261220_101500_de_mirage_2k_hs_ak47.mp4".into(),
+                    title: "de_mirage — 2K HS".into(),
+                    map_label: "de_mirage".into(),
+                    reason_label: "2K HS".into(),
+                    weapon_label: "AK-47".into(),
+                    created_display: "20/12/2026 10:15".into(),
+                    size_display: "30.3 MB".into(),
+                },
+            ])));
+            check_scene!(
+                ui,
+                w,
+                h,
+                ScenarioMeta {
+                    name: &format!("{locale}@{w}x{h}/clips_library_with_items"),
+                    win_w: w,
+                    win_h: h,
+                    has_shell: true,
+                    has_modal_or_overlay: false,
+                    allow_crosshair_swatches: false,
+                    expect_accent_cta_pixels: true,
+                }
+            );
+        }
+
+        {
+            let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
+            ui.show().unwrap();
+            ui.set_show_clips_view(true);
+            let c = ui.global::<ClipsState>();
+            c.set_active_subtab(0);
+            c.set_runtime_status(0);
+            c.set_runtime_status_label("PARADO".into());
+            c.set_output_dir_text(r"C:\Users\Player\Videos\CounterRush\Clips".into());
+            c.set_library_summary_text("0 clip(s) • 0 B".into());
+            c.set_clips(ModelRc::new(VecModel::from(Vec::<ClipItemRow>::new())));
+            check_scene!(
+                ui,
+                w,
+                h,
+                ScenarioMeta {
+                    name: &format!("{locale}@{w}x{h}/clips_library_empty"),
+                    win_w: w,
+                    win_h: h,
+                    has_shell: true,
+                    has_modal_or_overlay: false,
+                    allow_crosshair_swatches: false,
+                    expect_accent_cta_pixels: true,
+                }
+            );
+        }
+
+        {
+            let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
+            ui.show().unwrap();
+            ui.set_show_clips_view(true);
+            let c = ui.global::<ClipsState>();
+            c.set_active_subtab(1);
+            c.set_runtime_status(0);
+            c.set_runtime_status_label("PARADO".into());
+            c.set_auto_record_on_cs2_launch(true);
+            c.set_show_restart_cs2_alert(true);
+            c.set_restart_cs2_alert_message(
+                "O CS2 está aberto. O jogo só carrega o gamestate_integration_counterrush.cfg na inicialização — reinicie o CS2 para o GSI funcionar."
+                    .into(),
+            );
+            c.set_min_kills(2);
+            c.set_headshot_only(true);
+            c.set_one_tap_only(true);
+            c.set_filter_all_weapons(true);
+            c.set_pre_kill_secs(15);
+            c.set_post_kill_secs(3);
+            c.set_multi_kill_window_secs(12);
+            c.set_window_summary_text("Clip ~18s • Buffer: 8 × 5s (40s)".into());
+            c.set_encoder_auto(true);
+            c.set_encoder_index(1);
+            c.set_detected_encoder_label("Detectado automaticamente para AMD Radeon RX 7600: h264_amf".into());
+            c.set_capture_mode_hint("Modo de captura: DXGI (ddagrab) • sRGB Full Range (0–255) com reconexão segura.".into());
+            c.set_output_dir_text(r"C:\Users\Player\Videos\CounterRush\Clips".into());
+            c.set_ffmpeg_path_text("ffmpeg".into());
+            c.set_ffmpeg_available(true);
+            c.set_ffmpeg_status_text("FFmpeg pronto: ffmpeg | ddagrab: OK | encoders: h264_amf".into());
+            c.set_rifle_weapons(ModelRc::new(VecModel::from(vec![
+                WeaponChipItem { id: "weapon_ak47".into(), label: "AK-47".into(), selected: true },
+                WeaponChipItem { id: "weapon_m4a1_silencer".into(), label: "M4A1-S".into(), selected: true },
+                WeaponChipItem { id: "weapon_m4a1".into(), label: "M4A4".into(), selected: true },
+                WeaponChipItem { id: "weapon_awp".into(), label: "AWP".into(), selected: true },
+                WeaponChipItem { id: "weapon_ssg08".into(), label: "SSG 08".into(), selected: true },
+                WeaponChipItem { id: "weapon_famas".into(), label: "FAMAS".into(), selected: true },
+            ])));
+            c.set_tactical_weapons(ModelRc::new(VecModel::from(vec![
+                WeaponChipItem { id: "weapon_galilar".into(), label: "Galil AR".into(), selected: true },
+                WeaponChipItem { id: "weapon_aug".into(), label: "AUG".into(), selected: true },
+                WeaponChipItem { id: "weapon_sg556".into(), label: "SG 553".into(), selected: true },
+                WeaponChipItem { id: "weapon_nova".into(), label: "Nova".into(), selected: true },
+                WeaponChipItem { id: "weapon_xm1014".into(), label: "XM1014".into(), selected: true },
+                WeaponChipItem { id: "weapon_knife".into(), label: "Faca".into(), selected: true },
+            ])));
+            c.set_pistol_weapons(ModelRc::new(VecModel::from(vec![
+                WeaponChipItem { id: "weapon_deagle".into(), label: "Desert Eagle".into(), selected: true },
+                WeaponChipItem { id: "weapon_usp_silencer".into(), label: "USP-S".into(), selected: true },
+                WeaponChipItem { id: "weapon_glock".into(), label: "Glock-18".into(), selected: true },
+                WeaponChipItem { id: "weapon_p250".into(), label: "P250".into(), selected: true },
+                WeaponChipItem { id: "weapon_fiveseven".into(), label: "Five-SeveN".into(), selected: true },
+                WeaponChipItem { id: "weapon_tec9".into(), label: "Tec-9".into(), selected: true },
+            ])));
+            c.set_extra_weapons(ModelRc::new(VecModel::from(vec![
+                WeaponChipItem { id: "weapon_cz75a".into(), label: "CZ75-Auto".into(), selected: true },
+                WeaponChipItem { id: "weapon_revolver".into(), label: "R8".into(), selected: true },
+                WeaponChipItem { id: "weapon_mp9".into(), label: "MP9".into(), selected: true },
+                WeaponChipItem { id: "weapon_mac10".into(), label: "MAC-10".into(), selected: true },
+                WeaponChipItem { id: "weapon_p90".into(), label: "P90".into(), selected: true },
+                WeaponChipItem { id: "weapon_ump45".into(), label: "UMP-45".into(), selected: true },
+            ])));
+            check_scene!(
+                ui,
+                w,
+                h,
+                ScenarioMeta {
+                    name: &format!("{locale}@{w}x{h}/clips_capture_rules"),
                     win_w: w,
                     win_h: h,
                     has_shell: true,

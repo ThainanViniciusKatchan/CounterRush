@@ -19,6 +19,8 @@ pub enum CoreError {
     Json(#[from] serde_json::Error),
     #[error("Erro no sistema de atualização: {0}")]
     Update(#[from] updater::UpdateError),
+    #[error("Erro no sistema de clips: {0}")]
+    Clip(#[from] clips::ClipError),
 }
 
 pub mod classifier;
@@ -29,6 +31,17 @@ pub use bind_catalog::{
     BindCategoryInfo, BindCommandEntry,
 };
 pub mod binds;
+pub mod clips;
+pub use clips::{
+    delete_saved_clip, detect_ffmpeg_path, format_bytes_human, install_gsi_cfg,
+    is_gsi_cfg_installed_and_current, normalize_weapon_id, preferred_encoder_order_for_gpu,
+    probe_ffmpeg_resolved, render_gsi_cfg, resolve_clips_config_path, resolve_effective_encoder,
+    scan_saved_clips, weapon_display_name, weapon_matches_filter, weapon_short_tag,
+    ClipCaptureService, ClipError, ClipLibraryItem, ClipLibrarySummary, ClipTriggerEvent,
+    ClipsConfig, ClipsRuntimeStatus, Cs2WeaponInfo, FfmpegCapabilities, GsiPayload, GsiTracker,
+    HardwareEncoder, KillEvent, MultiKillAggregator, RemuxReport, RingBuffer, WeaponCategory,
+    CS2_WEAPONS,
+};
 pub mod crosshair;
 pub mod sensitivity;
 pub use sensitivity::{

@@ -46,6 +46,9 @@ pub use memory::empty_standby_list;
 pub mod clipboard;
 pub use clipboard::set_clipboard_text;
 
+pub mod dialog;
+pub use dialog::{open_folder, open_folder_and_select_file, pick_folder_dialog};
+
 pub mod security;
 pub use security::{is_elevated, relaunch_as_admin};
 
@@ -55,9 +58,9 @@ pub use scheduler::{create_logon_task, delete_task, is_task_registered, DEFAULT_
 pub mod steam_monitor;
 pub use steam_monitor::{
     get_foreground_process_id, get_process_id_by_name, get_steam_running_app_id,
-    is_cs2_process_running_win32, is_pid_alive, is_steam_app_running_in_registry,
-    resolve_steam_install_path_from_registry, RegistryWatcher, SteamGameLaunchEvent,
-    SteamGameProcessLogWatcher,
+    has_visible_window_for_pid, is_cs2_process_running_win32, is_cs2_window_ready_win32,
+    is_pid_alive, is_steam_app_running_in_registry, resolve_steam_install_path_from_registry,
+    RegistryWatcher, SteamGameLaunchEvent, SteamGameProcessLogWatcher,
 };
 
 pub mod single_instance;
@@ -71,6 +74,9 @@ pub use updater::{
     build_msi_upgrade_powershell_script, is_installed_via_msi, resolve_post_msi_relaunch_exe,
     spawn_msi_upgrade_and_relaunch,
 };
+
+pub mod job_object;
+pub use job_object::{is_file_exclusively_unlocked, JobObjectGuard};
 
 pub mod power;
 pub use power::{

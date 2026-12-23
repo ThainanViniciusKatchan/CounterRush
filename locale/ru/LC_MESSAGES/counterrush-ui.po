@@ -1131,3 +1131,177 @@ msgstr "КОНВЕРТЕР ЧУВСТВИТЕЛЬНОСТИ"
 
 msgid "Converta sua sensibilidade do Valorant, Rainbow Six, CrossFire, PUBG ou Fortnite para manter o mesmo cm/360° no CS2."
 msgstr "Конвертируйте чувствительность из Valorant, Rainbow Six, CrossFire, PUBG или Fortnite с сохранением cm/360° в CS2."
+
+msgid "1 bala gasta + HS via munição GSI"
+msgstr "1 выстрел + HS через патроны GSI"
+
+msgid "1+ Kill"
+msgstr "1+ Убийство"
+
+msgid "ABRIR CLIPS"
+msgstr "ОТКРЫТЬ КЛИПЫ"
+
+msgid "ABRIR PASTA"
+msgstr "ОТКРЫТЬ ПАПКУ"
+
+msgid "Abrindo gravador de clips..."
+msgstr "Открытие записи клипов..."
+
+msgid "ANTES DA KILL"
+msgstr "ДО УБИЙСТВА"
+
+msgid "APÓS A KILL"
+msgstr "ПОСЛЕ УБИЙСТВА"
+
+msgid "ARMAS PERMITIDAS"
+msgstr "РАЗРЕШЁННОЕ ОРУЖИЕ"
+
+msgid "ATIVAR GRAVADOR"
+msgstr "ВКЛЮЧИТЬ ЗАПИСЬ"
+
+msgid "ATUALIZAR"
+msgstr "ОБНОВИТЬ"
+
+msgid "BIBLIOTECA"
+msgstr "БИБЛИОТЕКА"
+
+msgid "CAMINHO DO FFMPEG"
+msgstr "ПУТЬ К FFMPEG"
+
+msgid "CAPTURA & REGRAS"
+msgstr "ЗАПИСЬ И ПРАВИЛА"
+
+msgid "CONFIGURAR CAPTURA"
+msgstr "НАСТРОИТЬ ЗАПИСЬ"
+
+msgid "Configure as regras de captura, instale o arquivo GSI no CS2 e ative o gravador para salvar suas jogadas automaticamente."
+msgstr "Настройте правила захвата, установите файл GSI в CS2 и включите запись, чтобы автоматически сохранять лучшие моменты."
+
+msgid "CONFIRMAR"
+msgstr "ПОДТВЕРДИТЬ"
+
+msgid "Deseja excluir permanentemente o clip '{}'?"
+msgstr "Удалить клип '{}' без возможности восстановления?"
+
+msgid "ENCODER DE HARDWARE"
+msgstr "АППАРАТНЫЙ КОДИРОВЩИК"
+
+msgid "ESCOLHER PASTA"
+msgstr "ВЫБРАТЬ ПАПКУ"
+
+msgid "Ex: C:\\Users\\SeuUsuario\\Videos\\CounterRush\\Clips"
+msgstr "Напр.: C:\\Users\\User\\Videos\\CounterRush\\Clips"
+
+msgid "EXCLUIR"
+msgstr "УДАЛИТЬ"
+
+msgid "Gravador de Clips"
+msgstr "Запись клипов"
+
+msgid "GRAVADOR DE CLIPS"
+msgstr "ЗАПИСЬ КЛИПОВ"
+
+msgid "Grave jogadas automaticamente via GSI com filtros de kills, HS, One Tap, armas e tempo."
+msgstr "Автозапись моментов через GSI с фильтрами по убийствам, HS, One Tap, оружию и времени."
+
+msgid "Ignora kills no corpo"
+msgstr "Игнорирует убийства в тело"
+
+msgid "INSTALAR GSI NO CS2"
+msgstr "УСТАНОВИТЬ GSI В CS2"
+
+msgid "JANELA MULTI-KILL"
+msgstr "ОКНО МУЛЬТИ-КИЛЛА"
+
+msgid "Jogada (30s / 5s)"
+msgstr "Момент (30с / 5с)"
+
+msgid "MÍNIMO DE KILLS POR CLIP"
+msgstr "МИНИМУМ УБИЙСТВ НА КЛИП"
+
+msgid "Nativa"
+msgstr "Нативное"
+
+msgid "Nenhum clip encontrado nesta pasta."
+msgstr "В этой папке клипы не найдены."
+
+msgid "One Tap usa o consumo de munição da arma ativa (player_weapons.ammo_clip) no GSI. Reinstale o arquivo .cfg se já usava uma versão anterior."
+msgstr "One Tap определяется по расходу патронов активного оружия (player_weapons.ammo_clip) в GSI. Переустановите файл .cfg при обновлении."
+
+msgid "Padrão (15s / 3s)"
+msgstr "Стандарт (15с / 3с)"
+
+msgid "PARAR GRAVADOR"
+msgstr "ОСТАНОВИТЬ ЗАПИСЬ"
+
+msgid "PASTA"
+msgstr "ПАПКА"
+
+msgid "PASTA ONDE OS CLIPS SÃO SALVOS"
+msgstr "ПАПКА СОХРАНЕНИЯ КЛИПОВ"
+
+msgid "QUALIDADE, ENCODER E INTEGRAÇÃO"
+msgstr "КАЧЕСТВО, КОДИРОВЩИК И ИНТЕГРАЦИЯ"
+
+msgid "QUANDO CAPTURAR"
+msgstr "КОГДА ЗАПИСЫВАТЬ"
+
+msgid "Rápido (10s / 3s)"
+msgstr "Быстрый (10с / 3с)"
+
+msgid "REPRODUZIR"
+msgstr "СМОТРЕТЬ"
+
+msgid "RESOLUÇÃO"
+msgstr "РАЗРЕШЕНИЕ"
+
+msgid "Round (60s / 5s)"
+msgstr "Раунд (60с / 5с)"
+
+msgid "SALVAR CONFIGURAÇÕES"
+msgstr "СОХРАНИТЬ НАСТРОЙКИ"
+
+msgid "Somente Headshot (HS)"
+msgstr "Только в голову (HS)"
+
+msgid "Somente One Tap"
+msgstr "Только One Tap"
+
+msgid "TEMPO ANTES E PÓS-KILL"
+msgstr "ВРЕМЯ ДО И ПОСЛЕ УБИЙСТВА"
+
+msgid "Todas as armas"
+msgstr "Всё оружие"
+
+msgid "VERIFICAR FFMPEG"
+msgstr "ПРОВЕРИТЬ FFMPEG"
+
+msgid "1 bala gasta + HS (atualiza o .cfg automaticamente)"
+msgstr "1 выстрел + HS (автообновление .cfg)"
+
+msgid "Alterações salvas automaticamente"
+msgstr "Изменения сохраняются автоматически"
+
+msgid "ATIVAR ASSIM MESMO"
+msgstr "ВКЛЮЧИТЬ ВСЁ РАВНО"
+
+msgid "Ativar gravação automaticamente ao abrir o CS2"
+msgstr "Автоматически начинать запись при запуске CS2"
+
+msgid "Ativar o gravador de clips automaticamente sempre que o CS2 abrir e encerrar ao fechar o jogo."
+msgstr "Автоматически запускать запись клипов при открытии CS2 и останавливать при закрытии игры."
+
+msgid "AUTO"
+msgstr "АВТО"
+
+msgid "DESMARCAR"
+msgstr "СБРОСИТЬ"
+
+msgid "Gravar clips ao abrir o CS2"
+msgstr "Записывать клипы при запуске CS2"
+
+msgid "Inicia o gravador quando o CS2 abrir e encerra ao fechar o jogo"
+msgstr "Запускает запись при открытии CS2 и останавливает при закрытии игры"
+
+msgid "One Tap usa o consumo de munição da arma ativa (player_weapons.ammo_clip) no GSI. Ao ativar, o arquivo .cfg do CS2 é atualizado automaticamente."
+msgstr "One Tap использует расход патронов активного оружия (player_weapons.ammo_clip) из GSI. При включении файл .cfg CS2 обновляется автоматически."
