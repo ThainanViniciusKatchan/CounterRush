@@ -2011,7 +2011,7 @@ fn main() -> Result<(), slint::PlatformError> {
     main_window.set_optimize_on_steam_launch(effective_steam_auto);
 
     main_window.set_minimize_to_tray(app_settings.minimize_to_tray);
-    let clips_controller = clips::wire_clips_view(&main_window);
+    let clips_controller = clips::wire_clips_view(&main_window, initial_is_grid_view);
     let game_monitor = std::sync::Arc::new(counterrush_core::GameMonitorService::new());
     let tray_exit_monitor = std::sync::Arc::clone(&game_monitor);
     let tray_exit_epp = std::sync::Arc::clone(&epp_controller);
@@ -2566,11 +2566,13 @@ fn main() -> Result<(), slint::PlatformError> {
     let window_handle = main_window.as_weak();
     let settings_path_for_view = settings_path.clone();
     let binds_ctrl_for_view = binds_controller.clone();
+    let clips_ctrl_for_view = clips_controller.clone();
     main_window.on_content_view_mode_changed(move |grid_mode| {
         save_content_view_mode_setting(&settings_path_for_view, grid_mode);
         if let Some(ui) = window_handle.upgrade() {
             ui.set_content_is_grid_view(grid_mode);
             binds_ctrl_for_view.set_view_mode(&ui, grid_mode);
+            clips_ctrl_for_view.set_view_mode(&ui, grid_mode);
             let lang = i18n::UiLanguage::from_code(ui.get_active_language().as_str());
             ui.set_status_message(i18n::content_view_mode_changed_status(lang, grid_mode).into());
         }

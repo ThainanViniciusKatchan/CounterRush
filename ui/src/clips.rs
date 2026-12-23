@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -8,13 +9,13 @@ use counterrush_core::{
     delete_saved_clip, format_bytes_human, install_gsi_cfg, is_gsi_cfg_installed_and_current,
     normalize_weapon_id, probe_ffmpeg_resolved, resolve_clips_config_path,
     resolve_effective_encoder, scan_saved_clips, tweaks, windows_api, ClipCaptureService,
-    ClipsConfig, FfmpegCapabilities, HardwareEncoder, CS2_WEAPONS,
+    ClipLibraryItem, ClipsConfig, FfmpegCapabilities, HardwareEncoder, CS2_WEAPONS,
 };
 use counterrush_core::tweaks::Tweak;
 use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel, Weak};
 
 use crate::i18n::{self, UiLanguage};
-use crate::{ClipItemRow, ClipsState, MainWindow, WeaponChipItem};
+use crate::{ClipGridCell, ClipGridRow, ClipItemRow, ClipsState, MainWindow, WeaponChipItem};
 
 const AUTO_START_WINDOW_WAIT_MAX: Duration = Duration::from_secs(45);
 const AUTO_START_POST_WINDOW_STABILIZE: Duration = Duration::from_secs(6);
@@ -77,6 +78,53 @@ impl ServiceLifecycle {
     }
 }
 
+#[derive(Default)]
+struct LibrarySelectionState {
+    items: Vec<ClipLibraryItem>,
+    total_size_bytes: u64,
+    selected: HashSet<String>,
+}
+
+impl LibrarySelectionState {
+    fn replace_items(&mut self, items: Vec<ClipLibraryItem>, total_size_bytes: u64) {
+        self.items = items;
+        self.total_size_bytes = total_size_bytes;
+        let present: HashSet<&str> = self.items.iter().map(|i| i.file_name.as_str()).collect();
+        self.selected.retain(|name| present.contains(name.as_str()));
+    }
+
+    fn toggle(&mut self, file_name: &str) {
+        if !self.selected.remove(file_name)
+            && self.items.iter().any(|i| i.file_name == file_name)
+        {
+            self.selected.insert(file_name.to_string());
+        }
+    }
+
+    fn toggle_all(&mut self) {
+        if !self.items.is_empty() && self.selected.len() == self.items.len() {
+            self.selected.clear();
+        } else {
+            self.selected = self.items.iter().map(|i| i.file_name.clone()).collect();
+        }
+    }
+
+    fn clear_selection(&mut self) {
+        self.selected.clear();
+    }
+
+    fn selected_sorted(&self) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .items
+            .iter()
+            .filter(|i| self.selected.contains(&i.file_name))
+            .map(|i| i.file_name.clone())
+            .collect();
+        names.sort();
+        names
+    }
+}
+
 #[derive(Clone)]
 pub struct ClipsController {
     config: Arc<Mutex<ClipsConfig>>,
@@ -87,9 +135,17 @@ pub struct ClipsController {
     gsi_updated_while_cs2_running: Arc<AtomicBool>,
     weapon_manual_empty: Arc<AtomicBool>,
     last_caps: Arc<Mutex<Option<FfmpegCapabilities>>>,
+    library: Arc<Mutex<LibrarySelectionState>>,
 }
 
 impl ClipsController {
+    pub fn set_view_mode(&self, ui: &MainWindow, is_grid_view: bool) {
+        let st = ui.global::<ClipsState>();
+        if st.get_is_grid_view() != is_grid_view {
+            st.set_is_grid_view(is_grid_view);
+        }
+    }
+
     pub fn stop_service(&self) {
         self.auto_started.store(false, Ordering::SeqCst);
         self.auto_start_pending.store(false, Ordering::SeqCst);
@@ -106,7 +162,7 @@ impl ClipsController {
         let manual_empty = self.weapon_manual_empty.load(Ordering::SeqCst);
         if let Ok(cfg) = self.config.lock() {
             sync_config_to_ui(ui, &cfg, lang, manual_empty);
-            refresh_library_into_ui(ui, &cfg, lang);
+            refresh_library_into_ui(ui, &cfg, &self.library, lang);
             if let Ok(caps_guard) = self.last_caps.lock() {
                 if let Some(caps) = caps_guard.as_ref() {
                     sync_encoder_and_capture_hints(ui, &cfg, caps, lang);
@@ -134,7 +190,7 @@ impl ClipsController {
     pub fn refresh_library_ui(&self, ui: &MainWindow) {
         let lang = current_language(ui);
         if let Ok(cfg) = self.config.lock() {
-            refresh_library_into_ui(ui, &cfg, lang);
+            refresh_library_into_ui(ui, &cfg, &self.library, lang);
         }
     }
 
@@ -179,6 +235,7 @@ impl ClipsController {
             Arc::clone(&self.config),
             Arc::clone(&self.service),
             self.lifecycle.clone(),
+            Arc::clone(&self.library),
             Arc::clone(&self.auto_started),
             Arc::clone(&self.auto_start_pending),
             AUTO_START_POST_WINDOW_STABILIZE,
@@ -382,11 +439,36 @@ fn sync_config_to_ui(ui: &MainWindow, cfg: &ClipsConfig, lang: UiLanguage, manua
     sync_window_summary(ui, cfg, lang);
 }
 
-fn refresh_library_into_ui(ui: &MainWindow, cfg: &ClipsConfig, lang: UiLanguage) {
-    let summary = scan_saved_clips(&cfg.output_clips_dir);
-    let rows: Vec<ClipItemRow> = summary
+fn empty_grid_cell() -> ClipGridCell {
+    ClipGridCell {
+        present: false,
+        item: ClipItemRow::default(),
+    }
+}
+
+fn build_clip_grid_rows(rows: &[ClipItemRow]) -> Vec<ClipGridRow> {
+    let mut grid = Vec::with_capacity(rows.len().div_ceil(3));
+    for chunk in rows.chunks(3) {
+        let cell_at = |idx: usize| -> ClipGridCell {
+            chunk
+                .get(idx)
+                .cloned()
+                .map(|item| ClipGridCell { present: true, item })
+                .unwrap_or_else(empty_grid_cell)
+        };
+        grid.push(ClipGridRow {
+            cell_0: cell_at(0),
+            cell_1: cell_at(1),
+            cell_2: cell_at(2),
+        });
+    }
+    grid
+}
+
+fn sync_library_models(ui: &MainWindow, lib: &LibrarySelectionState, lang: UiLanguage) {
+    let rows: Vec<ClipItemRow> = lib
         .items
-        .into_iter()
+        .iter()
         .map(|item| {
             let title = if !item.map_name.is_empty() && !item.reason_label.is_empty() {
                 format!("{} — {}", item.map_name, item.reason_label)
@@ -394,23 +476,49 @@ fn refresh_library_into_ui(ui: &MainWindow, cfg: &ClipsConfig, lang: UiLanguage)
                 item.file_name.clone()
             };
             ClipItemRow {
-                file_name: item.file_name.into(),
+                file_name: item.file_name.clone().into(),
                 title: title.into(),
-                map_label: item.map_name.into(),
-                reason_label: item.reason_label.into(),
-                weapon_label: item.weapon_label.into(),
-                created_display: item.created_display.into(),
+                map_label: item.map_name.clone().into(),
+                reason_label: item.reason_label.clone().into(),
+                weapon_label: item.weapon_label.clone().into(),
+                created_display: item.created_display.clone().into(),
                 size_display: format_bytes_human(item.size_bytes).into(),
+                selected: lib.selected.contains(&item.file_name),
             }
         })
         .collect();
-    let count = rows.len();
+    let total = rows.len();
+    let selected_count = lib.selected.len();
+    let grid_rows = build_clip_grid_rows(&rows);
     let st = ui.global::<ClipsState>();
     st.set_clips(ModelRc::new(VecModel::from(rows)));
+    st.set_clip_grid_rows(ModelRc::new(VecModel::from(grid_rows)));
+    st.set_selected_count(selected_count as i32);
+    st.set_all_clips_selected(total > 0 && selected_count == total);
+    st.set_selection_summary_text(if selected_count > 0 {
+        i18n::clips_selection_summary(lang, selected_count, total).into()
+    } else {
+        "".into()
+    });
+    if st.get_pending_delete_count() > 0 {
+        st.set_pending_delete_count(selected_count as i32);
+    }
     st.set_library_summary_text(
-        i18n::clips_library_summary(lang, count, &format_bytes_human(summary.total_size_bytes))
-            .into(),
+        i18n::clips_library_summary(lang, total, &format_bytes_human(lib.total_size_bytes)).into(),
     );
+}
+
+fn refresh_library_into_ui(
+    ui: &MainWindow,
+    cfg: &ClipsConfig,
+    library: &Arc<Mutex<LibrarySelectionState>>,
+    lang: UiLanguage,
+) {
+    let summary = scan_saved_clips(&cfg.output_clips_dir);
+    if let Ok(mut lib) = library.lock() {
+        lib.replace_items(summary.items, summary.total_size_bytes);
+        sync_library_models(ui, &lib, lang);
+    }
 }
 
 fn show_feedback(ui: &MainWindow, timer: &Rc<Timer>, msg: String, is_error: bool) {
@@ -439,6 +547,7 @@ fn auto_save_config(
     service_slot: &Arc<Mutex<Option<Arc<ClipCaptureService>>>>,
     config_arc: &Arc<Mutex<ClipsConfig>>,
     lifecycle: &ServiceLifecycle,
+    library: &Arc<Mutex<LibrarySelectionState>>,
     timer: &Rc<Timer>,
     custom_message: Option<String>,
 ) {
@@ -453,7 +562,13 @@ fn auto_save_config(
     }
 
     if prev_cfg.output_clips_dir != new_cfg.output_clips_dir {
-        refresh_library_into_ui(ui, new_cfg, lang);
+        if let Ok(mut lib) = library.lock() {
+            lib.clear_selection();
+        }
+        let st = ui.global::<ClipsState>();
+        st.set_pending_delete_file("".into());
+        st.set_pending_delete_count(0);
+        refresh_library_into_ui(ui, new_cfg, library, lang);
     }
 
     let running_service = service_slot
@@ -473,6 +588,7 @@ fn auto_save_config(
                 Arc::clone(service_slot),
                 Arc::clone(config_arc),
                 lifecycle.clone(),
+                Arc::clone(library),
             );
         } else {
             svc.update_live_rules(new_cfg.clone());
@@ -493,6 +609,7 @@ fn schedule_auto_start_for_cs2(
     config_arc: Arc<Mutex<ClipsConfig>>,
     service_slot: Arc<Mutex<Option<Arc<ClipCaptureService>>>>,
     lifecycle: ServiceLifecycle,
+    library: Arc<Mutex<LibrarySelectionState>>,
     auto_started: Arc<AtomicBool>,
     auto_start_pending: Arc<AtomicBool>,
     stabilize_delay: Duration,
@@ -585,6 +702,7 @@ fn schedule_auto_start_for_cs2(
                 service_slot,
                 config_arc,
                 lifecycle,
+                library,
                 wait_gen,
             );
         })
@@ -602,6 +720,7 @@ fn spawn_ffmpeg_probe(
     config_path: PathBuf,
     service_slot: Arc<Mutex<Option<Arc<ClipCaptureService>>>>,
     lifecycle: ServiceLifecycle,
+    library: Arc<Mutex<LibrarySelectionState>>,
     auto_started: Arc<AtomicBool>,
     auto_start_pending: Arc<AtomicBool>,
     last_caps: Arc<Mutex<Option<FfmpegCapabilities>>>,
@@ -674,6 +793,7 @@ fn spawn_ffmpeg_probe(
                             Arc::clone(&service_slot),
                             Arc::clone(&config_arc),
                             lifecycle.clone(),
+                            Arc::clone(&library),
                         );
                     } else if start_if_enabled_after_probe {
                         if let Some(cfg) = updated_cfg {
@@ -690,6 +810,7 @@ fn spawn_ffmpeg_probe(
                                         Arc::clone(&service_slot),
                                         Arc::clone(&config_arc),
                                         lifecycle.clone(),
+                                        Arc::clone(&library),
                                     );
                                 } else if cfg.auto_record_on_cs2_launch
                                     && windows_api::is_cs2_process_running_win32().unwrap_or(false)
@@ -699,6 +820,7 @@ fn spawn_ffmpeg_probe(
                                         Arc::clone(&config_arc),
                                         Arc::clone(&service_slot),
                                         lifecycle.clone(),
+                                        Arc::clone(&library),
                                         Arc::clone(&auto_started),
                                         Arc::clone(&auto_start_pending),
                                         Duration::from_secs(2),
@@ -723,6 +845,7 @@ fn start_service_with_generation(
     service_slot: Arc<Mutex<Option<Arc<ClipCaptureService>>>>,
     config_arc: Arc<Mutex<ClipsConfig>>,
     lifecycle: ServiceLifecycle,
+    library: Arc<Mutex<LibrarySelectionState>>,
     expected_gen: u64,
 ) {
     let _op_guard = match lifecycle.op_lock.lock() {
@@ -761,6 +884,7 @@ fn start_service_with_generation(
 
     let weak_for_clip = weak.clone();
     let cfg_for_clip = Arc::clone(&config_arc);
+    let lib_for_clip = Arc::clone(&library);
     svc.set_on_clip(move |report| {
         let clip_name = report
             .output_path
@@ -770,10 +894,11 @@ fn start_service_with_generation(
         let reason = report.trigger_reason.clone();
         let elapsed = report.elapsed_ms;
         let cfg_snapshot = cfg_for_clip.lock().ok().map(|g| g.clone());
+        let lib_snapshot = Arc::clone(&lib_for_clip);
         post_ui(&weak_for_clip, move |ui| {
             let lang = current_language(ui);
             if let Some(cfg) = cfg_snapshot.as_ref() {
-                refresh_library_into_ui(ui, cfg, lang);
+                refresh_library_into_ui(ui, cfg, &lib_snapshot, lang);
             }
             let msg = i18n::clips_saved_toast(lang, &clip_name, &reason, elapsed);
             ui.set_status_message(msg.clone().into());
@@ -825,10 +950,11 @@ fn start_service_async(
     service_slot: Arc<Mutex<Option<Arc<ClipCaptureService>>>>,
     config_arc: Arc<Mutex<ClipsConfig>>,
     lifecycle: ServiceLifecycle,
+    library: Arc<Mutex<LibrarySelectionState>>,
 ) {
     let my_gen = lifecycle.bump();
     std::thread::spawn(move || {
-        start_service_with_generation(weak, cfg, service_slot, config_arc, lifecycle, my_gen);
+        start_service_with_generation(weak, cfg, service_slot, config_arc, lifecycle, library, my_gen);
     });
 }
 
@@ -877,7 +1003,7 @@ fn stop_service_async(
     });
 }
 
-pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
+pub fn wire_clips_view(main_window: &MainWindow, initial_is_grid_view: bool) -> ClipsController {
     let config_path = resolve_clips_config_path();
     let mut initial_cfg = ClipsConfig::load_or_create(&config_path).unwrap_or_default();
     let prev_weapons = initial_cfg.allowed_weapons.clone();
@@ -889,6 +1015,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
     let config_arc = Arc::new(Mutex::new(initial_cfg.clone()));
     let service_arc: Arc<Mutex<Option<Arc<ClipCaptureService>>>> = Arc::new(Mutex::new(None));
     let lifecycle = ServiceLifecycle::default();
+    let library = Arc::new(Mutex::new(LibrarySelectionState::default()));
     let auto_started = Arc::new(AtomicBool::new(false));
     let auto_start_pending = Arc::new(AtomicBool::new(false));
     let gsi_updated_while_cs2_running = Arc::new(AtomicBool::new(false));
@@ -902,8 +1029,11 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
     let ffmpeg_path_debounce = Rc::new(Timer::default());
 
     let lang = current_language(main_window);
+    main_window
+        .global::<ClipsState>()
+        .set_is_grid_view(initial_is_grid_view);
     sync_config_to_ui(main_window, &initial_cfg, lang, false);
-    refresh_library_into_ui(main_window, &initial_cfg, lang);
+    refresh_library_into_ui(main_window, &initial_cfg, &library, lang);
     main_window
         .global::<ClipsState>()
         .set_runtime_status_label(i18n::clips_status_label(lang, 0).into());
@@ -915,6 +1045,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         config_path.clone(),
         Arc::clone(&service_arc),
         lifecycle.clone(),
+        Arc::clone(&library),
         Arc::clone(&auto_started),
         Arc::clone(&auto_start_pending),
         Arc::clone(&last_caps),
@@ -929,6 +1060,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let auto_ref = Arc::clone(&auto_started);
         let pending_ref = Arc::clone(&auto_start_pending);
         let gsi_dirty = Arc::clone(&gsi_updated_while_cs2_running);
@@ -973,6 +1105,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                     Arc::clone(&svc_ref),
                     Arc::clone(&cfg_ref),
                     lc_ref.clone(),
+                    Arc::clone(&lib_ref),
                 );
             } else {
                 auto_ref.store(false, Ordering::SeqCst);
@@ -993,6 +1126,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let auto_ref = Arc::clone(&auto_started);
         let pending_ref = Arc::clone(&auto_start_pending);
         let path = config_path.clone();
@@ -1017,6 +1151,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                 &svc_ref,
                 &cfg_ref,
                 &lc_ref,
+                &lib_ref,
                 &timer,
                 Some(i18n::clips_auto_record_toggled(lang, enable).to_string()),
             );
@@ -1031,6 +1166,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                     Arc::clone(&cfg_ref),
                     Arc::clone(&svc_ref),
                     lc_ref.clone(),
+                    Arc::clone(&lib_ref),
                     Arc::clone(&auto_ref),
                     Arc::clone(&pending_ref),
                     stabilize,
@@ -1047,6 +1183,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let pending_action = Arc::clone(&pending_restart_action);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
@@ -1072,6 +1209,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                         &svc_ref,
                         &cfg_ref,
                         &lc_ref,
+                        &lib_ref,
                         &timer,
                         None,
                     );
@@ -1084,6 +1222,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let auto_ref = Arc::clone(&auto_started);
         let pending_ref = Arc::clone(&auto_start_pending);
         let pending_action = Arc::clone(&pending_restart_action);
@@ -1110,6 +1249,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                         Arc::clone(&svc_ref),
                         Arc::clone(&cfg_ref),
                         lc_ref.clone(),
+                        Arc::clone(&lib_ref),
                     );
                 }
                 Some(PendingRestartAction::EnableOneTap { .. }) | None => {
@@ -1128,10 +1268,11 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
     {
         let weak = main_window.as_weak();
         let cfg_ref = Arc::clone(&config_arc);
+        let lib_ref = Arc::clone(&library);
         st.on_refresh_library(move || {
             if let Some(ui) = weak.upgrade() {
                 if let Ok(cfg) = cfg_ref.lock() {
-                    refresh_library_into_ui(&ui, &cfg, current_language(&ui));
+                    refresh_library_into_ui(&ui, &cfg, &lib_ref, current_language(&ui));
                 }
             }
         });
@@ -1143,6 +1284,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
         let debounce = Rc::clone(&output_dir_debounce);
@@ -1155,6 +1297,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
             let cfg_d = Arc::clone(&cfg_ref);
             let svc_d = Arc::clone(&svc_ref);
             let lc_d = lc_ref.clone();
+            let lib_d = Arc::clone(&lib_ref);
             let path_d = path.clone();
             let timer_d = Rc::clone(&timer);
             debounce.start(
@@ -1179,6 +1322,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                             &svc_d,
                             &cfg_d,
                             &lc_d,
+                            &lib_d,
                             &timer_d,
                             None,
                         );
@@ -1194,6 +1338,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let path = config_path.clone();
         st.on_choose_output_folder(move || {
             let Some(ui) = weak.upgrade() else { return };
@@ -1204,6 +1349,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
             let cfg_bg = Arc::clone(&cfg_ref);
             let svc_bg = Arc::clone(&svc_ref);
             let lc_bg = lc_ref.clone();
+            let lib_bg = Arc::clone(&lib_ref);
             let path_bg = path.clone();
             std::thread::spawn(move || {
                 let picked = windows_api::pick_folder_dialog(initial_dir.as_deref(), &title);
@@ -1224,7 +1370,14 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                             st.set_feedback_is_error(false);
                             st.set_feedback_message(i18n::clips_folder_updated(lang).into());
                             if let Some((prev, next)) = pair {
-                                refresh_library_into_ui(ui, &next, lang);
+                                if prev.output_clips_dir != next.output_clips_dir {
+                                    if let Ok(mut lib) = lib_bg.lock() {
+                                        lib.clear_selection();
+                                    }
+                                    st.set_pending_delete_file("".into());
+                                    st.set_pending_delete_count(0);
+                                }
+                                refresh_library_into_ui(ui, &next, &lib_bg, lang);
                                 let running = svc_bg
                                     .lock()
                                     .ok()
@@ -1237,6 +1390,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                                         Arc::clone(&svc_bg),
                                         Arc::clone(&cfg_bg),
                                         lc_bg.clone(),
+                                        Arc::clone(&lib_bg),
                                     );
                                 }
                             }
@@ -1303,9 +1457,61 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
     }
     {
         let weak = main_window.as_weak();
+        let lib_ref = Arc::clone(&library);
+        st.on_toggle_clip_selected(move |file_name| {
+            let Some(ui) = weak.upgrade() else { return };
+            let lang = current_language(&ui);
+            if let Ok(mut lib) = lib_ref.lock() {
+                lib.toggle(file_name.as_str());
+                sync_library_models(&ui, &lib, lang);
+            }
+        });
+    }
+    {
+        let weak = main_window.as_weak();
+        let lib_ref = Arc::clone(&library);
+        st.on_toggle_select_all_clips(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let lang = current_language(&ui);
+            if let Ok(mut lib) = lib_ref.lock() {
+                lib.toggle_all();
+                sync_library_models(&ui, &lib, lang);
+            }
+        });
+    }
+    {
+        let weak = main_window.as_weak();
+        let lib_ref = Arc::clone(&library);
+        st.on_clear_clip_selection(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let lang = current_language(&ui);
+            ui.global::<ClipsState>().set_pending_delete_count(0);
+            if let Ok(mut lib) = lib_ref.lock() {
+                lib.clear_selection();
+                sync_library_models(&ui, &lib, lang);
+            }
+        });
+    }
+    {
+        let weak = main_window.as_weak();
+        let lib_ref = Arc::clone(&library);
+        st.on_request_delete_selected(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let count = lib_ref.lock().map(|lib| lib.selected.len()).unwrap_or(0);
+            if count > 0 {
+                let st = ui.global::<ClipsState>();
+                st.set_pending_delete_file("".into());
+                st.set_pending_delete_count(count as i32);
+            }
+        });
+    }
+    {
+        let weak = main_window.as_weak();
         st.on_request_delete_clip(move |file_name| {
             if let Some(ui) = weak.upgrade() {
-                ui.global::<ClipsState>().set_pending_delete_file(file_name);
+                let st = ui.global::<ClipsState>();
+                st.set_pending_delete_count(0);
+                st.set_pending_delete_file(file_name);
             }
         });
     }
@@ -1313,26 +1519,34 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let weak = main_window.as_weak();
         st.on_cancel_delete_clip(move || {
             if let Some(ui) = weak.upgrade() {
-                ui.global::<ClipsState>().set_pending_delete_file("".into());
+                let st = ui.global::<ClipsState>();
+                st.set_pending_delete_file("".into());
+                st.set_pending_delete_count(0);
             }
         });
     }
     {
         let weak = main_window.as_weak();
         let cfg_ref = Arc::clone(&config_arc);
+        let lib_ref = Arc::clone(&library);
         let timer = Rc::clone(&feedback_timer);
         st.on_confirm_delete_clip(move |file_name| {
             let Some(ui) = weak.upgrade() else { return };
             let lang = current_language(&ui);
-            ui.global::<ClipsState>().set_pending_delete_file("".into());
+            let st = ui.global::<ClipsState>();
+            st.set_pending_delete_file("".into());
+            st.set_pending_delete_count(0);
             let dir = cfg_ref
                 .lock()
                 .map(|g| g.output_clips_dir.clone())
                 .unwrap_or_default();
             match delete_saved_clip(&dir, file_name.as_str()) {
                 Ok(()) => {
+                    if let Ok(mut lib) = lib_ref.lock() {
+                        lib.selected.remove(file_name.as_str());
+                    }
                     if let Ok(cfg) = cfg_ref.lock() {
-                        refresh_library_into_ui(&ui, &cfg, lang);
+                        refresh_library_into_ui(&ui, &cfg, &lib_ref, lang);
                     }
                     show_feedback(&ui, &timer, i18n::clips_deleted_ok(lang).to_string(), false);
                 }
@@ -1342,6 +1556,58 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
             }
         });
     }
+    {
+        let weak = main_window.as_weak();
+        let cfg_ref = Arc::clone(&config_arc);
+        let lib_ref = Arc::clone(&library);
+        let timer = Rc::clone(&feedback_timer);
+        st.on_confirm_delete_selected(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let lang = current_language(&ui);
+            let st = ui.global::<ClipsState>();
+            st.set_pending_delete_file("".into());
+            st.set_pending_delete_count(0);
+            let targets = lib_ref
+                .lock()
+                .map(|lib| lib.selected_sorted())
+                .unwrap_or_default();
+            if targets.is_empty() {
+                return;
+            }
+            let dir = cfg_ref
+                .lock()
+                .map(|g| g.output_clips_dir.clone())
+                .unwrap_or_default();
+            let mut deleted = 0usize;
+            let mut failed = 0usize;
+            let mut deleted_names = Vec::new();
+            for name in targets {
+                match delete_saved_clip(&dir, &name) {
+                    Ok(()) => {
+                        deleted += 1;
+                        deleted_names.push(name);
+                    }
+                    Err(_) => {
+                        failed += 1;
+                    }
+                }
+            }
+            if let Ok(mut lib) = lib_ref.lock() {
+                for name in deleted_names {
+                    lib.selected.remove(&name);
+                }
+            }
+            if let Ok(cfg) = cfg_ref.lock() {
+                refresh_library_into_ui(&ui, &cfg, &lib_ref, lang);
+            }
+            show_feedback(
+                &ui,
+                &timer,
+                i18n::clips_deleted_many_result(lang, deleted, failed),
+                failed > 0 && deleted == 0,
+            );
+        });
+    }
 
     // Mínimo de kills (auto-save)
     {
@@ -1349,6 +1615,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
         st.on_min_kills_selected(move |k| {
@@ -1363,7 +1630,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                 Err(_) => return,
             };
             ui.global::<ClipsState>().set_min_kills(clamped as i32);
-            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &timer, None);
+            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &lib_ref, &timer, None);
         });
     }
 
@@ -1373,6 +1640,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
         st.on_headshot_only_toggled(move |val| {
@@ -1393,7 +1661,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
             if !val {
                 st.set_one_tap_only(false);
             }
-            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &timer, None);
+            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &lib_ref, &timer, None);
         });
     }
 
@@ -1403,6 +1671,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let gsi_dirty = Arc::clone(&gsi_updated_while_cs2_running);
         let pending_action = Arc::clone(&pending_restart_action);
         let path = config_path.clone();
@@ -1452,6 +1721,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                             &svc_ref,
                             &cfg_ref,
                             &lc_ref,
+                            &lib_ref,
                             &timer,
                             Some(i18n::clips_onetap_cfg_replaced_saved(lang).to_string()),
                         );
@@ -1465,13 +1735,14 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                             &svc_ref,
                             &cfg_ref,
                             &lc_ref,
+                            &lib_ref,
                             &timer,
                             Some(i18n::clips_onetap_cfg_replace_failed(lang, &err)),
                         );
                     }
                 }
             } else {
-                auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &timer, None);
+                auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &lib_ref, &timer, None);
             }
         });
     }
@@ -1482,6 +1753,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let manual_empty = Arc::clone(&weapon_manual_empty);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
@@ -1497,7 +1769,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                 Err(_) => return,
             };
             sync_weapon_groups(&ui, &next, false, current_language(&ui));
-            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &timer, None);
+            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &lib_ref, &timer, None);
         });
     }
 
@@ -1521,6 +1793,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let manual_empty = Arc::clone(&weapon_manual_empty);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
@@ -1554,7 +1827,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                 Err(_) => return,
             };
             sync_weapon_groups(&ui, &next, false, current_language(&ui));
-            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &timer, None);
+            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &lib_ref, &timer, None);
         });
     }
 
@@ -1564,6 +1837,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
         st.on_pre_kill_changed(move |val| {
@@ -1579,7 +1853,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
             };
             ui.global::<ClipsState>().set_pre_kill_secs(clamped as i32);
             sync_window_summary(&ui, &next, current_language(&ui));
-            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &timer, None);
+            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &lib_ref, &timer, None);
         });
     }
     {
@@ -1587,6 +1861,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
         st.on_post_kill_changed(move |val| {
@@ -1602,7 +1877,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
             };
             ui.global::<ClipsState>().set_post_kill_secs(clamped as i32);
             sync_window_summary(&ui, &next, current_language(&ui));
-            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &timer, None);
+            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &lib_ref, &timer, None);
         });
     }
     {
@@ -1610,6 +1885,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
         st.on_multi_kill_window_changed(move |val| {
@@ -1626,7 +1902,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
             ui.global::<ClipsState>()
                 .set_multi_kill_window_secs(clamped as i32);
             sync_window_summary(&ui, &next, current_language(&ui));
-            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &timer, None);
+            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &lib_ref, &timer, None);
         });
     }
 
@@ -1636,6 +1912,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let caps_ref = Arc::clone(&last_caps);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
@@ -1662,7 +1939,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
             if let Some(caps) = cached_caps.as_ref() {
                 sync_encoder_and_capture_hints(&ui, &next, caps, lang);
             }
-            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &timer, None);
+            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &lib_ref, &timer, None);
         });
     }
     {
@@ -1670,6 +1947,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let caps_ref = Arc::clone(&last_caps);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
@@ -1693,7 +1971,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                     sync_encoder_and_capture_hints(&ui, &next, caps, lang);
                 }
             }
-            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &timer, None);
+            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &lib_ref, &timer, None);
         });
     }
     {
@@ -1701,6 +1979,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
         st.on_resolution_selected(move |idx| {
@@ -1716,7 +1995,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                 Err(_) => return,
             };
             ui.global::<ClipsState>().set_resolution_index(idx);
-            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &timer, None);
+            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &lib_ref, &timer, None);
         });
     }
     {
@@ -1724,6 +2003,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
         st.on_fps_selected(move |fps| {
@@ -1738,7 +2018,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                 Err(_) => return,
             };
             ui.global::<ClipsState>().set_fps_value(clamped as i32);
-            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &timer, None);
+            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &lib_ref, &timer, None);
         });
     }
     {
@@ -1746,6 +2026,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
         st.on_bitrate_selected(move |kbps| {
@@ -1760,7 +2041,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                 Err(_) => return,
             };
             ui.global::<ClipsState>().set_bitrate_kbps(clamped as i32);
-            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &timer, None);
+            auto_save_config(&ui, &prev, &next, &path, &svc_ref, &cfg_ref, &lc_ref, &lib_ref, &timer, None);
         });
     }
     {
@@ -1768,6 +2049,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let path = config_path.clone();
         let timer = Rc::clone(&feedback_timer);
         let debounce = Rc::clone(&ffmpeg_path_debounce);
@@ -1780,6 +2062,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
             let cfg_d = Arc::clone(&cfg_ref);
             let svc_d = Arc::clone(&svc_ref);
             let lc_d = lc_ref.clone();
+            let lib_d = Arc::clone(&lib_ref);
             let path_d = path.clone();
             let timer_d = Rc::clone(&timer);
             debounce.start(
@@ -1804,6 +2087,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                             &svc_d,
                             &cfg_d,
                             &lc_d,
+                            &lib_d,
                             &timer_d,
                             None,
                         );
@@ -1817,6 +2101,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         let cfg_ref = Arc::clone(&config_arc);
         let svc_ref = Arc::clone(&service_arc);
         let lc_ref = lifecycle.clone();
+        let lib_ref = Arc::clone(&library);
         let auto_ref = Arc::clone(&auto_started);
         let pending_ref = Arc::clone(&auto_start_pending);
         let caps_ref = Arc::clone(&last_caps);
@@ -1833,6 +2118,7 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
                 path.clone(),
                 Arc::clone(&svc_ref),
                 lc_ref.clone(),
+                Arc::clone(&lib_ref),
                 Arc::clone(&auto_ref),
                 Arc::clone(&pending_ref),
                 Arc::clone(&caps_ref),
@@ -1888,12 +2174,93 @@ pub fn wire_clips_view(main_window: &MainWindow) -> ClipsController {
         gsi_updated_while_cs2_running,
         weapon_manual_empty,
         last_caps,
+        library,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sample_item(name: &str) -> ClipLibraryItem {
+        ClipLibraryItem {
+            path: PathBuf::from(name),
+            file_name: name.to_string(),
+            size_bytes: 1024,
+            modified_secs: 100,
+            map_name: "de_mirage".to_string(),
+            reason_label: "1-TAP".to_string(),
+            weapon_label: "AK-47".to_string(),
+            created_display: "23/12/2026 10:00".to_string(),
+        }
+    }
+
+    fn sample_row(name: &str, selected: bool) -> ClipItemRow {
+        ClipItemRow {
+            file_name: name.into(),
+            title: "de_mirage — 1-TAP".into(),
+            map_label: "de_mirage".into(),
+            reason_label: "1-TAP".into(),
+            weapon_label: "AK-47".into(),
+            created_display: "23/12/2026 10:00".into(),
+            size_display: "1 KB".into(),
+            selected,
+        }
+    }
+
+    #[test]
+    fn test_build_clip_grid_rows_chunks_by_three_with_empty_slots() {
+        let rows = vec![
+            sample_row("a.mp4", true),
+            sample_row("b.mp4", false),
+            sample_row("c.mp4", false),
+            sample_row("d.mp4", true),
+        ];
+        let grid = build_clip_grid_rows(&rows);
+        assert_eq!(grid.len(), 2);
+
+        assert!(grid[0].cell_0.present);
+        assert_eq!(grid[0].cell_0.item.file_name, "a.mp4");
+        assert!(grid[0].cell_0.item.selected);
+        assert!(grid[0].cell_1.present);
+        assert!(grid[0].cell_2.present);
+
+        assert!(grid[1].cell_0.present);
+        assert_eq!(grid[1].cell_0.item.file_name, "d.mp4");
+        assert!(!grid[1].cell_1.present);
+        assert!(!grid[1].cell_2.present);
+    }
+
+    #[test]
+    fn test_library_selection_state_toggle_select_all_clear_and_prune() {
+        let mut state = LibrarySelectionState::default();
+        state.replace_items(
+            vec![sample_item("a.mp4"), sample_item("b.mp4"), sample_item("c.mp4")],
+            3072,
+        );
+        state.toggle("b.mp4");
+        state.toggle("missing.mp4");
+        assert_eq!(state.selected_sorted(), vec!["b.mp4".to_string()]);
+
+        state.toggle_all();
+        assert_eq!(
+            state.selected_sorted(),
+            vec!["a.mp4".to_string(), "b.mp4".to_string(), "c.mp4".to_string()]
+        );
+
+        state.replace_items(vec![sample_item("a.mp4"), sample_item("c.mp4")], 2048);
+        assert_eq!(
+            state.selected_sorted(),
+            vec!["a.mp4".to_string(), "c.mp4".to_string()]
+        );
+
+        state.toggle_all();
+        assert!(state.selected_sorted().is_empty());
+
+        state.toggle("a.mp4");
+        state.clear_selection();
+        assert!(state.selected_sorted().is_empty());
+    }
 
     #[test]
     fn test_encoder_and_resolution_mapping_roundtrip() {

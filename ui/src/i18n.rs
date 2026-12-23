@@ -2648,6 +2648,25 @@ pub fn clips_deleted_ok(lang: UiLanguage) -> &'static str {
     }
 }
 
+pub fn clips_selection_summary(lang: UiLanguage, selected: usize, total: usize) -> String {
+    match lang {
+        UiLanguage::EnUs => format!("{selected} of {total} selected"),
+        UiLanguage::RuRu => format!("Выбрано {selected} из {total}"),
+        UiLanguage::PtBr => format!("{selected} de {total} selecionado(s)"),
+    }
+}
+
+pub fn clips_deleted_many_result(lang: UiLanguage, deleted: usize, failed: usize) -> String {
+    match (lang, failed) {
+        (UiLanguage::EnUs, 0) => format!("{deleted} clip(s) deleted."),
+        (UiLanguage::EnUs, f) => format!("{deleted} clip(s) deleted; {f} failed to delete."),
+        (UiLanguage::RuRu, 0) => format!("Удалено клипов: {deleted}."),
+        (UiLanguage::RuRu, f) => format!("Удалено клипов: {deleted}; ошибок удаления: {f}."),
+        (UiLanguage::PtBr, 0) => format!("{deleted} clip(s) excluído(s)."),
+        (UiLanguage::PtBr, f) => format!("{deleted} clip(s) excluído(s); falha ao excluir {f}."),
+    }
+}
+
 pub fn clips_gsi_installed(lang: UiLanguage, path: &str) -> String {
     match lang {
         UiLanguage::EnUs => format!("GSI file installed at: {path}"),

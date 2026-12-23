@@ -18,7 +18,7 @@ import { AppTray } from "components/tray.slint";
 import { BindsView, BindsState, BindCatalogRow, BindCategoryTab, BindGridCell } from "components/binds_view.slint";
 import { CrosshairView, CrosshairState } from "components/crosshair_view.slint";
 import { SensitivityView, SensitivityState } from "components/sensitivity_view.slint";
-import { ClipsView, ClipsState, ClipItemRow, WeaponChipItem } from "components/clips_view.slint";
+import { ClipsView, ClipsState, ClipItemRow, ClipGridCell, ClipGridRow, WeaponChipItem } from "components/clips_view.slint";
 import { UpdateActionButton } from "components/update_action_button.slint";
 
 export struct PresetModel {
@@ -31,7 +31,7 @@ export struct LanguageItem {
     display_name: string,
 }
 
-export { NewProfileData, AppTray, BindsState, BindCatalogRow, BindCategoryTab, BindGridCell, CrosshairState, SensitivityState, ClipsState, ClipItemRow, WeaponChipItem }
+export { NewProfileData, AppTray, BindsState, BindCatalogRow, BindCategoryTab, BindGridCell, CrosshairState, SensitivityState, ClipsState, ClipItemRow, ClipGridCell, ClipGridRow, WeaponChipItem }
 
 component LaunchArgsEditor inherits HorizontalLayout {
     in-out property <string> text: "";
@@ -1729,6 +1729,7 @@ export component MainWindow inherits Window {
                     }
                     view-mode-changed(grid-mode) => {
                         root.content-is-grid-view = grid-mode;
+                        ClipsState.is-grid-view = grid-mode;
                     }
                 }
 
@@ -3259,6 +3260,7 @@ export component MainWindow inherits Window {
                                                     if root.content-is-grid-view {
                                                         root.content-is-grid-view = false;
                                                         BindsState.is-grid-view = false;
+                                                        ClipsState.is-grid-view = false;
                                                         root.content-view-mode-changed(false);
                                                     }
                                                 }
@@ -3311,6 +3313,7 @@ export component MainWindow inherits Window {
                                                     if !root.content-is-grid-view {
                                                         root.content-is-grid-view = true;
                                                         BindsState.is-grid-view = true;
+                                                        ClipsState.is-grid-view = true;
                                                         root.content-view-mode-changed(true);
                                                     }
                                                 }
@@ -4415,6 +4418,7 @@ export component MainWindow inherits Window {
         }
         view-mode-changed(grid-mode) => {
             BindsState.is-grid-view = grid-mode;
+            ClipsState.is-grid-view = grid-mode;
             root.content-view-mode-changed(grid-mode);
         }
     }

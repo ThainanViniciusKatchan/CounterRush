@@ -1305,3 +1305,18 @@ msgstr "Запускает запись при открытии CS2 и оста�
 
 msgid "One Tap usa o consumo de munição da arma ativa (player_weapons.ammo_clip) no GSI. Ao ativar, o arquivo .cfg do CS2 é atualizado automaticamente."
 msgstr "One Tap использует расход патронов активного оружия (player_weapons.ammo_clip) из GSI. При включении файл .cfg CS2 обновляется автоматически."
+
+msgid "Deseja excluir permanentemente {} clip(s) selecionado(s)?"
+msgstr "Удалить навсегда выбранные клипы ({})?"
+
+msgid "EXCLUIR SELECIONADOS ({})"
+msgstr "УДАЛИТЬ ВЫБРАННЫЕ ({})"
+
+msgid "LIMPAR"
+msgstr "ОЧИСТИТЬ"
+
+msgid "Marque clips para excluir em lote"
+msgstr "Отметьте клипы для массового удаления"
+
+msgid "Selecionar todos"
+msgstr "Выбрать все"

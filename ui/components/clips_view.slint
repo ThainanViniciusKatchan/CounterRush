@@ -11,6 +11,18 @@ export struct ClipItemRow {
     weapon_label: string,
     created_display: string,
     size_display: string,
+    selected: bool,
+}
+
+export struct ClipGridCell {
+    present: bool,
+    item: ClipItemRow,
+}
+
+export struct ClipGridRow {
+    cell-0: ClipGridCell,
+    cell-1: ClipGridCell,
+    cell-2: ClipGridCell,
 }
 
 export struct WeaponChipItem {
@@ -29,8 +41,14 @@ export global ClipsState {
 
     in-out property <string> output-dir-text: "";
     in-out property <string> library-summary-text: "";
+    in-out property <bool> is-grid-view: false;
     in-out property <[ClipItemRow]> clips: [];
+    in-out property <[ClipGridRow]> clip-grid-rows: [];
+    in-out property <int> selected-count: 0;
+    in-out property <bool> all-clips-selected: false;
+    in-out property <string> selection-summary-text: "";
     in-out property <string> pending-delete-file: "";
+    in-out property <int> pending-delete-count: 0;
     in-out property <string> feedback-message: "";
     in-out property <bool> feedback-is-error: false;
 
@@ -73,9 +91,14 @@ export global ClipsState {
     callback output-dir-edited(string);
     callback play-clip(string);
     callback reveal-clip(string);
+    callback toggle-clip-selected(string);
+    callback toggle-select-all-clips();
+    callback clear-clip-selection();
     callback request-delete-clip(string);
+    callback request-delete-selected();
     callback cancel-delete-clip();
     callback confirm-delete-clip(string);
+    callback confirm-delete-selected();
 
     callback cancel-restart-cs2-alert();
     callback activate-anyway-restart-cs2-alert();
@@ -254,17 +277,127 @@ component TagBadge inherits Rectangle {
     }
 }
 
+component ClipCheckbox inherits Rectangle {
+    in property <bool> checked: false;
+    in property <string> label: "";
+    in property <color> unchecked-bg: CS2Theme.bg-canvas;
+    callback toggled();
+
+    height: 36px;
+    horizontal-stretch: 0;
+    min-width: root.label == "" ? 36px : check-layout.preferred-width;
+    preferred-width: root.label == "" ? 36px : check-layout.preferred-width;
+    background: transparent;
+
+    check-layout := HorizontalLayout {
+        spacing: CS2Theme.space-8;
+        alignment: root.label == "" ? center : start;
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 6px;
+                background: root.checked
+                    ? (check-touch.has-hover ? CS2Theme.accent-hover : CS2Theme.accent-primary)
+                    : (check-touch.has-hover ? CS2Theme.bg-elevated : root.unchecked-bg);
+                border-width: root.checked ? 0px : CS2Theme.border-thin;
+                border-color: check-touch.has-hover ? CS2Theme.accent-primary : CS2Theme.chart-secondary;
+                animate background { duration: 100ms; }
+                animate border-color { duration: 100ms; }
+
+                if root.checked : Path {
+                    width: 12px;
+                    height: 12px;
+                    x: 4px;
+                    y: 4px;
+                    viewbox-width: 12;
+                    viewbox-height: 12;
+                    stroke: CS2Theme.text-on-accent;
+                    stroke-width: 2.2px;
+                    commands: "M 2 6.2 L 4.8 9 L 10 3";
+                }
+            }
+        }
+
+        if root.label != "" : Text {
+            text: root.label;
+            font-size: CS2Theme.font-size-meta;
+            font-weight: 700;
+            color: root.checked || check-touch.has-hover ? CS2Theme.text-primary : CS2Theme.text-secondary;
+            vertical-alignment: center;
+        }
+    }
+
+    check-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.toggled();
+        }
+    }
+}
+
+component SolidIconButton inherits Rectangle {
+    in property <int> icon-kind: 0;
+    in property <color> base-bg: CS2Theme.bg-canvas;
+    in property <color> hover-bg: CS2Theme.bg-surface;
+    in property <color> icon-color: CS2Theme.text-primary;
+    in property <length> btn-size: 36px;
+    callback clicked();
+
+    width: root.btn-size;
+    height: root.btn-size;
+    horizontal-stretch: 0;
+    border-radius: CS2Theme.radius-control;
+    background: touch.has-hover ? root.hover-bg : root.base-bg;
+    animate background { duration: 100ms; }
+
+    if root.icon-kind == 0 : Path {
+        width: 15px;
+        height: 15px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.icon-color;
+        stroke-width: 1.6px;
+        commands: "M 1.5 4.5 L 1.5 12.5 C 1.5 13.1 1.9 13.5 2.5 13.5 L 13.5 13.5 C 14.1 13.5 14.5 13.1 14.5 12.5 L 14.5 5.5 C 14.5 4.9 14.1 4.5 13.5 4.5 L 7.8 4.5 L 6.2 2.5 L 2.5 2.5 C 1.9 2.5 1.5 2.9 1.5 3.5 Z";
+    }
+
+    if root.icon-kind == 1 : Image {
+        source: @image-url("../assets/icons/trash.svg");
+        width: 15px;
+        height: 15px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        colorize: root.icon-color;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
 component ClipRowCard inherits Rectangle {
     in property <ClipItemRow> item;
     callback play-clicked(string);
     callback reveal-clicked(string);
     callback delete-clicked(string);
+    callback toggle-selected(string);
 
     height: max(76px, row-layout.preferred-height);
-    background: row-touch.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-surface;
+    background: root.item.selected || row-touch.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-surface;
     border-radius: CS2Theme.radius-card;
     border-width: CS2Theme.border-thin;
-    border-color: row-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle;
+    border-color: root.item.selected
+        ? CS2Theme.accent-primary
+        : (row-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle);
     animate background { duration: 100ms; }
     animate border-color { duration: 100ms; }
 
@@ -281,11 +414,25 @@ component ClipRowCard inherits Rectangle {
         padding-top: CS2Theme.space-8;
         padding-bottom: CS2Theme.space-8;
         spacing: CS2Theme.space-16;
-        alignment: space-between;
 
         VerticalLayout {
             alignment: center;
             horizontal-stretch: 0;
+            width: 36px;
+
+            ClipCheckbox {
+                checked: root.item.selected;
+                unchecked-bg: root.item.selected || row-touch.has-hover ? CS2Theme.bg-surface : CS2Theme.bg-canvas;
+                toggled => {
+                    root.toggle-selected(root.item.file_name);
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            width: 68px;
 
             Rectangle {
                 width: 68px;
@@ -307,12 +454,10 @@ component ClipRowCard inherits Rectangle {
         VerticalLayout {
             horizontal-stretch: 1;
             min-width: 0px;
-            preferred-width: 0px;
             alignment: center;
             spacing: 6px;
 
             HorizontalLayout {
-                alignment: space-between;
                 spacing: CS2Theme.space-8;
 
                 Text {
@@ -353,7 +498,7 @@ component ClipRowCard inherits Rectangle {
 
                 if root.item.weapon_label != "" : TagBadge {
                     text: root.item.weapon_label;
-                    bg: CS2Theme.bg-elevated;
+                    bg: root.item.selected || row-touch.has-hover ? CS2Theme.bg-surface : CS2Theme.bg-elevated;
                     fg: CS2Theme.text-secondary;
                 }
             }
@@ -406,6 +551,165 @@ component ClipRowCard inherits Rectangle {
                     clicked => {
                         root.delete-clicked(root.item.file_name);
                     }
+                }
+            }
+        }
+    }
+}
+
+component ClipGridCard inherits Rectangle {
+    in property <ClipItemRow> item;
+    callback play-clicked(string);
+    callback reveal-clicked(string);
+    callback delete-clicked(string);
+    callback toggle-selected(string);
+
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    height: card-layout.preferred-height;
+    background: root.item.selected || card-touch.has-hover ? CS2Theme.bg-elevated : CS2Theme.bg-surface;
+    border-radius: CS2Theme.radius-card;
+    border-width: CS2Theme.border-thin;
+    border-color: root.item.selected
+        ? CS2Theme.accent-primary
+        : (card-touch.has-hover ? CS2Theme.chart-secondary : CS2Theme.border-subtle);
+    animate background { duration: 100ms; }
+    animate border-color { duration: 100ms; }
+
+    card-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.play-clicked(root.item.file_name);
+        }
+    }
+
+    card-layout := VerticalLayout {
+        padding: CS2Theme.space-16;
+        spacing: CS2Theme.space-8;
+
+        Rectangle {
+            height: 112px;
+            border-radius: CS2Theme.radius-control;
+            background: CS2Theme.bg-canvas;
+
+            Image {
+                source: @image-url("../assets/icons/play.svg");
+                width: 24px;
+                height: 24px;
+                colorize: card-touch.has-hover ? CS2Theme.accent-primary : CS2Theme.text-secondary;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+            }
+
+            VerticalLayout {
+                width: 100%;
+                height: 100%;
+                padding: 6px;
+                alignment: start;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    spacing: CS2Theme.space-8;
+
+                    ClipCheckbox {
+                        checked: root.item.selected;
+                        unchecked-bg: CS2Theme.bg-surface;
+                        toggled => {
+                            root.toggle-selected(root.item.file_name);
+                        }
+                    }
+
+                    if root.item.reason_label != "" : VerticalLayout {
+                        alignment: center;
+                        TagBadge {
+                            text: root.item.reason_label;
+                            bg: CS2Theme.accent-primary;
+                            fg: CS2Theme.text-on-accent;
+                        }
+                    }
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 4px;
+
+            Text {
+                text: root.item.title;
+                font-size: CS2Theme.font-size-body;
+                font-weight: 700;
+                color: CS2Theme.text-primary;
+                overflow: elide;
+            }
+
+            Text {
+                text: root.item.created_display + " • " + root.item.size_display;
+                font-size: CS2Theme.font-size-meta;
+                font-weight: 600;
+                color: CS2Theme.text-muted;
+                overflow: elide;
+            }
+        }
+
+        HorizontalLayout {
+            height: 22px;
+            spacing: 6px;
+            alignment: start;
+
+            if root.item.map_label != "" : TagBadge {
+                text: root.item.map_label;
+                bg: CS2Theme.bg-canvas;
+                fg: CS2Theme.text-primary;
+            }
+
+            if root.item.weapon_label != "" : TagBadge {
+                text: root.item.weapon_label;
+                bg: root.item.selected || card-touch.has-hover ? CS2Theme.bg-surface : CS2Theme.bg-elevated;
+                fg: CS2Theme.text-secondary;
+            }
+        }
+
+        Rectangle {
+            height: 4px;
+            background: transparent;
+        }
+
+        HorizontalLayout {
+            spacing: CS2Theme.space-8;
+
+            SolidActionButton {
+                label: @tr("REPRODUZIR");
+                base-bg: CS2Theme.accent-primary;
+                hover-bg: CS2Theme.accent-hover;
+                label-color: CS2Theme.text-on-accent;
+                btn-height: 36px;
+                pad-x: CS2Theme.space-8;
+                stretch: true;
+                clicked => {
+                    root.play-clicked(root.item.file_name);
+                }
+            }
+
+            SolidIconButton {
+                icon-kind: 0;
+                base-bg: CS2Theme.bg-canvas;
+                hover-bg: CS2Theme.bg-surface;
+                icon-color: CS2Theme.text-primary;
+                btn-size: 36px;
+                clicked => {
+                    root.reveal-clicked(root.item.file_name);
+                }
+            }
+
+            SolidIconButton {
+                icon-kind: 1;
+                base-bg: CS2Theme.status-danger;
+                hover-bg: CS2Theme.status-danger;
+                icon-color: CS2Theme.text-on-accent;
+                btn-size: 36px;
+                clicked => {
+                    root.delete-clicked(root.item.file_name);
                 }
             }
         }
@@ -874,7 +1178,58 @@ export component ClipsView inherits Rectangle {
                     }
                 }
 
-                if ClipsState.active-subtab == 0 && ClipsState.pending-delete-file != "" : Rectangle {
+                if ClipsState.active-subtab == 0 && ClipsState.pending-delete-count > 0 : Rectangle {
+                    border-radius: CS2Theme.radius-control;
+                    background: CS2Theme.status-danger;
+
+                    HorizontalLayout {
+                        padding-left: CS2Theme.space-16;
+                        padding-right: CS2Theme.space-16;
+                        padding-top: CS2Theme.space-8;
+                        padding-bottom: CS2Theme.space-8;
+                        spacing: CS2Theme.space-16;
+                        alignment: space-between;
+
+                        Text {
+                            text: @tr("Deseja excluir permanentemente {} clip(s) selecionado(s)?", ClipsState.pending-delete-count);
+                            font-size: CS2Theme.font-size-body;
+                            font-weight: 800;
+                            color: CS2Theme.text-on-accent;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                        }
+
+                        HorizontalLayout {
+                            spacing: CS2Theme.space-8;
+                            alignment: end;
+
+                            SolidActionButton {
+                                label: @tr("CANCELAR");
+                                base-bg: CS2Theme.bg-elevated;
+                                hover-bg: CS2Theme.bg-canvas;
+                                label-color: CS2Theme.text-primary;
+                                btn-height: 36px;
+                                clicked => {
+                                    ClipsState.cancel-delete-clip();
+                                }
+                            }
+
+                            SolidActionButton {
+                                label: @tr("CONFIRMAR");
+                                base-bg: CS2Theme.bg-canvas;
+                                hover-bg: CS2Theme.bg-surface;
+                                label-color: CS2Theme.text-primary;
+                                btn-height: 36px;
+                                clicked => {
+                                    ClipsState.confirm-delete-selected();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if ClipsState.active-subtab == 0 && ClipsState.pending-delete-count == 0 && ClipsState.pending-delete-file != "" : Rectangle {
                     border-radius: CS2Theme.radius-control;
                     background: CS2Theme.status-danger;
 
@@ -977,7 +1332,74 @@ export component ClipsView inherits Rectangle {
                         }
                     }
 
-                    if ClipsState.clips.length > 0 : VerticalLayout {
+                    if ClipsState.clips.length > 0 : Rectangle {
+                        background: CS2Theme.bg-surface;
+                        border-radius: CS2Theme.radius-card;
+                        border-width: CS2Theme.border-thin;
+                        border-color: ClipsState.selected-count > 0 ? CS2Theme.accent-primary : CS2Theme.border-subtle;
+                        animate border-color { duration: 100ms; }
+
+                        HorizontalLayout {
+                            padding-left: CS2Theme.space-16;
+                            padding-right: CS2Theme.space-16;
+                            padding-top: CS2Theme.space-8;
+                            padding-bottom: CS2Theme.space-8;
+                            spacing: CS2Theme.space-16;
+                            alignment: space-between;
+
+                            VerticalLayout {
+                                alignment: center;
+                                ClipCheckbox {
+                                    checked: ClipsState.all-clips-selected;
+                                    label: ClipsState.selected-count > 0
+                                        ? ClipsState.selection-summary-text
+                                        : @tr("Selecionar todos");
+                                    toggled => {
+                                        ClipsState.toggle-select-all-clips();
+                                    }
+                                }
+                            }
+
+                            if ClipsState.selected-count == 0 : Text {
+                                text: @tr("Marque clips para excluir em lote");
+                                font-size: CS2Theme.font-size-meta;
+                                font-weight: 600;
+                                color: CS2Theme.text-muted;
+                                vertical-alignment: center;
+                            }
+
+                            if ClipsState.selected-count > 0 : HorizontalLayout {
+                                spacing: CS2Theme.space-8;
+                                alignment: end;
+
+                                SolidActionButton {
+                                    label: @tr("LIMPAR");
+                                    base-bg: CS2Theme.bg-elevated;
+                                    hover-bg: CS2Theme.bg-canvas;
+                                    label-color: CS2Theme.text-primary;
+                                    btn-height: 36px;
+                                    pad-x: CS2Theme.space-8;
+                                    clicked => {
+                                        ClipsState.clear-clip-selection();
+                                    }
+                                }
+
+                                SolidActionButton {
+                                    label: @tr("EXCLUIR SELECIONADOS ({})", ClipsState.selected-count);
+                                    base-bg: CS2Theme.status-danger;
+                                    hover-bg: CS2Theme.status-danger;
+                                    label-color: CS2Theme.text-on-accent;
+                                    btn-height: 36px;
+                                    pad-x: CS2Theme.space-16;
+                                    clicked => {
+                                        ClipsState.request-delete-selected();
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if ClipsState.clips.length > 0 && !ClipsState.is-grid-view : VerticalLayout {
                         spacing: CS2Theme.space-8;
 
                         for clip_row in ClipsState.clips : ClipRowCard {
@@ -990,6 +1412,59 @@ export component ClipsView inherits Rectangle {
                             }
                             delete-clicked(name) => {
                                 ClipsState.request-delete-clip(name);
+                            }
+                            toggle-selected(name) => {
+                                ClipsState.toggle-clip-selected(name);
+                            }
+                        }
+                    }
+
+                    if ClipsState.clips.length > 0 && ClipsState.is-grid-view : VerticalLayout {
+                        spacing: CS2Theme.space-16;
+
+                        for grid_row in ClipsState.clip-grid-rows : HorizontalLayout {
+                            spacing: CS2Theme.space-16;
+
+                            if grid_row.cell-0.present : ClipGridCard {
+                                item: grid_row.cell-0.item;
+                                play-clicked(name) => { ClipsState.play-clip(name); }
+                                reveal-clicked(name) => { ClipsState.reveal-clip(name); }
+                                delete-clicked(name) => { ClipsState.request-delete-clip(name); }
+                                toggle-selected(name) => { ClipsState.toggle-clip-selected(name); }
+                            }
+                            if !grid_row.cell-0.present : Rectangle {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                preferred-width: 0px;
+                                background: transparent;
+                            }
+
+                            if grid_row.cell-1.present : ClipGridCard {
+                                item: grid_row.cell-1.item;
+                                play-clicked(name) => { ClipsState.play-clip(name); }
+                                reveal-clicked(name) => { ClipsState.reveal-clip(name); }
+                                delete-clicked(name) => { ClipsState.request-delete-clip(name); }
+                                toggle-selected(name) => { ClipsState.toggle-clip-selected(name); }
+                            }
+                            if !grid_row.cell-1.present : Rectangle {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                preferred-width: 0px;
+                                background: transparent;
+                            }
+
+                            if grid_row.cell-2.present : ClipGridCard {
+                                item: grid_row.cell-2.item;
+                                play-clicked(name) => { ClipsState.play-clip(name); }
+                                reveal-clicked(name) => { ClipsState.reveal-clip(name); }
+                                delete-clicked(name) => { ClipsState.request-delete-clip(name); }
+                                toggle-selected(name) => { ClipsState.toggle-clip-selected(name); }
+                            }
+                            if !grid_row.cell-2.present : Rectangle {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                preferred-width: 0px;
+                                background: transparent;
                             }
                         }
                     }

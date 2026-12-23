@@ -2163,17 +2163,23 @@ fn run_main_window_matrix_for_locale(
             );
         }
 
-        // 10.2 ClipsView dentro do MainWindow (Biblioteca com clips + confirmação, Vazia, Captura & Regras)
+        // 10.2 ClipsView dentro do MainWindow (Biblioteca Lista/Grade com seleção + confirmação, Vazia, Captura & Regras)
         {
             let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
             ui.show().unwrap();
             ui.set_show_clips_view(true);
+            ui.set_content_is_grid_view(false);
             let c = ui.global::<ClipsState>();
             c.set_active_subtab(0);
+            c.set_is_grid_view(false);
             c.set_runtime_status(1);
             c.set_runtime_status_label("GRAVANDO".into());
             c.set_output_dir_text(r"C:\Users\Player\Videos\CounterRush\Clips".into());
             c.set_library_summary_text("2 clip(s) • 48.5 MB".into());
+            c.set_selected_count(1);
+            c.set_all_clips_selected(false);
+            c.set_selection_summary_text("1 de 2 selecionado(s)".into());
+            c.set_pending_delete_count(0);
             c.set_pending_delete_file("clip_20261223_093000_de_inferno_1tap_deagle.mp4".into());
             c.set_clips(ModelRc::new(VecModel::from(vec![
                 ClipItemRow {
@@ -2184,6 +2190,7 @@ fn run_main_window_matrix_for_locale(
                     weapon_label: "Desert Eagle".into(),
                     created_display: "23/12/2026 09:30".into(),
                     size_display: "18.2 MB".into(),
+                    selected: true,
                 },
                 ClipItemRow {
                     file_name: "clip_20261220_101500_de_mirage_2k_hs_ak47.mp4".into(),
@@ -2193,6 +2200,7 @@ fn run_main_window_matrix_for_locale(
                     weapon_label: "AK-47".into(),
                     created_display: "20/12/2026 10:15".into(),
                     size_display: "30.3 MB".into(),
+                    selected: false,
                 },
             ])));
             check_scene!(
@@ -2201,6 +2209,113 @@ fn run_main_window_matrix_for_locale(
                 h,
                 ScenarioMeta {
                     name: &format!("{locale}@{w}x{h}/clips_library_with_items"),
+                    win_w: w,
+                    win_h: h,
+                    has_shell: true,
+                    has_modal_or_overlay: false,
+                    allow_crosshair_swatches: false,
+                    expect_accent_cta_pixels: true,
+                }
+            );
+        }
+
+        {
+            let sample_clips = vec![
+                ClipItemRow {
+                    file_name: "clip_20261223_093000_de_inferno_1tap_deagle.mp4".into(),
+                    title: "de_inferno — 1-TAP".into(),
+                    map_label: "de_inferno".into(),
+                    reason_label: "1-TAP".into(),
+                    weapon_label: "Desert Eagle".into(),
+                    created_display: "23/12/2026 09:30".into(),
+                    size_display: "18.2 MB".into(),
+                    selected: true,
+                },
+                ClipItemRow {
+                    file_name: "clip_20261220_101500_de_mirage_2k_hs_ak47.mp4".into(),
+                    title: "de_mirage — 2K HS".into(),
+                    map_label: "de_mirage".into(),
+                    reason_label: "2K HS".into(),
+                    weapon_label: "AK-47".into(),
+                    created_display: "20/12/2026 10:15".into(),
+                    size_display: "30.3 MB".into(),
+                    selected: false,
+                },
+                ClipItemRow {
+                    file_name: "clip_20261219_211000_de_dust2_3k_awp.mp4".into(),
+                    title: "de_dust2 — 3K".into(),
+                    map_label: "de_dust2".into(),
+                    reason_label: "3K".into(),
+                    weapon_label: "AWP".into(),
+                    created_display: "19/12/2026 21:10".into(),
+                    size_display: "41.0 MB".into(),
+                    selected: true,
+                },
+                ClipItemRow {
+                    file_name: "clip_20261218_184500_de_ancient_ace_m4a1s.mp4".into(),
+                    title: "de_ancient — ACE".into(),
+                    map_label: "de_ancient".into(),
+                    reason_label: "ACE".into(),
+                    weapon_label: "M4A1-S".into(),
+                    created_display: "18/12/2026 18:45".into(),
+                    size_display: "52.4 MB".into(),
+                    selected: false,
+                },
+            ];
+            let grid_rows = vec![
+                ClipGridRow {
+                    cell_0: ClipGridCell {
+                        present: true,
+                        item: sample_clips[0].clone(),
+                    },
+                    cell_1: ClipGridCell {
+                        present: true,
+                        item: sample_clips[1].clone(),
+                    },
+                    cell_2: ClipGridCell {
+                        present: true,
+                        item: sample_clips[2].clone(),
+                    },
+                },
+                ClipGridRow {
+                    cell_0: ClipGridCell {
+                        present: true,
+                        item: sample_clips[3].clone(),
+                    },
+                    cell_1: ClipGridCell {
+                        present: false,
+                        item: ClipItemRow::default(),
+                    },
+                    cell_2: ClipGridCell {
+                        present: false,
+                        item: ClipItemRow::default(),
+                    },
+                },
+            ];
+            let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
+            ui.show().unwrap();
+            ui.set_show_clips_view(true);
+            ui.set_content_is_grid_view(true);
+            let c = ui.global::<ClipsState>();
+            c.set_active_subtab(0);
+            c.set_is_grid_view(true);
+            c.set_runtime_status(1);
+            c.set_runtime_status_label("GRAVANDO".into());
+            c.set_output_dir_text(r"C:\Users\Player\Videos\CounterRush\Clips".into());
+            c.set_library_summary_text("4 clip(s) • 141.9 MB".into());
+            c.set_selected_count(2);
+            c.set_all_clips_selected(false);
+            c.set_selection_summary_text("2 de 4 selecionado(s)".into());
+            c.set_pending_delete_file("".into());
+            c.set_pending_delete_count(2);
+            c.set_clips(ModelRc::new(VecModel::from(sample_clips)));
+            c.set_clip_grid_rows(ModelRc::new(VecModel::from(grid_rows)));
+            check_scene!(
+                ui,
+                w,
+                h,
+                ScenarioMeta {
+                    name: &format!("{locale}@{w}x{h}/clips_library_grid_bulk_delete"),
                     win_w: w,
                     win_h: h,
                     has_shell: true,
