@@ -21,9 +21,10 @@ pub use library::{
     delete_saved_clip, format_bytes_human, scan_saved_clips, ClipLibraryItem, ClipLibrarySummary,
 };
 pub use recorder::{
-    build_capture_args, build_capture_args_for_caps, build_ddagrab_spec, detect_ffmpeg_path,
-    preferred_encoder_order_for_gpu, probe_ffmpeg, probe_ffmpeg_cached, probe_ffmpeg_resolved,
-    resolve_effective_encoder, validate_capture_environment, FfmpegCapabilities, FfmpegRecorder,
+    build_capture_args, build_capture_args_for_caps, build_capture_args_with_audio,
+    build_ddagrab_spec, detect_ffmpeg_path, preferred_encoder_order_for_gpu, probe_ffmpeg,
+    probe_ffmpeg_cached, probe_ffmpeg_resolved, resolve_effective_encoder,
+    validate_capture_environment, AudioInputSpec, FfmpegCapabilities, FfmpegRecorder,
 };
 pub use remuxer::{
     build_output_filename, build_remux_args, format_concat_list, format_remux_log, ClipRemuxer,

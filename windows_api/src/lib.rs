@@ -75,6 +75,9 @@ pub use updater::{
     spawn_msi_upgrade_and_relaunch,
 };
 
+pub mod audio_loopback;
+pub use audio_loopback::{AudioLoopbackInfo, AudioLoopbackPipe};
+
 pub mod job_object;
 pub use job_object::{is_file_exclusively_unlocked, JobObjectGuard};
 

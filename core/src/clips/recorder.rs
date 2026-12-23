@@ -8,7 +8,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use config::{ClipsConfig, HardwareEncoder};
-use windows_api::JobObjectGuard;
+use windows_api::{AudioLoopbackPipe, JobObjectGuard};
 
 use crate::clips::ring_buffer::parse_segment_index;
 use crate::clips::ClipError;
@@ -21,6 +21,50 @@ const SUPERVISOR_POLL_INTERVAL: Duration = Duration::from_millis(250);
 const RECONNECT_INITIAL_BACKOFF: Duration = Duration::from_millis(1800);
 const RECONNECT_MAX_BACKOFF: Duration = Duration::from_millis(4000);
 const STABLE_UPTIME_RESET: Duration = Duration::from_secs(8);
+const VIDEO_FAIL_RESTART_GRACE: Duration = Duration::from_millis(600);
+
+const FATAL_VIDEO_STDERR_PATTERNS: [&str; 5] = [
+    "acquirenextframe failed",
+    "dxgi_error_access_lost",
+    "error during demuxing",
+    "eof timestamp not reliable",
+    "failed to acquire next frame",
+];
+
+pub(crate) fn is_fatal_video_stderr_line(line: &str) -> bool {
+    let lower = line.to_ascii_lowercase();
+    FATAL_VIDEO_STDERR_PATTERNS
+        .iter()
+        .any(|pattern| lower.contains(pattern))
+}
+
+fn latest_segment_signature(dir: &Path) -> Option<(u32, u64)> {
+    let entries = std::fs::read_dir(dir).ok()?;
+    let mut best: Option<(u32, u64)> = None;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let name = entry.file_name();
+        let Some(idx) = parse_segment_index(&name.to_string_lossy()) else {
+            continue;
+        };
+        let modified_ms = entry
+            .metadata()
+            .ok()
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        match best {
+            Some((_, best_ms)) if modified_ms < best_ms => {}
+            Some((best_idx, best_ms)) if modified_ms == best_ms && idx <= best_idx => {}
+            _ => best = Some((idx, modified_ms)),
+        }
+    }
+    best
+}
 
 const FULL_SRGB_COLOR_FLAGS: [&str; 8] = [
     "-color_range",
@@ -38,6 +82,13 @@ static PROBE_CACHE: OnceLock<Mutex<HashMap<String, (String, FfmpegCapabilities)>
 
 fn probe_cache() -> &'static Mutex<HashMap<String, (String, FfmpegCapabilities)>> {
     PROBE_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioInputSpec {
+    pub pipe_path: String,
+    pub sample_rate: u32,
+    pub channels: u16,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -421,6 +472,15 @@ pub fn build_capture_args_for_caps(
     encoder: HardwareEncoder,
     caps: &FfmpegCapabilities,
 ) -> Vec<String> {
+    build_capture_args_with_audio(config, encoder, caps, None)
+}
+
+pub fn build_capture_args_with_audio(
+    config: &ClipsConfig,
+    encoder: HardwareEncoder,
+    caps: &FfmpegCapabilities,
+    audio: Option<&AudioInputSpec>,
+) -> Vec<String> {
     let ddagrab = build_ddagrab_spec(config);
     let bitrate = format!("{}k", config.bitrate_kbps);
     let bufsize = format!("{}k", config.bitrate_kbps.saturating_mul(2));
@@ -440,6 +500,22 @@ pub fn build_capture_args_for_caps(
         "-loglevel".to_string(),
         "warning".to_string(),
     ];
+    if audio.is_some() {
+        args.push("-xerror".to_string());
+    }
+
+    let append_audio_input = |args: &mut Vec<String>, a: &AudioInputSpec| {
+        args.extend([
+            "-f".to_string(),
+            "f32le".to_string(),
+            "-ar".to_string(),
+            a.sample_rate.to_string(),
+            "-ac".to_string(),
+            a.channels.to_string(),
+            "-i".to_string(),
+            a.pipe_path.clone(),
+        ]);
+    };
 
     match encoder {
         HardwareEncoder::Nvenc => {
@@ -455,6 +531,17 @@ pub fn build_capture_args_for_caps(
                 "lavfi".to_string(),
                 "-i".to_string(),
                 ddagrab,
+            ]);
+            if let Some(a) = audio {
+                append_audio_input(&mut args, a);
+                args.extend([
+                    "-map".to_string(),
+                    "0:v:0".to_string(),
+                    "-map".to_string(),
+                    "1:a:0".to_string(),
+                ]);
+            }
+            args.extend([
                 "-vf".to_string(),
                 vf,
                 "-c:v".to_string(),
@@ -496,8 +583,21 @@ pub fn build_capture_args_for_caps(
             args.extend([
                 "-init_hw_device".to_string(),
                 "d3d11va:,vendor_id=0x8086".to_string(),
-                "-filter_complex".to_string(),
-                filter,
+            ]);
+            if let Some(a) = audio {
+                append_audio_input(&mut args, a);
+                args.extend([
+                    "-filter_complex".to_string(),
+                    format!("{filter}[v]"),
+                    "-map".to_string(),
+                    "[v]".to_string(),
+                    "-map".to_string(),
+                    "0:a:0".to_string(),
+                ]);
+            } else {
+                args.extend(["-filter_complex".to_string(), filter]);
+            }
+            args.extend([
                 "-c:v".to_string(),
                 "h264_qsv".to_string(),
                 "-preset".to_string(),
@@ -515,8 +615,16 @@ pub fn build_capture_args_for_caps(
             ]);
         }
         HardwareEncoder::Amf => {
-            if caps.has_vpp_amf {
-                let vpp = if has_explicit_scale {
+            let vf = if caps.has_vpp_amf {
+                args.extend([
+                    "-init_hw_device".to_string(),
+                    "d3d11va=d3d0".to_string(),
+                    "-init_hw_device".to_string(),
+                    "amf=amf0".to_string(),
+                    "-filter_hw_device".to_string(),
+                    "amf0".to_string(),
+                ]);
+                if has_explicit_scale {
                     format!(
                         "fps={},hwdownload,format=bgra,hwupload,vpp_amf=w={}:h={}:format=nv12:color_profile=bt709:in_color_range=full:out_color_range=full:in_primaries=bt709:out_primaries=bt709:in_trc=iec61966-2-1:out_trc=iec61966-2-1",
                         config.fps, config.width, config.height
@@ -526,35 +634,24 @@ pub fn build_capture_args_for_caps(
                         "fps={},hwdownload,format=bgra,hwupload,vpp_amf=format=nv12:color_profile=bt709:in_color_range=full:out_color_range=full:in_primaries=bt709:out_primaries=bt709:in_trc=iec61966-2-1:out_trc=iec61966-2-1",
                         config.fps
                     )
-                };
-                args.extend([
-                    "-init_hw_device".to_string(),
-                    "d3d11va=d3d0".to_string(),
-                    "-init_hw_device".to_string(),
-                    "amf=amf0".to_string(),
-                    "-filter_hw_device".to_string(),
-                    "amf0".to_string(),
-                    "-f".to_string(),
-                    "lavfi".to_string(),
-                    "-i".to_string(),
-                    ddagrab,
-                    "-vf".to_string(),
-                    vpp,
-                ]);
+                }
             } else {
-                let vf = build_sw_full_srgb_filter(config, has_explicit_scale);
+                args.extend(["-init_hw_device".to_string(), "d3d11va".to_string()]);
+                build_sw_full_srgb_filter(config, has_explicit_scale)
+            };
+            args.extend(["-f".to_string(), "lavfi".to_string(), "-i".to_string(), ddagrab]);
+            if let Some(a) = audio {
+                append_audio_input(&mut args, a);
                 args.extend([
-                    "-init_hw_device".to_string(),
-                    "d3d11va".to_string(),
-                    "-f".to_string(),
-                    "lavfi".to_string(),
-                    "-i".to_string(),
-                    ddagrab,
-                    "-vf".to_string(),
-                    vf,
+                    "-map".to_string(),
+                    "0:v:0".to_string(),
+                    "-map".to_string(),
+                    "1:a:0".to_string(),
                 ]);
             }
             args.extend([
+                "-vf".to_string(),
+                vf,
                 "-c:v".to_string(),
                 "h264_amf".to_string(),
                 "-usage".to_string(),
@@ -578,6 +675,20 @@ pub fn build_capture_args_for_caps(
     }
 
     args.extend(FULL_SRGB_COLOR_FLAGS.iter().map(|s| (*s).to_string()));
+
+    if audio.is_some() {
+        args.extend([
+            "-c:a".to_string(),
+            "aac".to_string(),
+            "-b:a".to_string(),
+            "192k".to_string(),
+            "-ar".to_string(),
+            "48000".to_string(),
+            "-ac".to_string(),
+            "2".to_string(),
+            "-shortest".to_string(),
+        ]);
+    }
 
     args.extend([
         "-g".to_string(),
@@ -618,44 +729,89 @@ fn clear_stale_segments(dir: &Path) {
 struct ChildProcessHandle {
     child: Child,
     job: Option<JobObjectGuard>,
+    audio_pipe: Option<AudioLoopbackPipe>,
     stderr_tail: Arc<Mutex<VecDeque<String>>>,
+    video_stream_failed: Arc<AtomicBool>,
     stderr_thread: Option<JoinHandle<()>>,
     started_at: Instant,
 }
 
 impl ChildProcessHandle {
-    fn spawn(ffmpeg_path: &str, args: &[String]) -> Result<Self, ClipError> {
-        let job = JobObjectGuard::new_kill_on_close()?;
-        let mut child = new_hidden_command(ffmpeg_path)
-            .args(args)
+    fn spawn_with_audio(
+        ffmpeg_path: &str,
+        config: &ClipsConfig,
+        encoder: HardwareEncoder,
+        caps: &FfmpegCapabilities,
+        stderr_tail: Arc<Mutex<VecDeque<String>>>,
+    ) -> Result<Self, ClipError> {
+        let mut audio_pipe = match AudioLoopbackPipe::start() {
+            Ok(pipe) => Some(pipe),
+            Err(err) => {
+                eprintln!(
+                    "[Clips] Áudio WASAPI indisponível ({err}); iniciando captura apenas de vídeo."
+                );
+                None
+            }
+        };
+        let audio_spec = audio_pipe.as_ref().map(|pipe| AudioInputSpec {
+            pipe_path: pipe.pipe_path().to_string(),
+            sample_rate: pipe.sample_rate(),
+            channels: pipe.channels(),
+        });
+        let args = build_capture_args_with_audio(config, encoder, caps, audio_spec.as_ref());
+
+        let job = match JobObjectGuard::new_kill_on_close() {
+            Ok(j) => j,
+            Err(err) => {
+                if let Some(mut pipe) = audio_pipe.take() {
+                    pipe.stop();
+                }
+                return Err(ClipError::WindowsApi(err));
+            }
+        };
+        let mut child = match new_hidden_command(ffmpeg_path)
+            .args(&args)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|err| {
-                if err.kind() == std::io::ErrorKind::NotFound {
+        {
+            Ok(c) => c,
+            Err(err) => {
+                if let Some(mut pipe) = audio_pipe.take() {
+                    pipe.stop();
+                }
+                return Err(if err.kind() == std::io::ErrorKind::NotFound {
                     ClipError::FfmpegNotFound {
                         configured_path: ffmpeg_path.to_string(),
                     }
                 } else {
                     ClipError::RecorderStartFailed(err.to_string())
-                }
-            })?;
+                });
+            }
+        };
 
         if let Err(err) = job.assign_pid(child.id()) {
             let _ = child.kill();
             let _ = child.wait();
+            if let Some(mut pipe) = audio_pipe.take() {
+                pipe.stop();
+            }
             return Err(ClipError::WindowsApi(err));
         }
 
-        let stderr_tail = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_TAIL_LINES)));
+        let video_stream_failed = Arc::new(AtomicBool::new(false));
         let stderr_thread = child.stderr.take().and_then(|stderr| {
             let tail_ref = Arc::clone(&stderr_tail);
+            let video_fail_ref = Arc::clone(&video_stream_failed);
             std::thread::Builder::new()
                 .name("counterrush-ffmpeg-stderr".into())
                 .spawn(move || {
                     let reader = BufReader::new(stderr);
                     for line in reader.lines().map_while(Result::ok) {
+                        if is_fatal_video_stderr_line(&line) {
+                            video_fail_ref.store(true, Ordering::SeqCst);
+                        }
                         if let Ok(mut buf) = tail_ref.lock() {
                             if buf.len() >= STDERR_TAIL_LINES {
                                 buf.pop_front();
@@ -670,10 +826,16 @@ impl ChildProcessHandle {
         Ok(Self {
             child,
             job: Some(job),
+            audio_pipe,
             stderr_tail,
+            video_stream_failed,
             stderr_thread,
             started_at: Instant::now(),
         })
+    }
+
+    fn has_video_stream_failed(&self) -> bool {
+        self.video_stream_failed.load(Ordering::SeqCst)
     }
 
     fn recent_stderr_string(&self) -> String {
@@ -688,6 +850,10 @@ impl ChildProcessHandle {
             let _ = stdin.write_all(b"q\n");
             let _ = stdin.flush();
             drop(stdin);
+        }
+
+        if let Some(mut pipe) = self.audio_pipe.take() {
+            pipe.stop();
         }
 
         let deadline = Instant::now() + GRACEFUL_STOP_TIMEOUT;
@@ -757,12 +923,21 @@ impl FfmpegRecorder {
         std::fs::create_dir_all(&config.temp_buffer_dir)?;
         clear_stale_segments(&config.temp_buffer_dir);
 
-        let args = build_capture_args_for_caps(config, effective_encoder, &caps);
-        let mut initial_proc = ChildProcessHandle::spawn(&resolved_ffmpeg, &args)?;
+        let stderr_tail = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_TAIL_LINES)));
+        let mut initial_proc = ChildProcessHandle::spawn_with_audio(
+            &resolved_ffmpeg,
+            config,
+            effective_encoder,
+            &caps,
+            Arc::clone(&stderr_tail),
+        )?;
 
         std::thread::sleep(STARTUP_CHECK_DELAY);
 
         if let Ok(Some(status)) = initial_proc.child.try_wait() {
+            if let Some(mut pipe) = initial_proc.audio_pipe.take() {
+                pipe.stop();
+            }
             if let Some(handle) = initial_proc.stderr_thread.take() {
                 let _ = handle.join();
             }
@@ -774,19 +949,30 @@ impl FfmpegRecorder {
 
         let keep_running = Arc::new(AtomicBool::new(true));
         let child_alive = Arc::new(AtomicBool::new(true));
-        let stderr_tail = Arc::clone(&initial_proc.stderr_tail);
 
         let keep_ref = Arc::clone(&keep_running);
         let alive_ref = Arc::clone(&child_alive);
+        let stderr_ref = Arc::clone(&stderr_tail);
         let buffer_dir = config.temp_buffer_dir.clone();
+        let config_clone = config.clone();
+        let segment_stall_timeout = Duration::from_secs(
+            u64::from(config_clone.segment_duration_secs)
+                .saturating_mul(2)
+                .saturating_add(6)
+                .max(14),
+        );
 
         let supervisor_thread = std::thread::Builder::new()
             .name("counterrush-ffmpeg-supervisor".into())
             .spawn(move || {
                 let mut current: Option<ChildProcessHandle> = Some(initial_proc);
                 let mut backoff = RECONNECT_INITIAL_BACKOFF;
+                let mut last_seg_index: Option<u32> = None;
+                let mut last_seg_rotation_at = Instant::now();
+                let mut video_fail_seen_at: Option<Instant> = None;
 
                 while keep_ref.load(Ordering::SeqCst) {
+                    let mut force_restart_reason: Option<String> = None;
                     if let Some(proc_handle) = current.as_mut() {
                         match proc_handle.child.try_wait() {
                             Ok(None) => {
@@ -794,10 +980,44 @@ impl FfmpegRecorder {
                                 if proc_handle.started_at.elapsed() >= STABLE_UPTIME_RESET {
                                     backoff = RECONNECT_INITIAL_BACKOFF;
                                 }
+                                if proc_handle.has_video_stream_failed() {
+                                    let fail_at =
+                                        *video_fail_seen_at.get_or_insert_with(Instant::now);
+                                    if fail_at.elapsed() >= VIDEO_FAIL_RESTART_GRACE {
+                                        force_restart_reason = Some(
+                                            "Erro fatal de captura de vídeo detectado no stderr; reiniciando FFmpeg..."
+                                                .to_string(),
+                                        );
+                                    }
+                                } else {
+                                    video_fail_seen_at = None;
+                                }
+
+                                if force_restart_reason.is_none() {
+                                    if let Some((idx, _)) = latest_segment_signature(&buffer_dir) {
+                                        if last_seg_index != Some(idx) {
+                                            last_seg_index = Some(idx);
+                                            last_seg_rotation_at = Instant::now();
+                                        }
+                                    }
+                                    if proc_handle.started_at.elapsed() >= segment_stall_timeout
+                                        && last_seg_rotation_at.elapsed() >= segment_stall_timeout
+                                    {
+                                        force_restart_reason = Some(format!(
+                                            "Watchdog: nenhum novo segmento .ts rotacionado em {}s (captura de vídeo travada); reiniciando FFmpeg...",
+                                            segment_stall_timeout.as_secs()
+                                        ));
+                                    }
+                                }
                             }
                             Ok(Some(status)) => {
                                 alive_ref.store(false, Ordering::SeqCst);
+                                last_seg_index = None;
+                                video_fail_seen_at = None;
                                 if let Some(mut finished) = current.take() {
+                                    if let Some(mut pipe) = finished.audio_pipe.take() {
+                                        pipe.stop();
+                                    }
                                     if let Some(h) = finished.stderr_thread.take() {
                                         let _ = h.join();
                                     }
@@ -809,9 +1029,26 @@ impl FfmpegRecorder {
                             }
                             Err(_) => {
                                 alive_ref.store(false, Ordering::SeqCst);
-                                current = None;
+                                last_seg_index = None;
+                                video_fail_seen_at = None;
+                                if let Some(mut finished) = current.take() {
+                                    if let Some(mut pipe) = finished.audio_pipe.take() {
+                                        pipe.stop();
+                                    }
+                                }
                             }
                         }
+                    }
+
+                    if let Some(reason) = force_restart_reason {
+                        eprintln!("[Clips] {reason}");
+                        alive_ref.store(false, Ordering::SeqCst);
+                        last_seg_index = None;
+                        video_fail_seen_at = None;
+                        if let Some(zombie) = current.take() {
+                            zombie.stop_gracefully();
+                        }
+                        continue;
                     }
 
                     if current.is_none() && keep_ref.load(Ordering::SeqCst) {
@@ -826,9 +1063,18 @@ impl FfmpegRecorder {
                         }
 
                         clear_stale_segments(&buffer_dir);
-                        match ChildProcessHandle::spawn(&resolved_ffmpeg, &args) {
+                        match ChildProcessHandle::spawn_with_audio(
+                            &resolved_ffmpeg,
+                            &config_clone,
+                            effective_encoder,
+                            &caps,
+                            Arc::clone(&stderr_ref),
+                        ) {
                             Ok(new_proc) => {
                                 alive_ref.store(true, Ordering::SeqCst);
+                                last_seg_index = None;
+                                last_seg_rotation_at = Instant::now();
+                                video_fail_seen_at = None;
                                 current = Some(new_proc);
                                 backoff = (backoff * 2).min(RECONNECT_MAX_BACKOFF);
                             }
@@ -1055,5 +1301,82 @@ mod tests {
         assert_eq!(cached, fake_caps);
 
         probe_cache().lock().unwrap().remove(fake_key);
+    }
+
+    #[test]
+    fn test_build_capture_args_with_audio_all_encoders() {
+        let audio = AudioInputSpec {
+            pipe_path: r"\\.\pipe\counterrush_audio_test_1".to_string(),
+            sample_rate: 48_000,
+            channels: 2,
+        };
+        let caps_vpp = FfmpegCapabilities {
+            has_vpp_amf: true,
+            has_vpp_qsv: true,
+            ..FfmpegCapabilities::default()
+        };
+        let caps_sw = FfmpegCapabilities {
+            has_vpp_amf: false,
+            has_vpp_qsv: false,
+            ..FfmpegCapabilities::default()
+        };
+
+        let assert_common_audio = |args: &[String], v_map: &str, a_map: &str| {
+            assert!(args.contains(&"-xerror".to_string()));
+            assert!(args.contains(&"f32le".to_string()));
+            assert!(args.contains(&"48000".to_string()));
+            assert!(args.contains(&"2".to_string()));
+            assert!(args.contains(&audio.pipe_path));
+            assert!(args.contains(&"-map".to_string()));
+            assert!(args.contains(&v_map.to_string()));
+            assert!(args.contains(&a_map.to_string()));
+            assert!(args.contains(&"-c:a".to_string()));
+            assert!(args.contains(&"aac".to_string()));
+            assert!(args.contains(&"192k".to_string()));
+            assert!(args.contains(&"-shortest".to_string()));
+            assert!(!args.iter().any(|a| a.contains("vsrc_amf")));
+        };
+
+        let nvenc = build_capture_args_with_audio(
+            &ClipsConfig::default(),
+            HardwareEncoder::Nvenc,
+            &caps_vpp,
+            Some(&audio),
+        );
+        assert_common_audio(&nvenc, "0:v:0", "1:a:0");
+
+        let mut amf_cfg = ClipsConfig::default();
+        amf_cfg.encoder = HardwareEncoder::Amf;
+        let amf_vpp =
+            build_capture_args_with_audio(&amf_cfg, HardwareEncoder::Amf, &caps_vpp, Some(&audio));
+        assert_common_audio(&amf_vpp, "0:v:0", "1:a:0");
+        assert!(amf_vpp.iter().any(|a| a.contains("vpp_amf=")));
+
+        let amf_sw =
+            build_capture_args_with_audio(&amf_cfg, HardwareEncoder::Amf, &caps_sw, Some(&audio));
+        assert_common_audio(&amf_sw, "0:v:0", "1:a:0");
+        assert!(amf_sw.iter().any(|a| a.contains("hwdownload,format=bgra")));
+
+        let mut qsv_cfg = ClipsConfig::default();
+        qsv_cfg.encoder = HardwareEncoder::Qsv;
+        let qsv =
+            build_capture_args_with_audio(&qsv_cfg, HardwareEncoder::Qsv, &caps_vpp, Some(&audio));
+        assert_common_audio(&qsv, "[v]", "0:a:0");
+        assert!(qsv.iter().any(|a| a.ends_with("[v]")));
+    }
+
+    #[test]
+    fn test_is_fatal_video_stderr_line_detection() {
+        assert!(is_fatal_video_stderr_line(
+            "[Parsed_ddagrab_0 @ 0x123] AcquireNextFrame failed: 887a0026"
+        ));
+        assert!(is_fatal_video_stderr_line(
+            "[in#0/lavfi @ 0x456] Error during demuxing: Generic error in an external library"
+        ));
+        assert!(is_fatal_video_stderr_line("DXGI_ERROR_ACCESS_LOST"));
+        assert!(is_fatal_video_stderr_line("EOF timestamp not reliable"));
+        assert!(!is_fatal_video_stderr_line(
+            "[aist#1:0/pcm_f32le @ 0x789] Guessed Channel Layout: stereo"
+        ));
     }
 }

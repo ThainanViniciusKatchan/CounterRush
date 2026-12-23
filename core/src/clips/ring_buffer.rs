@@ -161,6 +161,18 @@ pub fn select_segments_for_window(
         return filtered;
     }
 
+    let max_staleness = seg_dur
+        .saturating_mul(2)
+        .saturating_add(Duration::from_secs(10));
+    let Some(newest) = closed_ordered.last() else {
+        return Vec::new();
+    };
+    let earliest_acceptable = window_start.checked_sub(max_staleness).unwrap_or(UNIX_EPOCH);
+    let latest_acceptable = window_end + max_staleness;
+    if newest.modified < earliest_acceptable || newest.modified > latest_acceptable {
+        return Vec::new();
+    }
+
     let span = window_end
         .duration_since(window_start)
         .unwrap_or(seg_dur);
@@ -258,7 +270,7 @@ impl RingBuffer {
         Ok(segments)
     }
 
-    pub fn wait_for_active_segment_close(&self, timeout: Duration, stop_flag: &AtomicBool) {
+    pub fn wait_for_active_segment_close(&self, timeout: Duration, keep_running: &AtomicBool) {
         let initial = match self.scan_segments() {
             Ok(segs) if !segs.is_empty() => segs,
             _ => return,
@@ -275,7 +287,7 @@ impl RingBuffer {
         };
 
         let deadline = Instant::now() + timeout;
-        while Instant::now() < deadline && !stop_flag.load(AtomicOrdering::SeqCst) {
+        while Instant::now() < deadline && keep_running.load(AtomicOrdering::SeqCst) {
             let current = match self.scan_segments() {
                 Ok(segs) => segs,
                 Err(_) => break,
@@ -288,13 +300,15 @@ impl RingBuffer {
                 break;
             }
 
-            if let Some(same) = current.iter().find(|seg| seg.index == target.index) {
-                let age_ok = SystemTime::now()
-                    .duration_since(same.modified)
-                    .is_ok_and(|age| age >= self.settle_grace);
-                if !same.is_locked_for_write && age_ok {
-                    break;
-                }
+            let Some(same) = current.iter().find(|seg| seg.index == target.index) else {
+                break;
+            };
+
+            let age_ok = SystemTime::now()
+                .duration_since(same.modified)
+                .is_ok_and(|age| age >= self.settle_grace);
+            if !same.is_locked_for_write && age_ok {
+                break;
             }
 
             std::thread::sleep(Duration::from_millis(100));
@@ -519,5 +533,89 @@ mod tests {
         };
 
         assert!(!staging_path.exists(), "TempRemuxDir deveria limpar pasta no Drop");
+    }
+
+    #[test]
+    fn test_select_segments_for_window_rejects_stale_segments_from_minutes_ago() {
+        let now = UNIX_EPOCH + Duration::from_secs(10_000);
+        let stale = vec![
+            make_seg(0, 140, 100, false, now),
+            make_seg(1, 135, 100, false, now),
+            make_seg(2, 130, 100, false, now),
+        ];
+        let rejected = select_segments_for_window(
+            &stale,
+            now - Duration::from_secs(15),
+            now,
+            Duration::from_secs(5),
+        );
+        assert!(
+            rejected.is_empty(),
+            "Segmentos de mais de 2 minutos atrás não podem gerar clip falso"
+        );
+
+        let recent_fallback = vec![
+            make_seg(0, 25, 100, false, now),
+            make_seg(1, 20, 100, false, now),
+        ];
+        let accepted = select_segments_for_window(
+            &recent_fallback,
+            now - Duration::from_secs(15),
+            now,
+            Duration::from_secs(5),
+        );
+        assert_eq!(accepted.iter().map(|s| s.index).collect::<Vec<_>>(), vec![0, 1]);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn test_wait_for_active_segment_close_waits_for_locked_file_and_respects_cancel() {
+        let temp = tempfile::tempdir().unwrap();
+        let ring = RingBuffer::new(temp.path().to_path_buf(), 6, Duration::from_millis(50));
+        std::fs::write(temp.path().join("seg_000.ts"), b"closed").unwrap();
+
+        let seg1 = temp.path().join("seg_001.ts");
+        let seg1_thread = seg1.clone();
+        let writer = std::thread::spawn(move || {
+            let mut file = std::fs::File::create(seg1_thread).unwrap();
+            file.write_all(b"active-write").unwrap();
+            file.flush().unwrap();
+            std::thread::sleep(Duration::from_millis(350));
+        });
+        // Aguarda criação do arquivo travado
+        for _ in 0..20 {
+            if seg1.exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+
+        let keep_running = AtomicBool::new(true);
+        let started = Instant::now();
+        ring.wait_for_active_segment_close(Duration::from_secs(3), &keep_running);
+        let elapsed = started.elapsed();
+        writer.join().unwrap();
+
+        assert!(
+            elapsed >= Duration::from_millis(300),
+            "Deveria ter esperado fechamento do arquivo travado (esperou apenas {elapsed:?})"
+        );
+        assert!(
+            elapsed < Duration::from_millis(1500),
+            "Deveria ter saído logo após o destravamento (demorou {elapsed:?})"
+        );
+
+        let seg2 = temp.path().join("seg_002.ts");
+        let mut locked = std::fs::File::create(&seg2).unwrap();
+        locked.write_all(b"locked").unwrap();
+        locked.flush().unwrap();
+
+        let stop_running = AtomicBool::new(false);
+        let cancel_start = Instant::now();
+        ring.wait_for_active_segment_close(Duration::from_secs(3), &stop_running);
+        assert!(
+            cancel_start.elapsed() < Duration::from_millis(150),
+            "Com keep_running=false deveria retornar imediatamente"
+        );
     }
 }
