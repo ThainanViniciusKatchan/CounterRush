@@ -153,8 +153,8 @@ msgstr "Системный таймер: Устанавливает высоко
 msgid "Timer: Restaurado ao padrão do Windows."
 msgstr "Таймер: Восстановлен по умолчанию Windows."
 
-msgid "Prioridade de Processo: Eleva a prioridade do executável cs2.exe para Tempo Real."
-msgstr "Приоритет процесса: Повышает приоритет cs2.exe до Реального времени."
+msgid "Prioridade de Processo: Eleva a prioridade do executável cs2.exe para Acima do Normal."
+msgstr "Приоритет процесса: Повышает приоритет cs2.exe до Выше среднего."
 
 msgid "Empty Standby List: Libera páginas de cache em standby na memória RAM."
 msgstr "Empty Standby List: Очищает кэшированные страницы standby в ОЗУ."
@@ -1320,3 +1320,15 @@ msgstr "Отметьте клипы для массового удаления"
 
 msgid "Selecionar todos"
 msgstr "Выбрать все"
+
+msgid "FALHA AO INICIAR CS2"
+msgstr "НЕ УДАЛОСЬ ЗАПУСТИТЬ CS2"
+
+msgid "ERRO NA OPERAÇÃO"
+msgstr "ОШИБКА ОПЕРАЦИИ"
+
+msgid "NÃO FOI POSSÍVEL CONCLUIR A INICIALIZAÇÃO"
+msgstr "НЕ УДАЛОСЬ ЗАВЕРШИТЬ ЗАПУСК"
+
+msgid "FECHAR"
+msgstr "ЗАКРЫТЬ"

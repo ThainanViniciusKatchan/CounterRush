@@ -1,7 +1,7 @@
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use crate::WindowsApiError;
 
 #[link(name = "shell32")]
@@ -183,29 +183,216 @@ Write-Output 'HEALTHY'
     }
 }
 
-pub fn ensure_steam_running() -> Result<(), WindowsApiError> {
-    let (steam_exe, steam_dir) = resolve_steam_paths();
+pub const DEFAULT_STEAM_READY_TIMEOUT: Duration = Duration::from_secs(60);
+pub const DEFAULT_STEAM_READY_POLL_INTERVAL: Duration = Duration::from_millis(250);
+const DEFAULT_REQUIRED_CONSECUTIVE_READY: u32 = 2;
 
-    if crate::is_process_running("steam")? {
-        let cs2_running = crate::is_process_running("cs2").unwrap_or(false);
-        if !cs2_running && !is_steam_healthy_on_desktop(&steam_dir) {
-            println!("   [STEAM] Instância da Steam em background invisível/elevado detectada. Reiniciando no desktop interativo...");
-            let _ = crate::run_powershell_script(
-                "Stop-Process -Name 'steam', 'steamwebhelper' -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2",
-            );
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SteamReadinessState {
+    ProcessNotRunning,
+    InitializingClient { pid: u32 },
+    WaitingForLogin { pid: u32 },
+    Ready { pid: u32, active_user: u32 },
+}
+
+impl SteamReadinessState {
+    pub fn to_timeout_reason(self) -> crate::SteamNotReadyReason {
+        match self {
+            Self::ProcessNotRunning => crate::SteamNotReadyReason::ProcessNotStarted,
+            Self::InitializingClient { .. } => crate::SteamNotReadyReason::ClientNotInitialized,
+            Self::WaitingForLogin { .. } => crate::SteamNotReadyReason::UserNotLoggedIn,
+            Self::Ready { .. } => crate::SteamNotReadyReason::ClientNotInitialized,
+        }
+    }
+}
+
+pub fn evaluate_steam_readiness<F>(
+    steam_pids: &[u32],
+    active_process: Option<&crate::SteamActiveProcessInfo>,
+    pid_alive: F,
+) -> SteamReadinessState
+where
+    F: Fn(u32) -> bool,
+{
+    if steam_pids.is_empty() {
+        return SteamReadinessState::ProcessNotRunning;
+    }
+
+    if let Some(info) = active_process {
+        if info.pid != 0
+            && steam_pids.contains(&info.pid)
+            && pid_alive(info.pid)
+            && info.has_client_dll
+        {
+            if info.active_user != 0 {
+                return SteamReadinessState::Ready {
+                    pid: info.pid,
+                    active_user: info.active_user,
+                };
+            }
+            return SteamReadinessState::WaitingForLogin { pid: info.pid };
         }
     }
 
-    if !crate::is_process_running("steam")? {
-        println!("   [STEAM] Steam fechada detectada. Disparando inicialização do cliente no desktop...");
-        launch_on_interactive_desktop(&steam_exe, "steam://open/main", &steam_dir)?;
+    SteamReadinessState::InitializingClient { pid: steam_pids[0] }
+}
 
-        crate::wait_for_process("steam", Duration::from_secs(30))?;
-        println!("   [STEAM] Processo da Steam instanciado. Aguardando 10s para conclusão do login e serviços...");
-        std::thread::sleep(Duration::from_secs(10));
-        println!("   [STEAM] Steam pronta para receber ordens de lançamento!");
+pub fn probe_steam_readiness() -> Result<SteamReadinessState, WindowsApiError> {
+    let steam_pids = crate::get_process_ids_by_name("steam.exe")?;
+    let active_process = crate::get_steam_active_process_info()?;
+    Ok(evaluate_steam_readiness(
+        &steam_pids,
+        active_process.as_ref(),
+        crate::is_pid_alive,
+    ))
+}
+
+fn sleep_with_cancel<C>(duration: Duration, is_cancelled: &mut C) -> bool
+where
+    C: FnMut() -> bool,
+{
+    let slice = Duration::from_millis(50);
+    let mut remaining = duration;
+    while !remaining.is_zero() {
+        if is_cancelled() {
+            return false;
+        }
+        let step = slice.min(remaining);
+        std::thread::sleep(step);
+        remaining = remaining.saturating_sub(step);
     }
+    !is_cancelled()
+}
+
+pub fn wait_for_steam_ready_with_probe<P, C, S>(
+    timeout: Duration,
+    poll_interval: Duration,
+    required_consecutive_ready: u32,
+    mut probe: P,
+    mut is_cancelled: C,
+    mut on_state: S,
+) -> Result<(u32, u32), WindowsApiError>
+where
+    P: FnMut() -> Result<SteamReadinessState, WindowsApiError>,
+    C: FnMut() -> bool,
+    S: FnMut(SteamReadinessState),
+{
+    let required = required_consecutive_ready.max(1);
+    let start = Instant::now();
+    let mut last_reported: Option<SteamReadinessState> = None;
+    let mut ready_streak: u32 = 0;
+    let mut last_ready_identity: Option<(u32, u32)> = None;
+
+    loop {
+        if is_cancelled() {
+            return Err(WindowsApiError::OperationCancelled);
+        }
+
+        let state = probe()?;
+
+        if last_reported != Some(state) {
+            on_state(state);
+            last_reported = Some(state);
+        }
+
+        match state {
+            SteamReadinessState::Ready { pid, active_user } => {
+                if last_ready_identity == Some((pid, active_user)) {
+                    ready_streak += 1;
+                } else {
+                    last_ready_identity = Some((pid, active_user));
+                    ready_streak = 1;
+                }
+                if ready_streak >= required {
+                    return Ok((pid, active_user));
+                }
+            }
+            _ => {
+                ready_streak = 0;
+                last_ready_identity = None;
+            }
+        }
+
+        let elapsed = start.elapsed();
+        if elapsed >= timeout {
+            return Err(WindowsApiError::SteamNotReady {
+                reason: state.to_timeout_reason(),
+                timeout_secs: timeout.as_secs(),
+            });
+        }
+
+        let sleep_for = poll_interval.min(timeout.saturating_sub(elapsed));
+        if !sleep_with_cancel(sleep_for, &mut is_cancelled) {
+            return Err(WindowsApiError::OperationCancelled);
+        }
+    }
+}
+
+pub fn ensure_steam_running_cancellable<C, S>(
+    timeout: Duration,
+    mut is_cancelled: C,
+    mut on_state: S,
+) -> Result<(), WindowsApiError>
+where
+    C: FnMut() -> bool,
+    S: FnMut(SteamReadinessState),
+{
+    if is_cancelled() {
+        return Err(WindowsApiError::OperationCancelled);
+    }
+
+    let (steam_exe, steam_dir) = resolve_steam_paths();
+    let steam_pids = crate::get_process_ids_by_name("steam.exe")?;
+    let cs2_running = crate::is_cs2_process_running_win32().unwrap_or(false);
+
+    if !steam_pids.is_empty() && !cs2_running && !is_steam_healthy_on_desktop(&steam_dir) {
+        println!("   [STEAM] Instância da Steam em background invisível/elevado detectada. Reiniciando no desktop interativo...");
+        let _ = crate::run_powershell_script(
+            "Stop-Process -Name 'steam', 'steamwebhelper' -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2",
+        );
+    }
+
+    if is_cancelled() {
+        return Err(WindowsApiError::OperationCancelled);
+    }
+
+    let initial_state = probe_steam_readiness()?;
+    if matches!(initial_state, SteamReadinessState::Ready { .. })
+        || (cs2_running && !matches!(initial_state, SteamReadinessState::ProcessNotRunning))
+    {
+        on_state(initial_state);
+        return Ok(());
+    }
+
+    if matches!(initial_state, SteamReadinessState::ProcessNotRunning) {
+        if !Path::new(&steam_exe).exists() {
+            return Err(WindowsApiError::SteamNotReady {
+                reason: crate::SteamNotReadyReason::ExecutableNotFound,
+                timeout_secs: 0,
+            });
+        }
+        if is_cancelled() {
+            return Err(WindowsApiError::OperationCancelled);
+        }
+        println!("   [STEAM] Steam fechada detectada. Disparando inicialização do cliente no desktop...");
+        on_state(SteamReadinessState::ProcessNotRunning);
+        launch_on_interactive_desktop(&steam_exe, "steam://open/main", &steam_dir)?;
+    }
+
+    let (pid, _active_user) = wait_for_steam_ready_with_probe(
+        timeout,
+        DEFAULT_STEAM_READY_POLL_INTERVAL,
+        DEFAULT_REQUIRED_CONSECUTIVE_READY,
+        probe_steam_readiness,
+        &mut is_cancelled,
+        &mut on_state,
+    )?;
+    println!("   [STEAM] Steam pronta para receber ordens de lançamento (PID: {pid})!");
     Ok(())
+}
+
+pub fn ensure_steam_running() -> Result<(), WindowsApiError> {
+    ensure_steam_running_cancellable(DEFAULT_STEAM_READY_TIMEOUT, || false, |_| {})
 }
 
 pub fn launch_cs2() -> Result<(), WindowsApiError> {
@@ -218,8 +405,22 @@ pub fn launch_cs2_with_args(extra_args: &[&str]) -> Result<(), WindowsApiError> 
     launch_cs2_with_args_slice(extra_args)
 }
 
-pub fn launch_cs2_with_args_slice<T: AsRef<str>>(extra_args: &[T]) -> Result<(), WindowsApiError> {
-    ensure_steam_running()?;
+pub fn launch_cs2_with_args_slice_cancellable<T, C, S>(
+    extra_args: &[T],
+    timeout: Duration,
+    mut is_cancelled: C,
+    on_state: S,
+) -> Result<(), WindowsApiError>
+where
+    T: AsRef<str>,
+    C: FnMut() -> bool,
+    S: FnMut(SteamReadinessState),
+{
+    ensure_steam_running_cancellable(timeout, &mut is_cancelled, on_state)?;
+    if is_cancelled() {
+        return Err(WindowsApiError::OperationCancelled);
+    }
+
     let (steam_exe, steam_dir) = resolve_steam_paths();
 
     let joined = extra_args
@@ -235,6 +436,15 @@ pub fn launch_cs2_with_args_slice<T: AsRef<str>>(extra_args: &[T]) -> Result<(),
     };
 
     launch_on_interactive_desktop(&steam_exe, &params, &steam_dir)
+}
+
+pub fn launch_cs2_with_args_slice<T: AsRef<str>>(extra_args: &[T]) -> Result<(), WindowsApiError> {
+    launch_cs2_with_args_slice_cancellable(
+        extra_args,
+        DEFAULT_STEAM_READY_TIMEOUT,
+        || false,
+        |_| {},
+    )
 }
 
 pub fn launch_cs2_economico() -> Result<(), WindowsApiError> {
@@ -688,5 +898,274 @@ mod tests {
             crate::steamcmd::DownloadActivityState::Downloading
         );
         assert_eq!(status_with_file.source, "steamapps/downloading/");
+    }
+
+    #[test]
+    fn test_evaluate_steam_readiness_all_states() {
+        assert_eq!(
+            evaluate_steam_readiness(&[], None, |_| true),
+            SteamReadinessState::ProcessNotRunning
+        );
+
+        assert_eq!(
+            evaluate_steam_readiness(&[100], None, |pid| pid == 100),
+            SteamReadinessState::InitializingClient { pid: 100 }
+        );
+
+        let stale_pid = crate::SteamActiveProcessInfo {
+            pid: 999,
+            active_user: 12345,
+            has_client_dll: true,
+        };
+        assert_eq!(
+            evaluate_steam_readiness(&[100], Some(&stale_pid), |pid| pid == 100),
+            SteamReadinessState::InitializingClient { pid: 100 }
+        );
+
+        let no_dll = crate::SteamActiveProcessInfo {
+            pid: 100,
+            active_user: 12345,
+            has_client_dll: false,
+        };
+        assert_eq!(
+            evaluate_steam_readiness(&[100], Some(&no_dll), |pid| pid == 100),
+            SteamReadinessState::InitializingClient { pid: 100 }
+        );
+
+        let dead_pid = crate::SteamActiveProcessInfo {
+            pid: 100,
+            active_user: 12345,
+            has_client_dll: true,
+        };
+        assert_eq!(
+            evaluate_steam_readiness(&[100], Some(&dead_pid), |_| false),
+            SteamReadinessState::InitializingClient { pid: 100 }
+        );
+
+        let no_user = crate::SteamActiveProcessInfo {
+            pid: 100,
+            active_user: 0,
+            has_client_dll: true,
+        };
+        assert_eq!(
+            evaluate_steam_readiness(&[100], Some(&no_user), |pid| pid == 100),
+            SteamReadinessState::WaitingForLogin { pid: 100 }
+        );
+
+        let ready = crate::SteamActiveProcessInfo {
+            pid: 200,
+            active_user: 777,
+            has_client_dll: true,
+        };
+        assert_eq!(
+            evaluate_steam_readiness(&[100, 200], Some(&ready), |pid| pid == 200),
+            SteamReadinessState::Ready {
+                pid: 200,
+                active_user: 777,
+            }
+        );
+    }
+
+    #[test]
+    fn test_wait_for_steam_ready_fast_launch_without_fixed_delay() {
+        let start = Instant::now();
+        let mut states = Vec::new();
+        let res = wait_for_steam_ready_with_probe(
+            Duration::from_secs(5),
+            Duration::from_millis(10),
+            2,
+            || {
+                Ok(SteamReadinessState::Ready {
+                    pid: 42,
+                    active_user: 99,
+                })
+            },
+            || false,
+            |s| states.push(s),
+        );
+        let elapsed = start.elapsed();
+
+        assert_eq!(res.unwrap(), (42, 99));
+        assert!(elapsed < Duration::from_secs(1));
+        assert_eq!(
+            states,
+            vec![SteamReadinessState::Ready {
+                pid: 42,
+                active_user: 99,
+            }]
+        );
+    }
+
+    #[test]
+    fn test_wait_for_steam_ready_progressive_transitions() {
+        let sequence = [
+            SteamReadinessState::ProcessNotRunning,
+            SteamReadinessState::InitializingClient { pid: 10 },
+            SteamReadinessState::WaitingForLogin { pid: 10 },
+            SteamReadinessState::Ready {
+                pid: 10,
+                active_user: 55,
+            },
+            SteamReadinessState::Ready {
+                pid: 10,
+                active_user: 55,
+            },
+        ];
+        let mut idx = 0usize;
+        let mut reported = Vec::new();
+
+        let res = wait_for_steam_ready_with_probe(
+            Duration::from_secs(2),
+            Duration::from_millis(5),
+            2,
+            || {
+                let s = sequence[idx.min(sequence.len() - 1)];
+                idx += 1;
+                Ok(s)
+            },
+            || false,
+            |s| reported.push(s),
+        );
+
+        assert_eq!(res.unwrap(), (10, 55));
+        assert_eq!(
+            reported,
+            vec![
+                SteamReadinessState::ProcessNotRunning,
+                SteamReadinessState::InitializingClient { pid: 10 },
+                SteamReadinessState::WaitingForLogin { pid: 10 },
+                SteamReadinessState::Ready {
+                    pid: 10,
+                    active_user: 55,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn test_wait_for_steam_ready_ignores_single_stale_ready_reading() {
+        let sequence = [
+            SteamReadinessState::Ready {
+                pid: 10,
+                active_user: 55,
+            },
+            SteamReadinessState::InitializingClient { pid: 11 },
+            SteamReadinessState::Ready {
+                pid: 11,
+                active_user: 55,
+            },
+            SteamReadinessState::Ready {
+                pid: 11,
+                active_user: 55,
+            },
+        ];
+        let mut idx = 0usize;
+
+        let res = wait_for_steam_ready_with_probe(
+            Duration::from_secs(2),
+            Duration::from_millis(5),
+            2,
+            || {
+                let s = sequence[idx.min(sequence.len() - 1)];
+                idx += 1;
+                Ok(s)
+            },
+            || false,
+            |_| {},
+        );
+
+        assert_eq!(res.unwrap(), (11, 55));
+        assert_eq!(idx, 4);
+    }
+
+    #[test]
+    fn test_wait_for_steam_ready_handles_pid_restart_during_update() {
+        let sequence = [
+            SteamReadinessState::Ready {
+                pid: 10,
+                active_user: 55,
+            },
+            SteamReadinessState::Ready {
+                pid: 20,
+                active_user: 55,
+            },
+            SteamReadinessState::Ready {
+                pid: 20,
+                active_user: 55,
+            },
+        ];
+        let mut idx = 0usize;
+
+        let res = wait_for_steam_ready_with_probe(
+            Duration::from_secs(2),
+            Duration::from_millis(5),
+            2,
+            || {
+                let s = sequence[idx.min(sequence.len() - 1)];
+                idx += 1;
+                Ok(s)
+            },
+            || false,
+            |_| {},
+        );
+
+        assert_eq!(res.unwrap(), (20, 55));
+        assert_eq!(idx, 3);
+    }
+
+    #[test]
+    fn test_wait_for_steam_ready_timeout_reports_exact_reason() {
+        let cases = [
+            (
+                SteamReadinessState::ProcessNotRunning,
+                crate::SteamNotReadyReason::ProcessNotStarted,
+            ),
+            (
+                SteamReadinessState::InitializingClient { pid: 10 },
+                crate::SteamNotReadyReason::ClientNotInitialized,
+            ),
+            (
+                SteamReadinessState::WaitingForLogin { pid: 10 },
+                crate::SteamNotReadyReason::UserNotLoggedIn,
+            ),
+        ];
+
+        for (stuck_state, expected_reason) in cases {
+            let err = wait_for_steam_ready_with_probe(
+                Duration::from_millis(30),
+                Duration::from_millis(10),
+                2,
+                || Ok(stuck_state),
+                || false,
+                |_| {},
+            )
+            .unwrap_err();
+
+            match err {
+                WindowsApiError::SteamNotReady { reason, .. } => {
+                    assert_eq!(reason, expected_reason);
+                }
+                other => panic!("Esperado SteamNotReady, obtido: {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn test_wait_for_steam_ready_cancellation() {
+        let calls = std::sync::atomic::AtomicU32::new(0);
+        let err = wait_for_steam_ready_with_probe(
+            Duration::from_secs(5),
+            Duration::from_millis(10),
+            2,
+            || {
+                calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Ok(SteamReadinessState::InitializingClient { pid: 10 })
+            },
+            || calls.load(std::sync::atomic::Ordering::SeqCst) >= 2,
+            |_| {},
+        )
+        .unwrap_err();
+
+        assert!(matches!(err, WindowsApiError::OperationCancelled));
     }
 }

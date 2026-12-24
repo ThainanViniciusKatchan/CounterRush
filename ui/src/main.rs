@@ -1260,6 +1260,7 @@ fn run_steam_auto_optimize_flow(
         ui.set_auto_optimize_step_name(i18n::steam_auto_detected_step(lang).into());
         ui.set_auto_optimize_stage_title("".into());
         ui.set_auto_optimize_stage_subtitle("".into());
+        ui.set_auto_optimize_error_message("".into());
         ui.set_auto_optimize_finished(false);
         ui.set_show_auto_optimize_modal(true);
         ui.set_status_message(status_msg.into());
@@ -1456,6 +1457,7 @@ fn run_launch_flow(
         ui.set_auto_optimize_step_name(initial_step.into());
         ui.set_auto_optimize_stage_title("".into());
         ui.set_auto_optimize_stage_subtitle("".into());
+        ui.set_auto_optimize_error_message("".into());
         ui.set_auto_optimize_finished(false);
         ui.set_show_auto_optimize_modal(true);
         ui.set_is_launching(true);
@@ -1577,12 +1579,62 @@ fn run_launch_flow(
 
     let lang = i18n::UiLanguage::load_atomic(&active_lang);
     update_auto_optimize_ui(ui, 0.96, i18n::launch_starting_steam(lang));
-    if let Err(e) = counterrush_core::windows_api::launch_cs2_with_args_slice(&config.launch_args) {
+    let launch_ui = ui.clone();
+    let launch_lang = std::sync::Arc::clone(&active_lang);
+    let launch_res = counterrush_core::windows_api::launch_cs2_with_args_slice_cancellable(
+        &config.launch_args,
+        counterrush_core::windows_api::DEFAULT_STEAM_READY_TIMEOUT,
+        || token.load(std::sync::atomic::Ordering::SeqCst),
+        |state| {
+            use counterrush_core::windows_api::SteamReadinessState;
+            let cur_lang = i18n::UiLanguage::load_atomic(&launch_lang);
+            let (progress, step) = match state {
+                SteamReadinessState::ProcessNotRunning => {
+                    (0.96, i18n::launch_steam_starting_client(cur_lang))
+                }
+                SteamReadinessState::InitializingClient { .. } => {
+                    (0.97, i18n::launch_steam_initializing(cur_lang))
+                }
+                SteamReadinessState::WaitingForLogin { .. } => {
+                    (0.98, i18n::launch_steam_waiting_login(cur_lang))
+                }
+                SteamReadinessState::Ready { .. } => {
+                    (0.99, i18n::launch_starting_steam(cur_lang))
+                }
+            };
+            update_auto_optimize_ui(&launch_ui, progress, step);
+        },
+    );
+    if let Err(e) = launch_res {
+        if matches!(
+            e,
+            counterrush_core::windows_api::WindowsApiError::OperationCancelled
+        ) {
+            rollback_applied_tweaks(&core, applied_tweaks, applied_cache);
+            clear_in_game_applied(ui, in_game_cache);
+            let msg = i18n::launch_cancelled_reverted(i18n::UiLanguage::load_atomic(&active_lang));
+            post_ui(ui, move |ui| {
+                ui.set_show_auto_optimize_modal(false);
+                ui.set_is_launching(false);
+                ui.set_auto_optimize_stage_title("".into());
+                ui.set_auto_optimize_stage_subtitle("".into());
+                ui.set_auto_optimize_error_message("".into());
+                ui.set_status_message(msg.into());
+            });
+            return;
+        }
         clear_in_game_applied(ui, in_game_cache);
-        let err_msg = i18n::launch_failed(lang, &e);
+        let err_lang = i18n::UiLanguage::load_atomic(&active_lang);
+        let err_title = i18n::launch_error_title(err_lang, &e);
+        let err_detail = i18n::launch_error_detail(err_lang, &e);
+        let err_msg = i18n::launch_failed_status(err_lang, &e);
         post_ui(ui, move |ui| {
-            ui.set_show_auto_optimize_modal(false);
             ui.set_is_launching(false);
+            ui.set_auto_optimize_finished(false);
+            ui.set_auto_optimize_stage_title(err_title.into());
+            ui.set_auto_optimize_stage_subtitle("".into());
+            ui.set_auto_optimize_error_message(err_detail.into());
+            ui.set_show_auto_optimize_modal(true);
             ui.set_status_message(err_msg.into());
         });
         return;
@@ -2525,6 +2577,9 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_auto_optimize_is_restore(false);
         ui.set_auto_optimize_progress(0.0);
         ui.set_auto_optimize_step_name(i18n::launch_initial_step(lang).into());
+        ui.set_auto_optimize_stage_title("".into());
+        ui.set_auto_optimize_stage_subtitle("".into());
+        ui.set_auto_optimize_error_message("".into());
         ui.set_auto_optimize_finished(false);
         ui.set_show_auto_optimize_modal(true);
         ui.set_status_message(i18n::launch_status_starting(lang).into());
@@ -2671,6 +2726,7 @@ fn main() -> Result<(), slint::PlatformError> {
             ui.set_auto_optimize_step_name(checking_step.into());
             ui.set_auto_optimize_stage_title("".into());
             ui.set_auto_optimize_stage_subtitle("".into());
+            ui.set_auto_optimize_error_message("".into());
             ui.set_auto_optimize_finished(false);
             ui.set_show_auto_optimize_modal(true);
             ui.set_is_restoring_defaults(true);
@@ -2902,6 +2958,7 @@ fn main() -> Result<(), slint::PlatformError> {
             ui.set_auto_optimize_is_restore(false);
             ui.set_auto_optimize_stage_title("".into());
             ui.set_auto_optimize_stage_subtitle("".into());
+            ui.set_auto_optimize_error_message("".into());
             ui.set_auto_optimize_progress(0.0);
             ui.set_auto_optimize_step_name(i18n::auto_optimize_initial_step(lang).into());
             ui.set_auto_optimize_finished(false);

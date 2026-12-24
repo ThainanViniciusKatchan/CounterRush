@@ -394,6 +394,7 @@ export component MainWindow inherits Window {
     in-out property <string> auto-optimize-step-name: "";
     in-out property <string> auto-optimize-stage-title: "";
     in-out property <string> auto-optimize-stage-subtitle: "";
+    in-out property <string> auto-optimize-error-message: "";
     in-out property <bool> auto-optimize-finished: false;
     in-out property <bool> auto-optimize-is-launch: false;
     in-out property <bool> auto-optimize-is-restore: false;
@@ -559,6 +560,7 @@ export component MainWindow inherits Window {
         root.auto-optimize-step-name = @tr("Iniciando calibração...");
         root.auto-optimize-stage-title = "";
         root.auto-optimize-stage-subtitle = "";
+        root.auto-optimize-error-message = "";
         root.auto-optimize-finished = false;
         root.show-auto-optimize-modal = true;
         root.auto-optimize-clicked();
@@ -4663,17 +4665,20 @@ export component MainWindow inherits Window {
         current-step-name: root.auto-optimize-step-name;
         stage-title: root.auto-optimize-stage-title;
         stage-subtitle: root.auto-optimize-stage-subtitle;
+        error-message: root.auto-optimize-error-message;
         is-finished: root.auto-optimize-finished;
         is-launch-mode: root.auto-optimize-is-launch;
         is-restore-mode: root.auto-optimize-is-restore;
         confirm-cancel => {
             root.show-auto-optimize-modal = false;
             root.auto-optimize-is-restore = false;
+            root.auto-optimize-error-message = "";
             root.cancel-auto-optimize-clicked();
         }
         play-cs2 => {
             root.show-auto-optimize-modal = false;
             root.auto-optimize-is-restore = false;
+            root.auto-optimize-error-message = "";
             root.close-binds-view();
             root.close-crosshair-view();
             root.close-sensitivity-view();
@@ -4686,6 +4691,7 @@ export component MainWindow inherits Window {
         close => {
             root.show-auto-optimize-modal = false;
             root.auto-optimize-is-restore = false;
+            root.auto-optimize-error-message = "";
         }
     }
 }

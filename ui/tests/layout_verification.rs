@@ -2575,6 +2575,34 @@ fn run_main_window_matrix_for_locale(
                 );
             }
         }
+
+        {
+            let ui = MainWindow::new().expect("Falha ao instanciar MainWindow");
+            ui.show().unwrap();
+            ui.set_auto_optimize_is_launch(true);
+            ui.set_auto_optimize_is_restore(false);
+            ui.set_auto_optimize_finished(false);
+            ui.set_auto_optimize_stage_title("TEMPO LIMITE AGUARDANDO A STEAM".into());
+            ui.set_auto_optimize_error_message(
+                "A Steam abriu, mas não confirmou uma sessão de usuário ativa em até 60s. Faça login na Steam e tente novamente."
+                    .into(),
+            );
+            ui.set_show_auto_optimize_modal(true);
+            check_scene!(
+                ui,
+                w,
+                h,
+                ScenarioMeta {
+                    name: &format!("{locale}@{w}x{h}/modal_auto_optimize_launch_error"),
+                    win_w: w,
+                    win_h: h,
+                    has_shell: true,
+                    has_modal_or_overlay: true,
+                    allow_crosshair_swatches: false,
+                    expect_accent_cta_pixels: false,
+                }
+            );
+        }
     }
 }
 

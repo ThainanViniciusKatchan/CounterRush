@@ -1107,6 +1107,172 @@ pub fn launch_starting_steam(lang: UiLanguage) -> &'static str {
     }
 }
 
+pub fn launch_steam_starting_client(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Starting Steam client...",
+        UiLanguage::RuRu => "Запуск клиента Steam...",
+        UiLanguage::PtBr => "Iniciando o cliente da Steam...",
+    }
+}
+
+pub fn launch_steam_initializing(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Waiting for Steam services to initialize...",
+        UiLanguage::RuRu => "Ожидание инициализации служб Steam...",
+        UiLanguage::PtBr => "Aguardando inicialização dos serviços da Steam...",
+    }
+}
+
+pub fn launch_steam_waiting_login(lang: UiLanguage) -> &'static str {
+    match lang {
+        UiLanguage::EnUs => "Waiting for Steam user session confirmation...",
+        UiLanguage::RuRu => "Ожидание подтверждения входа в Steam...",
+        UiLanguage::PtBr => "Aguardando confirmação de login na Steam...",
+    }
+}
+
+pub fn launch_error_title(
+    lang: UiLanguage,
+    err: &counterrush_core::windows_api::WindowsApiError,
+) -> &'static str {
+    use counterrush_core::windows_api::{SteamNotReadyReason, WindowsApiError};
+    match (lang, err) {
+        (
+            UiLanguage::EnUs,
+            WindowsApiError::SteamNotReady {
+                reason: SteamNotReadyReason::ExecutableNotFound,
+                ..
+            },
+        ) => "STEAM NOT FOUND",
+        (
+            UiLanguage::RuRu,
+            WindowsApiError::SteamNotReady {
+                reason: SteamNotReadyReason::ExecutableNotFound,
+                ..
+            },
+        ) => "STEAM НЕ НАЙДЕН",
+        (
+            UiLanguage::PtBr,
+            WindowsApiError::SteamNotReady {
+                reason: SteamNotReadyReason::ExecutableNotFound,
+                ..
+            },
+        ) => "STEAM NÃO ENCONTRADA",
+        (
+            UiLanguage::EnUs,
+            WindowsApiError::SteamNotReady {
+                reason:
+                    SteamNotReadyReason::ProcessNotStarted
+                    | SteamNotReadyReason::ClientNotInitialized,
+                ..
+            },
+        ) => "STEAM STARTUP TIMED OUT",
+        (
+            UiLanguage::RuRu,
+            WindowsApiError::SteamNotReady {
+                reason:
+                    SteamNotReadyReason::ProcessNotStarted
+                    | SteamNotReadyReason::ClientNotInitialized,
+                ..
+            },
+        ) => "ИСТЕКЛО ВРЕМЯ ОЖИДАНИЯ STEAM",
+        (
+            UiLanguage::PtBr,
+            WindowsApiError::SteamNotReady {
+                reason:
+                    SteamNotReadyReason::ProcessNotStarted
+                    | SteamNotReadyReason::ClientNotInitialized,
+                ..
+            },
+        ) => "TEMPO LIMITE AGUARDANDO A STEAM",
+        (
+            UiLanguage::EnUs,
+            WindowsApiError::SteamNotReady {
+                reason: SteamNotReadyReason::UserNotLoggedIn,
+                ..
+            },
+        ) => "STEAM LOGIN REQUIRED",
+        (
+            UiLanguage::RuRu,
+            WindowsApiError::SteamNotReady {
+                reason: SteamNotReadyReason::UserNotLoggedIn,
+                ..
+            },
+        ) => "ТРЕБУЕТСЯ ВХОД В STEAM",
+        (
+            UiLanguage::PtBr,
+            WindowsApiError::SteamNotReady {
+                reason: SteamNotReadyReason::UserNotLoggedIn,
+                ..
+            },
+        ) => "LOGIN NA STEAM NECESSÁRIO",
+        (UiLanguage::EnUs, _) => "COULD NOT COMPLETE LAUNCH",
+        (UiLanguage::RuRu, _) => "НЕ УДАЛОСЬ ЗАВЕРШИТЬ ЗАПУСК",
+        (UiLanguage::PtBr, _) => "NÃO FOI POSSÍVEL CONCLUIR A INICIALIZAÇÃO",
+    }
+}
+
+pub fn launch_error_detail(
+    lang: UiLanguage,
+    err: &counterrush_core::windows_api::WindowsApiError,
+) -> String {
+    use counterrush_core::windows_api::{SteamNotReadyReason, WindowsApiError};
+    match err {
+        WindowsApiError::SteamNotReady {
+            reason,
+            timeout_secs,
+        } => match (lang, reason) {
+            (UiLanguage::EnUs, SteamNotReadyReason::ExecutableNotFound) => {
+                "Steam executable was not found. Check that Steam is installed correctly."
+                    .to_string()
+            }
+            (UiLanguage::RuRu, SteamNotReadyReason::ExecutableNotFound) => {
+                "Исполняемый файл Steam не найден. Проверьте правильность установки Steam."
+                    .to_string()
+            }
+            (UiLanguage::PtBr, SteamNotReadyReason::ExecutableNotFound) => {
+                "Executável da Steam não encontrado. Verifique se a Steam está instalada corretamente."
+                    .to_string()
+            }
+            (UiLanguage::EnUs, SteamNotReadyReason::ProcessNotStarted) => {
+                format!("Steam did not start within {timeout_secs}s. Open Steam manually and try again.")
+            }
+            (UiLanguage::RuRu, SteamNotReadyReason::ProcessNotStarted) => {
+                format!("Steam не запустился за {timeout_secs} с. Откройте Steam вручную и повторите попытку.")
+            }
+            (UiLanguage::PtBr, SteamNotReadyReason::ProcessNotStarted) => {
+                format!("A Steam não iniciou em até {timeout_secs}s. Abra a Steam manualmente e tente novamente.")
+            }
+            (UiLanguage::EnUs, SteamNotReadyReason::ClientNotInitialized) => {
+                format!("Steam started, but its services did not finish initializing within {timeout_secs}s. Wait for any Steam updates and try again.")
+            }
+            (UiLanguage::RuRu, SteamNotReadyReason::ClientNotInitialized) => {
+                format!("Steam запустился, но не завершил инициализацию служб за {timeout_secs} с. Дождитесь завершения обновлений Steam и повторите попытку.")
+            }
+            (UiLanguage::PtBr, SteamNotReadyReason::ClientNotInitialized) => {
+                format!("A Steam iniciou, mas não concluiu a inicialização dos serviços em até {timeout_secs}s. Aguarde eventuais atualizações da Steam e tente novamente.")
+            }
+            (UiLanguage::EnUs, SteamNotReadyReason::UserNotLoggedIn) => {
+                format!("Steam opened, but no active user session was confirmed within {timeout_secs}s. Sign in to Steam and try again.")
+            }
+            (UiLanguage::RuRu, SteamNotReadyReason::UserNotLoggedIn) => {
+                format!("Steam открылся, но активная сессия пользователя не подтвердилась за {timeout_secs} с. Войдите в Steam и повторите попытку.")
+            }
+            (UiLanguage::PtBr, SteamNotReadyReason::UserNotLoggedIn) => {
+                format!("A Steam abriu, mas não confirmou uma sessão de usuário ativa em até {timeout_secs}s. Faça login na Steam e tente novamente.")
+            }
+        },
+        other => other.to_string(),
+    }
+}
+
+pub fn launch_failed_status(
+    lang: UiLanguage,
+    err: &counterrush_core::windows_api::WindowsApiError,
+) -> String {
+    launch_failed(lang, &launch_error_detail(lang, err))
+}
+
 pub fn launch_failed(lang: UiLanguage, err: &dyn std::fmt::Display) -> String {
     match lang {
         UiLanguage::EnUs => format!("Failed to launch CS2: {err}"),

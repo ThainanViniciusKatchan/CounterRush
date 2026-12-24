@@ -153,8 +153,8 @@ msgstr "System Timer: Sets high precision resolution to 0.5ms."
 msgid "Timer: Restaurado ao padrão do Windows."
 msgstr "Timer: Restored to Windows default."
 
-msgid "Prioridade de Processo: Eleva a prioridade do executável cs2.exe para Tempo Real."
-msgstr "Process Priority: Sets cs2.exe executable priority to Realtime."
+msgid "Prioridade de Processo: Eleva a prioridade do executável cs2.exe para Acima do Normal."
+msgstr "Process Priority: Sets cs2.exe executable priority to Above Normal."
 
 msgid "Empty Standby List: Libera páginas de cache em standby na memória RAM."
 msgstr "Empty Standby List: Clears standby cache pages in RAM."
@@ -1320,3 +1320,15 @@ msgstr "Select clips to delete in batch"
 
 msgid "Selecionar todos"
 msgstr "Select all"
+
+msgid "FALHA AO INICIAR CS2"
+msgstr "FAILED TO LAUNCH CS2"
+
+msgid "ERRO NA OPERAÇÃO"
+msgstr "OPERATION ERROR"
+
+msgid "NÃO FOI POSSÍVEL CONCLUIR A INICIALIZAÇÃO"
+msgstr "COULD NOT COMPLETE LAUNCH"
+
+msgid "FECHAR"
+msgstr "CLOSE"

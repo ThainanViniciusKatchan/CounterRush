@@ -1,5 +1,31 @@
 use thiserror::Error;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SteamNotReadyReason {
+    ExecutableNotFound,
+    ProcessNotStarted,
+    ClientNotInitialized,
+    UserNotLoggedIn,
+}
+
+fn format_steam_not_ready_pt_br(reason: SteamNotReadyReason, timeout_secs: u64) -> String {
+    match reason {
+        SteamNotReadyReason::ExecutableNotFound => {
+            "Executável da Steam não encontrado. Verifique se a Steam está instalada corretamente."
+                .to_string()
+        }
+        SteamNotReadyReason::ProcessNotStarted => {
+            format!("A Steam não iniciou em até {timeout_secs}s. Abra a Steam manualmente e tente novamente.")
+        }
+        SteamNotReadyReason::ClientNotInitialized => {
+            format!("A Steam iniciou, mas não concluiu a inicialização dos serviços em até {timeout_secs}s. Aguarde eventuais atualizações da Steam e tente novamente.")
+        }
+        SteamNotReadyReason::UserNotLoggedIn => {
+            format!("A Steam abriu, mas não confirmou uma sessão de usuário ativa em até {timeout_secs}s. Faça login na Steam e tente novamente.")
+        }
+    }
+}
+
 #[derive(Error, Debug)]
 pub enum WindowsApiError {
     #[error("Falha ao executar comando do sistema: {0}")]
@@ -8,18 +34,28 @@ pub enum WindowsApiError {
     AccessDenied,
     #[error("Chave ou valor do Registro não encontrado: {0}")]
     RegistryNotFound(String),
+    #[error("{}", format_steam_not_ready_pt_br(*.reason, *.timeout_secs))]
+    SteamNotReady {
+        reason: SteamNotReadyReason,
+        timeout_secs: u64,
+    },
+    #[error("Operação cancelada pelo usuário.")]
+    OperationCancelled,
     #[error("Erro de I/O: {0}")]
     Io(#[from] std::io::Error),
 }
 
 pub mod launcher;
 pub use launcher::{
-    check_downloading_dir_has_730, ensure_steam_running, get_cs2_download_validation_status,
+    check_downloading_dir_has_730, ensure_steam_running, ensure_steam_running_cancellable,
+    evaluate_steam_readiness, get_cs2_download_validation_status,
     get_cs2_download_validation_status_for_paths, get_steam_downloading_dirs,
     get_steam_downloading_dirs_from_base, inspect_downloading_dir_730,
     is_cs2_downloading_or_updating, launch_cs2, launch_cs2_economico, launch_cs2_intermediario,
     launch_cs2_potente, launch_cs2_with_args, launch_cs2_with_args_slice,
-    launch_on_interactive_desktop, shell_execute, DownloadingDirCheckResult,
+    launch_cs2_with_args_slice_cancellable, launch_on_interactive_desktop, probe_steam_readiness,
+    shell_execute, wait_for_steam_ready_with_probe, DownloadingDirCheckResult,
+    SteamReadinessState, DEFAULT_STEAM_READY_POLL_INTERVAL, DEFAULT_STEAM_READY_TIMEOUT,
 };
 
 pub mod steamcmd;
@@ -57,10 +93,11 @@ pub use scheduler::{create_logon_task, delete_task, is_task_registered, DEFAULT_
 
 pub mod steam_monitor;
 pub use steam_monitor::{
-    get_foreground_process_id, get_process_id_by_name, get_steam_running_app_id,
-    has_visible_window_for_pid, is_cs2_process_running_win32, is_cs2_window_ready_win32,
-    is_pid_alive, is_steam_app_running_in_registry, resolve_steam_install_path_from_registry,
-    RegistryWatcher, SteamGameLaunchEvent, SteamGameProcessLogWatcher,
+    get_foreground_process_id, get_process_id_by_name, get_process_ids_by_name,
+    get_steam_active_process_info, get_steam_running_app_id, has_visible_window_for_pid,
+    is_cs2_process_running_win32, is_cs2_window_ready_win32, is_pid_alive,
+    is_steam_app_running_in_registry, resolve_steam_install_path_from_registry, RegistryWatcher,
+    SteamActiveProcessInfo, SteamGameLaunchEvent, SteamGameProcessLogWatcher,
 };
 
 pub mod single_instance;

@@ -9,6 +9,13 @@ pub struct SteamGameLaunchEvent {
     pub command_line: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SteamActiveProcessInfo {
+    pub pid: u32,
+    pub active_user: u32,
+    pub has_client_dll: bool,
+}
+
 #[cfg(windows)]
 mod win32_impl {
     use super::*;
@@ -135,6 +142,72 @@ mod win32_impl {
 
     fn to_wide_chars(s: &str) -> Vec<u16> {
         OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+    }
+
+    unsafe fn query_reg_dword(hkey: HKEY, name: &str) -> Option<u32> {
+        let val_name = to_wide_chars(name);
+        let mut data: u32 = 0;
+        let mut data_len = std::mem::size_of::<u32>() as u32;
+        let mut val_type: u32 = 0;
+        let status = RegQueryValueExW(
+            hkey,
+            val_name.as_ptr(),
+            std::ptr::null_mut(),
+            &mut val_type,
+            &mut data as *mut u32 as *mut u8,
+            &mut data_len,
+        );
+        if status == ERROR_SUCCESS {
+            Some(data)
+        } else {
+            None
+        }
+    }
+
+    unsafe fn query_reg_string(hkey: HKEY, name: &str) -> Option<String> {
+        let val_name = to_wide_chars(name);
+        let mut buf = [0u16; 512];
+        let mut data_len = (buf.len() * std::mem::size_of::<u16>()) as u32;
+        let mut val_type: u32 = 0;
+        let status = RegQueryValueExW(
+            hkey,
+            val_name.as_ptr(),
+            std::ptr::null_mut(),
+            &mut val_type,
+            buf.as_mut_ptr() as *mut u8,
+            &mut data_len,
+        );
+        if status != ERROR_SUCCESS {
+            return None;
+        }
+        let u16_len = (data_len as usize) / std::mem::size_of::<u16>();
+        let slice = &buf[..u16_len.min(buf.len())];
+        let end = slice.iter().position(|&c| c == 0).unwrap_or(slice.len());
+        Some(String::from_utf16_lossy(&slice[..end]))
+    }
+
+    pub fn get_steam_active_process_info() -> Result<Option<SteamActiveProcessInfo>, WindowsApiError> {
+        let subkey = to_wide_chars(r"Software\Valve\Steam\ActiveProcess");
+        unsafe {
+            let mut hkey: HKEY = 0;
+            let status = RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_READ, &mut hkey);
+            if status != ERROR_SUCCESS {
+                return Ok(None);
+            }
+
+            let pid = query_reg_dword(hkey, "pid").unwrap_or(0);
+            let active_user = query_reg_dword(hkey, "ActiveUser").unwrap_or(0);
+            let dll32 = query_reg_string(hkey, "SteamClientDll").unwrap_or_default();
+            let dll64 = query_reg_string(hkey, "SteamClientDll64").unwrap_or_default();
+            RegCloseKey(hkey);
+
+            let has_client_dll = !dll32.trim().is_empty() || !dll64.trim().is_empty();
+            Ok(Some(SteamActiveProcessInfo {
+                pid,
+                active_user,
+                has_client_dll,
+            }))
+        }
     }
 
     pub fn get_steam_running_app_id() -> Result<u32, WindowsApiError> {
@@ -455,7 +528,7 @@ mod win32_impl {
         }
     }
 
-    pub fn get_process_id_by_name(exe_name: &str) -> Result<Option<u32>, WindowsApiError> {
+    pub fn get_process_ids_by_name(exe_name: &str) -> Result<Vec<u32>, WindowsApiError> {
         let target = if exe_name.to_lowercase().ends_with(".exe") {
             exe_name.to_lowercase()
         } else {
@@ -470,10 +543,11 @@ mod win32_impl {
 
             let mut entry: PROCESSENTRY32W = std::mem::zeroed();
             entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+            let mut pids = Vec::new();
 
             if Process32FirstW(snapshot, &mut entry) == 0 {
                 CloseHandle(snapshot as HANDLE);
-                return Ok(None);
+                return Ok(pids);
             }
 
             loop {
@@ -481,9 +555,7 @@ mod win32_impl {
                 let current_name = String::from_utf16_lossy(&entry.szExeFile[..name_len]).to_lowercase();
 
                 if current_name == target {
-                    let pid = entry.th32ProcessID;
-                    CloseHandle(snapshot as HANDLE);
-                    return Ok(Some(pid));
+                    pids.push(entry.th32ProcessID);
                 }
 
                 if Process32NextW(snapshot, &mut entry) == 0 {
@@ -492,8 +564,12 @@ mod win32_impl {
             }
 
             CloseHandle(snapshot as HANDLE);
-            Ok(None)
+            Ok(pids)
         }
+    }
+
+    pub fn get_process_id_by_name(exe_name: &str) -> Result<Option<u32>, WindowsApiError> {
+        Ok(get_process_ids_by_name(exe_name)?.into_iter().next())
     }
 
     pub fn is_cs2_process_running_win32() -> Result<bool, WindowsApiError> {
@@ -649,6 +725,14 @@ mod fallback_impl {
         pub fn has_stop_event(&mut self, _target_app_id: u32, _target_pid: Option<u32>) -> Result<bool, WindowsApiError> {
             Ok(false)
         }
+    }
+
+    pub fn get_steam_active_process_info() -> Result<Option<SteamActiveProcessInfo>, WindowsApiError> {
+        Ok(None)
+    }
+
+    pub fn get_process_ids_by_name(_exe_name: &str) -> Result<Vec<u32>, WindowsApiError> {
+        Ok(Vec::new())
     }
 
     pub fn get_process_id_by_name(_exe_name: &str) -> Result<Option<u32>, WindowsApiError> {

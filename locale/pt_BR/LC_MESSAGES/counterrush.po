@@ -153,8 +153,8 @@ msgstr "Temporizador do Sistema: Define resolução de alta precisão de 0.5ms."
 msgid "Timer: Restaurado ao padrão do Windows."
 msgstr "Timer: Restaurado ao padrão do Windows."
 
-msgid "Prioridade de Processo: Eleva a prioridade do executável cs2.exe para Tempo Real."
-msgstr "Prioridade de Processo: Eleva a prioridade do executável cs2.exe para Tempo Real."
+msgid "Prioridade de Processo: Eleva a prioridade do executável cs2.exe para Acima do Normal."
+msgstr "Prioridade de Processo: Eleva a prioridade do executável cs2.exe para Acima do Normal."
 
 msgid "Empty Standby List: Libera páginas de cache em standby na memória RAM."
 msgstr "Empty Standby List: Libera páginas de cache em standby na memória RAM."
@@ -1305,3 +1305,15 @@ msgstr "Inicia o gravador quando o CS2 abrir e encerra ao fechar o jogo"
 
 msgid "One Tap usa o consumo de munição da arma ativa (player_weapons.ammo_clip) no GSI. Ao ativar, o arquivo .cfg do CS2 é atualizado automaticamente."
 msgstr "One Tap usa o consumo de munição da arma ativa (player_weapons.ammo_clip) no GSI. Ao ativar, o arquivo .cfg do CS2 é atualizado automaticamente."
+
+msgid "FALHA AO INICIAR CS2"
+msgstr "FALHA AO INICIAR CS2"
+
+msgid "ERRO NA OPERAÇÃO"
+msgstr "ERRO NA OPERAÇÃO"
+
+msgid "NÃO FOI POSSÍVEL CONCLUIR A INICIALIZAÇÃO"
+msgstr "NÃO FOI POSSÍVEL CONCLUIR A INICIALIZAÇÃO"
+
+msgid "FECHAR"
+msgstr "FECHAR"
