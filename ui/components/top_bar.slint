@@ -33,15 +33,16 @@ export component TopBar inherits Rectangle {
                 height: 28px;
                 y: (parent.height - self.height) / 2;
                 border-radius: CS2Theme.radius-control;
-                background: CS2Theme.accent-tint;
+                background: CS2Theme.bg-canvas;
                 border-width: CS2Theme.border-thin;
                 border-color: CS2Theme.accent-primary;
 
                 Image {
-                    source: @image-url("../assets/icons/tray.svg");
-                    width: 16px;
-                    height: 16px;
-                    colorize: CS2Theme.accent-primary;
+                    source: @image-url("../assets/icons/logo_cr.svg");
+                    width: 22px;
+                    height: 22px;
+                    image-fit: contain;
+                    colorize: CS2Theme.text-primary;
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
                 }
