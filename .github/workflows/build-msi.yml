@@ -1,0 +1,94 @@
+name: Build Windows MSI
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-msi-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compile and package
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Compile gettext catalogs
+        shell: pwsh
+        run: |
+          python -m pip install polib==1.2.0
+          python -c "import polib; from pathlib import Path; catalogs = list(Path('locale').rglob('*.po')); [polib.pofile(str(path)).save_as_mofile(str(path.with_suffix('.mo'))) for path in catalogs]; print(f'Compiled {len(catalogs)} gettext catalogs.')"
+
+      - name: Install WiX Toolset
+        shell: pwsh
+        run: |
+          $wixRoot = Get-ChildItem "${env:ProgramFiles(x86)}\WiX Toolset v3*" -Directory -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending |
+            Select-Object -First 1
+
+          if (-not $wixRoot) {
+            choco install wixtoolset --version=3.14.1 --no-progress --yes
+            $wixRoot = Get-ChildItem "${env:ProgramFiles(x86)}\WiX Toolset v3*" -Directory |
+              Sort-Object Name -Descending |
+              Select-Object -First 1
+          }
+
+          if (-not $wixRoot) {
+            throw "WiX Toolset v3 was not found after installation."
+          }
+
+          $wixBin = Join-Path $wixRoot.FullName "bin"
+          if (-not (Test-Path (Join-Path $wixBin "candle.exe"))) {
+            throw "candle.exe was not found in $wixBin."
+          }
+
+          "WIX=$($wixRoot.FullName)" >> $env:GITHUB_ENV
+          "$wixBin" >> $env:GITHUB_PATH
+
+      - name: Install cargo-wix
+        run: cargo install cargo-wix --locked
+
+      - name: Build workspace
+        run: cargo build --workspace --release --locked
+
+      - name: Create MSI
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\dist" | Out-Null
+          cargo wix --no-build --package counterrush-ui `
+            --target-bin-dir "$env:GITHUB_WORKSPACE\target\release" `
+            --output "$env:GITHUB_WORKSPACE\dist\CounterRush.msi" `
+            --nocapture
+
+      - name: Generate SHA-256 and collect Cargo.lock
+        shell: pwsh
+        run: |
+          $msiPath = "$env:GITHUB_WORKSPACE\dist\CounterRush.msi"
+          $digest = (Get-FileHash -LiteralPath $msiPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest *CounterRush.msi" | Set-Content -LiteralPath "$env:GITHUB_WORKSPACE\dist\CounterRush.msi.sha256" -Encoding ascii
+          Copy-Item -LiteralPath "$env:GITHUB_WORKSPACE\Cargo.lock" -Destination "$env:GITHUB_WORKSPACE\dist\Cargo.lock"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CounterRush-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

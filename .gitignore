@@ -1,8 +1,7 @@
 # ==============================================================================
 # Rust / Cargo
 # ==============================================================================
-Cargo.lock
-cargo.lock
+# O lockfile do workspace deve ser versionado para builds reprodutíveis.
 .cargo/
 target/
 /target/
